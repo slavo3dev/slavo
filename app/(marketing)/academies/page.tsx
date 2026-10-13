@@ -38,9 +38,14 @@ export default function AcademiesPage() {
               <p className="mt-2 text-lg font-semibold">{aiFromZero.name}: {aiFromZero.availability.preview.scope} preview</p>
               <p className="mt-1 text-sm text-border">{aiFromZero.availability.note}</p>
             </div>
-            <ButtonLink href={aiFromZero.availability.preview.href} variant="inverse">
-              {aiFromZero.availability.preview.label}
-            </ButtonLink>
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href={aiFromZero.availability.preview.href} variant="inverse">
+                {aiFromZero.availability.preview.label}
+              </ButtonLink>
+              <ButtonLink href="/start" variant="secondary">
+                Find your starting point
+              </ButtonLink>
+            </div>
           </aside>
         ) : null}
 

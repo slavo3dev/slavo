@@ -1,5 +1,7 @@
 # 03 — Onboarding and Assessment Engine
 
+> **Implementation status (Phase 01B, 2026-12-18):** onboarding (`/start`), "help me choose" and the assessment engine are implemented for AI From Zero and AI for Marketing as a session preview: nothing is stored. Code: `lib/learning/onboarding/`, `lib/learning/assessment/`, `lib/learning/catalog/recommend.ts`. Differences from this spec are listed in [13 §3.2](./13-phase-01b-implementation-report.md#32-help-me-choose) and [13 §8](./13-phase-01b-implementation-report.md#8-known-limitations). The main ones: safety skills are never placed `skip`; only single-answer item types exist; prerequisite inference, retake limits and the time-zone field wait for Phase 01C and persistence.
+
 ## 1. Purpose
 
 Onboarding learns **who the learner is and what they want**. The assessment learns **what they already know**, using 6–9 questions chosen for their profession and track. Together they feed the curriculum engine ([04](./04-curriculum-engine.md)).
@@ -51,8 +53,8 @@ For learners who don't know which track to pick. Three questions (career objecti
 |---|---|---|---|
 | `use_ai_in_current_role` | any | `marketing` | AI for Marketing |
 | `automate_my_work` | `no_code` / `open_to_low_code` | any | Automate Your Workflow |
-| `automate_my_work` | `want_to_learn_code` / `already_code` | any | AI Automation & Agents |
-| `move_into_tech` | `want_to_learn_code` | any | Coding & Technology |
+| `automate_my_work` | `already_code` | any | AI Automation & Agents (`want_to_learn_code` gets Automate Your Workflow, since Agents requires programming fundamentals) |
+| `move_into_tech` | `want_to_learn_code` | any | JavaScript & Web Development (Python for `data_analysis`); the 2.0 Coding & Technology track was split in Phase 01A |
 | `work_remotely` / `start_freelancing` | `no_code` | any | Remote Career Launch *(proposed)* |
 | `personal_interest` | any | any | AI From Zero |
 

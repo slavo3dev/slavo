@@ -27,9 +27,24 @@ Delivered (see [12](./12-phase-01a-implementation-report.md)):
 - safe `?next=` return paths;
 - code-level security fixes and the Stripe renewal fix.
 
-## Phase 01B — Personalized onboarding and assessment (next)
+## Phase 01B — Personalized onboarding and assessment ✅ (in review)
 
-`/start` onboarding, "help me choose", the assessment engine and item bank for AI From Zero and AI for Marketing, and a placement summary, all as a session preview with no plan generation. Exact scope: [12 §12](./12-phase-01a-implementation-report.md#12-exact-scope-for-phase-01b-personalized-onboarding-and-assessment).
+Delivered (see [13](./13-phase-01b-implementation-report.md)):
+- `/start` onboarding with `?track=` preselection, schedule estimates, and coding-conflict explanations;
+- "help me choose" (a deterministic rules table that is honest about readiness);
+- the assessment engine and a 33-question bank for AI From Zero and AI for Marketing;
+- server-only scoring through App Router Route Handlers;
+- the placement summary;
+- separate assessment and curriculum readiness;
+- AI for Software Engineers moved to AI Engineering & Automation and cross-listed;
+- future role tracks documented;
+- Free Resources privacy fix and AI Mentor rate limits.
+
+All of it is a session preview; nothing is stored.
+
+## Phase 01C — Curriculum engine and plan preview (next)
+
+The skill graph, templates and deterministic plan generation for AI From Zero and AI for Marketing, shown as an unsaved plan preview after placement. Exact scope: [13 §11](./13-phase-01b-implementation-report.md#11-exact-scope-for-phase-01c-curriculum-engine--plan-preview).
 
 ## Phase 1 — End-to-end slice (session preview)
 

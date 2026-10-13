@@ -56,5 +56,5 @@ export default async function handler(
 		return res.status(500).json({ message: "Oops, the source was not created. Please try again." });
 	}
 
-	res.status(200).json({ ticket: "Great New Source is Added", data: { ...insertedData[0], likes: [] } });
+	res.status(200).json({ ticket: "Great New Source is Added", data: { ...insertedData[0], likesCount: 0, likedByMe: false } });
 }

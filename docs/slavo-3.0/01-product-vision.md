@@ -76,6 +76,7 @@ A **track** is a learning path inside an academy. Every track declares its audie
 | Automate Your Workflow | `automate-your-workflow` | optional | Profession-neutral automation method; see [05](./05-workflow-automation-curriculum.md) |
 | No-Code and Low-Code Automation | `no-code-low-code-automation` | optional | Tool-focused building with no-code and low-code platforms |
 | AI Automation & Agents | `ai-automation-agents` | required | From 2.0 "AI Automation & Agents": APIs, LLM apps, agents, evaluation |
+| AI for Software Engineers | `ai-for-software-engineers` | required | Added in Phase 01A; **moved here in Phase 01B** (same ID and URL) and cross-listed in Software Engineering. AI coding assistants with review, testing and security, for working developers |
 
 ### Software Engineering
 
@@ -83,8 +84,19 @@ A **track** is a learning path inside an academy. Every track declares its audie
 |---|---|---|---|
 | JavaScript & Web Development | `javascript` | required | Replaces the 2.0 "Coding & Technology" track (split in Phase 01A): JavaScript/TypeScript, React, Node |
 | Python Programming | `python` | required | Split from Coding & Technology in Phase 01A: scripts, data, small web services; base for AI engineering |
-| AI for Software Engineers | `ai-for-software-engineers` | required | Added in Phase 01A: AI coding assistants with review, testing and security, for working developers |
+| *AI for Software Engineers* | `ai-for-software-engineers` | required | Cross-listed here; its home is AI Engineering & Automation (Phase 01B decision) |
 | Build & Launch | `build-and-launch` | required | From 2.0. Ship a real product. Its structure becomes the **capstone pattern** for every academy (decision D3). |
+
+### Future additions (documented, not tracks)
+
+The Phase 01B coverage review found four role areas in this vision without their own track. Each overlaps an existing track, so they are recorded as future additions (`lib/learning/catalog/roadmap.ts`) and shown as "On the roadmap" on academy pages, with no page, assessment or curriculum, until their scope is approved:
+
+| Proposed | Academy | Covered in part today by |
+|---|---|---|
+| Frontend Development | Software Engineering | JavaScript & Web Development |
+| Backend Development | Software Engineering | Python Programming, JavaScript & Web Development |
+| Full-Stack Development | Software Engineering | JavaScript & Web Development, Build & Launch |
+| AI Engineering | AI Engineering & Automation | AI Automation & Agents, AI for Software Engineers |
 
 ### Digital Careers & Remote Life (proposed, decision D4)
 

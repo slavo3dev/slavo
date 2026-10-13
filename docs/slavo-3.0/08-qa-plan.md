@@ -25,14 +25,18 @@ All engine tests run with **AI disabled**.
 
 ### Assessment engine
 
-- [ ] Selects between 6 and 9 items for every published track × profession × coding preference combination.
-- [ ] **Coding gate:** for every combination where the gate is closed, zero `requires_coding` items are selected. Run as a property test across all combinations.
-- [ ] `want_to_learn_code` on an `optional` track gets at most one difficulty-1 code item.
-- [ ] The same inputs and seed give the same items in the same order.
-- [ ] Pool borrowing follows track core → profession → universal; fewer than 6 eligible items means the assessment doesn't start and an error is logged.
-- [ ] The client payload never contains answer keys.
-- [ ] Scoring: partial credit for `multi_choice` and `ordering`; placement rules from [03 §3.6](./03-onboarding-and-assessment-engine.md#36-scoring-and-placement), including inference and the self-rating limit.
-- [ ] No output field or label contains "mastered" or equivalent.
+Automated in Phase 01B (`tests/unit/assessment.test.ts`, `assessment-routes.test.ts`, `tests/smoke/onboarding.spec.ts`; see [13 §7](./13-phase-01b-implementation-report.md#7-test-results)):
+
+- [x] Selects between 6 and 9 items for every published track × profession × AI experience × technical experience × coding preference combination (7,200 selections).
+- [x] **Coding gate:** zero `requires_coding` items on no-code tracks, for every coding preference, even with code items injected into the bank.
+- [x] `want_to_learn_code` on an `optional` track gets at most one difficulty-1 code item (`technicalSlots`).
+- [x] The same inputs and seed give the same items in the same order.
+- [x] Pool borrowing follows track core → profession → universal; fewer than 6 eligible items means the assessment doesn't start.
+- [x] The client payload never contains answer keys (unit, route and smoke tests, plus a scan of `.next/static`).
+- [x] Placement rules from [03 §3.6](./03-onboarding-and-assessment-engine.md#36-scoring-and-placement); safety skills never `skip`.
+- [x] Tampered submissions (duplicate, missing, unexpected, wrong option, client score, stale version) are rejected.
+- [x] No output field or label contains "mastered" or percentages.
+- [ ] Partial credit for `multi_choice` and `ordering`, prerequisite inference and the self-rating limit: not yet implemented (no such items; needs the skill graph).
 
 ### Curriculum engine
 
@@ -67,12 +71,14 @@ Automated in Phase 01A (`tests/unit/catalog.test.ts`, `validateCatalog()` in `li
 - [x] Coding consistency: non-coding tracks have no coding prerequisites; `required` tracks are not `non_technical`; Software Engineering is all `required`; Digital Careers is all `none`.
 - [x] Durations are a subset of 3, 6, 9 and 12 months; every entry carries the current catalog version; there is no LearningWar or habit content.
 
-Still open (they need the skill graph and the item bank in Phase 01B):
+Phase 01B added: cross-listing validation, future additions that can't collide with track slugs, unchanged published URLs, and assessment coverage (≥ 6 eligible items for every profession on both ready tracks).
+
+Still open (they need the skill graph in Phase 01C):
 
 - [ ] Skill graph is acyclic.
 - [ ] No hard path from a non-coding track's skills to a `requires_coding` skill.
 - [ ] Every referenced skill, lesson, exercise, project and resource exists.
-- [ ] Every published track has ≥ 6 eligible assessment items for each profession it lists, with the coding gate both open and closed.
+- [x] Every track with a ready assessment has ≥ 6 eligible items for every profession, with the coding gate both open and closed (Phase 01B).
 - [ ] Every published track's core fits within its 3-month duration at 30 min × 5 days, or the track documents its minimum duration.
 
 ## 4. API and database tests

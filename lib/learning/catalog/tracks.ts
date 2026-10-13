@@ -11,7 +11,9 @@ const track = (input: TrackInput): Track => ({ ...input, id: input.id ?? input.s
 
 /**
  * Every approved track (01 §4, plus the Phase 01A split of the 2.0 "Coding &
- * Technology" track into JavaScript and Python, and AI for Software Engineers).
+ * Technology" track into JavaScript and Python, and AI for Software Engineers,
+ * which Phase 01B moved to AI Engineering & Automation and cross-lists in
+ * Software Engineering).
  * Only AI From Zero has learner content today: a Day 1 session preview.
  */
 export const tracks: Track[] = [
@@ -358,31 +360,6 @@ export const tracks: Track[] = [
     position: 2,
   }),
   track({
-    slug: "ai-for-software-engineers",
-    academyId: "software-engineering",
-    name: "AI for Software Engineers",
-    summary: "Use AI coding assistants with review, testing and security.",
-    description: "For people who already code: work effectively with AI assistants for design, implementation, testing, refactoring and documentation, while keeping quality, security and ownership of the result.",
-    audience: { type: "technical", summary: "Working developers and advanced learners." },
-    professions: ["software_engineering", "it_operations", "data_analysis"],
-    levels: { beginner: false, intermediate: true },
-    coding: { level: "required", summary: "Requires programming experience in at least one language." },
-    durationsMonths: [3, 6],
-    outcomes: [
-      "Plan and implement features with an AI assistant and review every change",
-      "Generate and improve tests",
-      "Spot insecure or incorrect AI-generated code",
-      "Set team rules for AI-assisted development",
-    ],
-    prerequisiteSkills: ["dev.programming-fundamentals", "dev.version-control", "ai.verify-claims"],
-    exampleProjects: [
-      { title: "Assisted refactor", description: "A refactor of a real codebase with AI, tests before and after, and a review log." },
-    ],
-    availability: planned(),
-    icon: "Bot",
-    position: 3,
-  }),
-  track({
     slug: "build-and-launch",
     academyId: "software-engineering",
     name: "Build & Launch",
@@ -405,7 +382,7 @@ export const tracks: Track[] = [
     ],
     availability: planned(),
     icon: "Rocket",
-    position: 4,
+    position: 3,
   }),
 
   // ── AI Engineering & Automation ──────────────────────────────────────────
@@ -488,6 +465,33 @@ export const tracks: Track[] = [
     position: 3,
   }),
 
+  track({
+    slug: "ai-for-software-engineers",
+    academyId: "ai-engineering-automation",
+    name: "AI for Software Engineers",
+    summary: "Use AI coding assistants with review, testing and security.",
+    description: "For people who already code: work effectively with AI assistants for design, implementation, testing, refactoring and documentation, while keeping quality, security and ownership of the result.",
+    audience: { type: "technical", summary: "Working developers and advanced learners." },
+    professions: ["software_engineering", "it_operations", "data_analysis"],
+    levels: { beginner: false, intermediate: true },
+    coding: { level: "required", summary: "Requires programming experience in at least one language." },
+    durationsMonths: [3, 6],
+    outcomes: [
+      "Plan and implement features with an AI assistant and review every change",
+      "Generate and improve tests",
+      "Spot insecure or incorrect AI-generated code",
+      "Set team rules for AI-assisted development",
+    ],
+    prerequisiteSkills: ["dev.programming-fundamentals", "dev.version-control", "ai.verify-claims"],
+    exampleProjects: [
+      { title: "Assisted refactor", description: "A refactor of a real codebase with AI, tests before and after, and a review log." },
+    ],
+    availability: planned(),
+    // Moved from Software Engineering in Phase 01B; ID and URL unchanged.
+    crossListedIn: ["software-engineering"],
+    icon: "Bot",
+    position: 4,
+  }),
   // ── Digital Careers & Remote Life ────────────────────────────────────────
   track({
     slug: "remote-career-launch",

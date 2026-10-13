@@ -20,6 +20,8 @@ const protectedRequests: { method: "get" | "post" | "put" | "patch" | "delete"; 
   { method: "delete", url: "/api/postComments?id=1" },
   { method: "post", url: "/api/createSource", data: { text: "x", source: "https://example.com", category: "AI", email: "someone@example.com" } },
   { method: "post", url: "/api/answerByAi", data: { questionInput: "hello" } },
+  { method: "post", url: "/api/sources/1/like" },
+  { method: "post", url: "/api/sources/viewer", data: { ids: [1] } },
   { method: "get", url: "/api/cron/expire-subscriptions" },
 ];
 
@@ -61,9 +63,10 @@ test("the public Porch feed and page data carry no author emails or like lists",
   }
 });
 
-test("free resources page data carries no submitter emails", async ({ request }) => {
+test("free resources page data carries no submitter emails or like lists", async ({ request }) => {
   const page = await (await request.get("/free-resources")).text();
   expect(page).not.toContain('"email":');
+  expect(page).not.toContain('"likes":');
 });
 
 test("login page survives hostile return paths", async ({ page }) => {

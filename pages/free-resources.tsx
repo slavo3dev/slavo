@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { NextPage, GetServerSideProps, GetStaticProps } from "next";
+import type { NextPage, GetStaticProps } from "next";
 import { HeadBasePage, LearningSources } from "../components";
 import { Source } from "@/Types/FreeReSources";
 import supabase from "lib/supabase";
+import { toPublicSource } from "lib/sources/public";
 
 
 type FreeSourceProps = {
@@ -40,12 +41,12 @@ export const getStaticProps: GetStaticProps = async () => {
 		};
 	}
 
-	// Submitter emails stay on the server. (The likes list still holds emails;
-	// see docs/slavo-3.0/12-phase-01a-implementation-report.md §6.)
+	// Submitter emails and the list of people who liked each entry stay on the
+	// server: the page gets a like count only (signed-in viewers fetch their own
+	// "liked" state from /api/sources/viewer).
 	return {
 		props: {
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
-			sources: (sources ?? []).map(({ email, ...rest }) => rest),
+			sources: (sources ?? []).map((row) => toPublicSource(row)),
 		},
 		revalidate: 60,
 	};

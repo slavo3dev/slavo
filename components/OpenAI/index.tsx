@@ -70,6 +70,8 @@ export const OpenAI: FC = () => {
       setErrMsg(
         axios.isAxiosError(error) && error.response?.status === 401
           ? "Please log in to ask the AI Mentor."
+          : axios.isAxiosError(error) && error.response?.status === 429
+          ? "You've asked a lot of questions in a short time. Please wait a little and try again."
           : "We're sorry — we're having trouble retrieving an answer right now.\nPlease try again in a moment.",
       );
     } finally {

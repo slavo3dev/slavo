@@ -1,6 +1,6 @@
 # Slavo.io 3.0 — Documentation
 
-Status: **Phase 01A implemented, in review.** Implemented so far: the design system ([10](./10-design-system.md)); the App Router foundation; the UI primitives; the academy and track catalog with `/academies` and `/tracks/*`; safe login return paths; and code-level security fixes ([12](./12-phase-01a-implementation-report.md)). The database readiness gate is **still blocked**. Everything else is design and planning unless a section says otherwise. Updated 2026-12-17.
+Status: **Phase 01B implemented, in review.** Implemented so far: the design system ([10](./10-design-system.md)); the App Router foundation, UI primitives, academy catalog, safe return paths and security fixes ([12](./12-phase-01a-implementation-report.md)); and `/start` onboarding, "help me choose", the placement assessment engine and the placement summary, as an unsaved preview ([13](./13-phase-01b-implementation-report.md)). The database readiness gate is **still blocked**. Everything else is design and planning unless a section says otherwise. Updated 2026-12-18.
 
 Slavo.io 3.0 expands the product from an AI-and-coding learning community into a **personalized learning and professional development platform** for technical *and* non-technical professionals. Learners pick a goal; the platform assesses where they start and generates a personal 3-, 6-, 9- or 12-month curriculum.
 
@@ -20,6 +20,7 @@ Slavo.io 3.0 expands the product from an AI-and-coding learning community into a
 | 10 | [Design system](./10-design-system.md) | Approved tokens (midnight blue + electric blue accent), typography, components, enforcement. **Implemented.** |
 | 11 | [Implementation log](./11-implementation-log.md) | What was built Dec 15–17, verification, integration checklist, open items |
 | 12 | [Phase 01A implementation report](./12-phase-01a-implementation-report.md) | App Router foundation, UI primitives, catalog and academy pages, return paths, security fixes, readiness blockers, test results, and the Phase 01B scope |
+| 13 | [Phase 01B implementation report](./13-phase-01b-implementation-report.md) | Onboarding, help me choose, assessment engine and bank, assessment security, placement summary, catalog move, Free Resources privacy, remaining blockers, and the Phase 01C scope |
 
 ## How 3.0 relates to earlier work
 

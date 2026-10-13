@@ -80,6 +80,8 @@ export interface SkillRef {
   id: string;
   title: string;
   requiresCoding: boolean;
+  /** AI safety competency: placement can never skip it (lib/learning/assessment). */
+  safety?: boolean;
 }
 
 export interface Academy {
@@ -130,7 +132,26 @@ export interface Track {
   prerequisiteSkills: string[];
   exampleProjects: ExampleProject[];
   availability: TrackAvailability;
+  /** Other academies that also list this track (with a link to its home academy). Never its own academy. */
+  crossListedIn?: AcademyId[];
   icon: CatalogIcon;
   position: number;
   catalogVersion: string;
+}
+
+/**
+ * A documented future track: named so the catalog's coverage is honest, but
+ * with no page, no assessment and no curriculum. It becomes a `Track` only
+ * when its scope is approved.
+ */
+export interface PlannedAddition {
+  /** Proposed slug. Must not collide with an existing track. */
+  proposedSlug: string;
+  academyId: AcademyId;
+  name: string;
+  summary: string;
+  /** Existing tracks that cover part of this today. */
+  coveredTodayBy: string[];
+  /** Why it isn't a track yet. */
+  status: string;
 }

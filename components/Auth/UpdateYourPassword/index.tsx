@@ -47,7 +47,7 @@ export const UpdateYourPassword: FC = () =>
 									<div>
 										<label className="text-base font-medium text-primary"> Password </label>
 										<div className="mt-2.5 relative text-muted focus-within:text-secondary">
-											<div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+											<div className="absolute inset-y-0 left-0 z-10 flex items-center pl-3 pointer-events-none">
 												<svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 													<path
 														stroke-linecap="round"
@@ -76,7 +76,7 @@ export const UpdateYourPassword: FC = () =>
 											<a href="/login" className="text-sm font-medium text-functional transition-all duration-200 hover:text-functional focus:text-functional hover:underline"> Cancel </a>
 										</div>
 										<div className="mt-2.5 relative text-muted focus-within:text-secondary">
-											<div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+											<div className="absolute inset-y-0 left-0 z-10 flex items-center pl-3 pointer-events-none">
 												<svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 													<path
 														stroke-linecap="round"

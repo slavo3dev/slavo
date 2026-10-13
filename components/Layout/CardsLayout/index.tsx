@@ -6,6 +6,8 @@ import { Edit, Check, Link as LinkIcon, Mail } from "lucide-react";
 type Porch = {
   source?: string | null;
   likes?: string[] | null;
+  /** Preferred over `likes`: the server sends counts, not lists of emails. */
+  likesCount?: number;
   email?: string | null;
   new_id?: string | number | null;
 };
@@ -75,7 +77,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
     () => (Array.isArray(porch?.likes) ? porch.likes : []),
     [porch?.likes],
   );
-  const likesCount = safeLikes.length;
+  const likesCount = typeof porch?.likesCount === "number" ? porch.likesCount : safeLikes.length;
 
   const safePorchId = useMemo(() => {
     const raw = porch?.new_id;

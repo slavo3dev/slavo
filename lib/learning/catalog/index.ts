@@ -1,10 +1,11 @@
 import { academies } from "./academies";
 import { CATALOG_VERSION, professions, skills } from "./reference";
+import { plannedAdditions } from "./roadmap";
 import { tracks } from "./tracks";
 import type { Academy, Availability, CodingLevel, Track } from "./types";
 
 export * from "./types";
-export { academies, tracks, professions, skills, CATALOG_VERSION };
+export { academies, tracks, professions, skills, plannedAdditions, CATALOG_VERSION };
 
 /** Public labels for availability (07 §3.4). Text, never color alone. */
 export const availabilityLabel: Record<Availability, string> = {
@@ -37,8 +38,22 @@ export function getTrack(slug: string): Track | undefined {
   return tracks.find((track) => track.slug === slug);
 }
 
+export function getTrackById(id: string): Track | undefined {
+  return tracks.find((track) => track.id === id);
+}
+
+/** Tracks whose home is this academy. */
 export function tracksForAcademy(academyId: string): Track[] {
   return tracks.filter((track) => track.academyId === academyId).sort(byPosition);
+}
+
+/** Tracks from other academies that this academy also lists. */
+export function crossListedTracks(academyId: string): Track[] {
+  return tracks.filter((track) => track.crossListedIn?.some((id) => id === academyId)).sort(byPosition);
+}
+
+export function plannedAdditionsFor(academyId: string) {
+  return plannedAdditions.filter((addition) => addition.academyId === academyId);
 }
 
 export function professionLabels(track: Track): string[] {
@@ -120,6 +135,20 @@ export function validateCatalog(): string[] {
     if (status === "preview" && !preview) problems.push(`Preview ${where} has no preview link`);
     if (status !== "preview" && preview) problems.push(`Non-preview ${where} has a preview link`);
     if (preview && !preview.href.startsWith("/")) problems.push(`Preview link on ${where} is not a site path`);
+    for (const id of track.crossListedIn ?? []) {
+      if (!academyIds.has(id)) problems.push(`Unknown cross-listing academy on ${where}: ${id}`);
+      if (id === track.academyId) problems.push(`${where} is cross-listed in its own academy`);
+    }
+  }
+
+  const trackIds = new Set(tracks.map((track) => track.id));
+  const slugs = new Set(tracks.map((track) => track.slug));
+  for (const addition of plannedAdditions) {
+    const where = `planned addition ${addition.proposedSlug}`;
+    if (!slugPattern.test(addition.proposedSlug)) problems.push(`Bad slug on ${where}`);
+    if (slugs.has(addition.proposedSlug) || trackIds.has(addition.proposedSlug)) problems.push(`${where} collides with an existing track`);
+    if (!academyIds.has(addition.academyId)) problems.push(`Unknown academy on ${where}`);
+    for (const id of addition.coveredTodayBy) if (!trackIds.has(id)) problems.push(`Unknown covering track on ${where}: ${id}`);
   }
 
   return problems;

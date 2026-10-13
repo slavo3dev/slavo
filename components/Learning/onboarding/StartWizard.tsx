@@ -1,0 +1,298 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Info } from "lucide-react";
+import { getTrack, tracks, type Track } from "lib/learning/catalog";
+import { isAssessmentReady } from "lib/learning/assessment/readiness";
+import type { IssuedAssessment, PlacementResult } from "lib/learning/assessment/types";
+import { emptyAnswers, firstIncompleteStep, previewOwnerChange, STEPS, stepErrors, stepTitles, toAssessmentProfile, withTrack, type OnboardingAnswers, type StepId } from "lib/learning/onboarding/answers";
+import { startDateBounds } from "lib/learning/onboarding/schedule";
+import { useSupabaseUser } from "lib/auth/useSupabaseUser";
+import { Button, Dialog, ProgressBar } from "@/components/ui";
+import { TrackStep } from "./TrackStep";
+import { BackgroundStep, CodingStep, DurationStep, ExperienceStep, ObjectivesStep, ReviewStep, ScheduleStep } from "./ProfileSteps";
+import { AssessmentRunner } from "./AssessmentRunner";
+import { PlacementSummary } from "./PlacementSummary";
+
+type Phase = "onboarding" | "assessment" | "result";
+
+/** Fields that change which questions are issued: editing one discards the current assessment. */
+const ASSESSMENT_FIELDS: (keyof OnboardingAnswers)[] = ["trackId", "profession", "aiExperience", "technicalExperience", "codingPreference"];
+
+/**
+ * /start: onboarding, placement check and placement summary for tracks whose
+ * assessment is ready. A session-only preview: answers live in React state in
+ * this tab, are cleared on reload, sign-out or account switch, and only the
+ * four assessment-profile fields and the chosen options are sent to the
+ * server for scoring (nothing is stored).
+ */
+export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string }) {
+  const readyTracks = useMemo(() => tracks.filter((track) => isAssessmentReady(track.id)).sort((a, b) => a.position - b.position), []);
+  const preselected = initialTrackSlug ? getTrack(initialTrackSlug) : undefined;
+  const [bounds] = useState(() => startDateBounds(new Date()));
+  const initial = useCallback(
+    (trackId: string | null) => {
+      const base = emptyAnswers(null, bounds.min);
+      const track = trackId ? readyTracks.find((entry) => entry.id === trackId) : undefined;
+      return track ? withTrack(base, track) : base;
+    },
+    [bounds.min, readyTracks],
+  );
+
+  const [answers, setAnswers] = useState<OnboardingAnswers>(() => initial(preselected && isAssessmentReady(preselected.id) ? preselected.id : null));
+  const [unavailableTrack, setUnavailableTrack] = useState<Track | undefined>(preselected && !isAssessmentReady(preselected.id) ? preselected : undefined);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [phase, setPhase] = useState<Phase>("onboarding");
+  const [showErrors, setShowErrors] = useState(false);
+  const [returnToReview, setReturnToReview] = useState(false);
+  const [issued, setIssued] = useState<IssuedAssessment | null>(null);
+  const [assessmentAnswers, setAssessmentAnswers] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<PlacementResult | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const mounted = useRef(false);
+
+  const track = readyTracks.find((entry) => entry.id === answers.trackId);
+  const step: StepId = STEPS[stepIndex];
+  const errors = showErrors ? stepErrors(step, answers, track, bounds) : {};
+  const profile = toAssessmentProfile(answers);
+
+  const clearAssessment = useCallback(() => {
+    setIssued(null);
+    setAssessmentAnswers({});
+    setResult(null);
+  }, []);
+
+  const reset = useCallback(() => {
+    setAnswers(initial(null));
+    setUnavailableTrack(undefined);
+    setStepIndex(0);
+    setPhase("onboarding");
+    setShowErrors(false);
+    setReturnToReview(false);
+    clearAssessment();
+  }, [clearAssessment, initial]);
+
+  // Clear the preview when the signed-in account signs out or changes. A guest who signs in keeps their answers.
+  const { userInfo, ready } = useSupabaseUser();
+  const owner = useRef<string | null | undefined>(undefined);
+  const userId = userInfo?.id ?? null;
+  useEffect(() => {
+    if (!ready) return;
+    if (previewOwnerChange(owner.current, userId) === "clear") {
+      reset();
+      setNotice("You signed out or switched accounts, so your preview answers were cleared.");
+    }
+    owner.current = userId;
+  }, [ready, userId, reset]);
+
+  // Move focus to the new heading on every step or phase change (not on first load).
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    headingRef.current?.focus();
+  }, [stepIndex, phase]);
+
+  const update = (patch: Partial<OnboardingAnswers>) => {
+    if (ASSESSMENT_FIELDS.some((field) => field in patch && patch[field] !== answers[field])) clearAssessment();
+    setAnswers((current) => ({ ...current, ...patch }));
+  };
+
+  const chooseTrack = (next: Track) => {
+    if (next.id !== answers.trackId) clearAssessment();
+    setAnswers((current) => withTrack(current, next));
+  };
+
+  const goTo = (index: number) => {
+    setShowErrors(false);
+    setStepIndex(index);
+  };
+
+  const next = () => {
+    if (Object.keys(stepErrors(step, answers, track, bounds)).length) {
+      setShowErrors(true);
+      return;
+    }
+    if (returnToReview) {
+      setReturnToReview(false);
+      goTo(STEPS.indexOf("review"));
+      return;
+    }
+    goTo(Math.min(stepIndex + 1, STEPS.length - 1));
+  };
+
+  const startAssessment = () => {
+    const incomplete = firstIncompleteStep(answers, track, bounds);
+    if (incomplete) {
+      goTo(STEPS.indexOf(incomplete));
+      setShowErrors(true);
+      return;
+    }
+    setPhase("assessment");
+  };
+
+  const heading = phase === "result" ? "Your placement" : phase === "assessment" ? "Knowledge assessment" : stepTitles[step];
+
+  return (
+    <div className="py-8 sm:py-12">
+      <div role="note" className="flex flex-col gap-2 rounded-xl bg-tint px-4 py-3 text-sm text-primary sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className="flex flex-1 gap-2">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Unsaved preview.</span> Your answers stay in this browser tab and aren&rsquo;t saved. Reloading, signing out or switching accounts
+            clears them.
+          </span>
+        </p>
+        <Button variant="ghost" size="sm" className="self-start sm:shrink-0 sm:self-center" onClick={() => setConfirmOpen(true)}>
+          Start over
+        </Button>
+      </div>
+
+      {notice ? (
+        <p role="status" className="mt-4 rounded-xl border border-border bg-white px-4 py-3 text-sm text-primary">
+          {notice}
+        </p>
+      ) : null}
+
+      <div className="mt-8">
+        {phase === "onboarding" ? (
+          <div>
+            <p className="text-sm font-medium text-secondary">
+              Step {stepIndex + 1} of {STEPS.length}
+              {track ? ` · ${track.name}` : ""}
+            </p>
+            <ProgressBar className="mt-2" label={`Step ${stepIndex + 1} of ${STEPS.length}`} value={stepIndex + 1} max={STEPS.length} />
+          </div>
+        ) : null}
+        <h1 ref={headingRef} tabIndex={-1} className="mt-6 font-serif text-3xl text-primary focus:outline-none sm:text-4xl">
+          {heading}
+        </h1>
+      </div>
+
+      <div className="mt-8">
+        {phase === "onboarding" ? (
+          <>
+            {step === "track" ? (
+              <TrackStep
+                readyTracks={readyTracks}
+                selectedTrackId={answers.trackId}
+                unavailableTrack={unavailableTrack}
+                error={errors.trackId}
+                onSelect={chooseTrack}
+                onRecommendationAccepted={(chosen, prefill) => {
+                  chooseTrack(chosen);
+                  update(prefill);
+                }}
+              />
+            ) : null}
+            {track && step !== "track" ? (
+              <>
+                {step === "background" ? <BackgroundStep answers={answers} track={track} errors={errors} update={update} /> : null}
+                {step === "objectives" ? <ObjectivesStep answers={answers} track={track} errors={errors} update={update} /> : null}
+                {step === "experience" ? <ExperienceStep answers={answers} track={track} errors={errors} update={update} /> : null}
+                {step === "coding" ? <CodingStep answers={answers} track={track} errors={errors} update={update} /> : null}
+                {step === "duration" ? <DurationStep answers={answers} track={track} errors={errors} update={update} /> : null}
+                {step === "schedule" ? <ScheduleStep answers={answers} track={track} errors={errors} update={update} bounds={bounds} /> : null}
+                {step === "review" ? (
+                  <ReviewStep
+                    answers={answers}
+                    track={track}
+                    onEdit={(target) => {
+                      setReturnToReview(target !== "review");
+                      goTo(STEPS.indexOf(target));
+                    }}
+                  />
+                ) : null}
+              </>
+            ) : null}
+
+            {showErrors && Object.keys(errors).length ? (
+              <p role="alert" className="mt-6 text-sm font-medium text-danger">
+                Please answer the highlighted questions to continue.
+              </p>
+            ) : null}
+
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+              {stepIndex > 0 ? (
+                <Button variant="secondary" onClick={() => goTo(stepIndex - 1)}>
+                  Back
+                </Button>
+              ) : (
+                <span />
+              )}
+              {step === "review" ? (
+                <Button variant="accent" size="lg" onClick={startAssessment}>
+                  Continue to the knowledge assessment
+                </Button>
+              ) : (
+                <Button variant="primary" size="lg" onClick={next}>
+                  {returnToReview ? "Save and return to review" : "Continue"}
+                </Button>
+              )}
+            </div>
+          </>
+        ) : null}
+
+        {phase === "assessment" && track && profile ? (
+          <AssessmentRunner
+            track={track}
+            profile={profile}
+            issued={issued}
+            answers={assessmentAnswers}
+            onIssued={setIssued}
+            onAnswer={(itemId, optionId) => setAssessmentAnswers((current) => ({ ...current, [itemId]: optionId }))}
+            onComplete={(placement) => {
+              setResult(placement);
+              setPhase("result");
+            }}
+            onBackToReview={() => {
+              setPhase("onboarding");
+              goTo(STEPS.indexOf("review"));
+            }}
+          />
+        ) : null}
+
+        {phase === "result" && track && result ? (
+          <PlacementSummary
+            result={result}
+            track={track}
+            answers={answers}
+            onRetake={() => {
+              clearAssessment();
+              setPhase("assessment");
+            }}
+            onStartOver={() => setConfirmOpen(true)}
+          />
+        ) : null}
+      </div>
+
+      <Dialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="Start over?"
+        description="This clears your answers and any placement result in this tab."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmOpen(false)}>
+              Keep my answers
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                reset();
+                setNotice(null);
+                setConfirmOpen(false);
+              }}
+            >
+              Start over
+            </Button>
+          </>
+        }
+      />
+    </div>
+  );
+}

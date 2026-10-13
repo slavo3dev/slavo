@@ -3,8 +3,10 @@ import {
   academies,
   availabilityLabel,
   CATALOG_VERSION,
+  crossListedTracks,
   getAcademy,
   getTrack,
+  plannedAdditions,
   skills,
   SUPPORTED_DURATIONS,
   tracks,
@@ -111,5 +113,34 @@ describe("academy and track catalog", () => {
     expect(getAcademy("software-engineering")?.name).toBe("Software Engineering");
     expect(getAcademy("nope")).toBeUndefined();
     expect(getTrack("nope")).toBeUndefined();
+  });
+
+  it("keeps AI for Software Engineers' ID and URL after moving it to AI Engineering & Automation, cross-listed in Software Engineering", () => {
+    const track = getTrack("ai-for-software-engineers");
+    expect(track?.id).toBe("ai-for-software-engineers");
+    expect(track?.academyId).toBe("ai-engineering-automation");
+    expect(tracksForAcademy("ai-engineering-automation").map((entry) => entry.slug)).toContain("ai-for-software-engineers");
+    expect(tracksForAcademy("software-engineering").map((entry) => entry.slug)).toEqual(["javascript", "python", "build-and-launch"]);
+    expect(crossListedTracks("software-engineering").map((entry) => entry.slug)).toEqual(["ai-for-software-engineers"]);
+    expect(crossListedTracks("ai-engineering-automation")).toEqual([]);
+  });
+
+  it("documents Frontend, Backend, Full-Stack and AI Engineering as future additions without creating tracks", () => {
+    expect(plannedAdditions.map((addition) => addition.proposedSlug).sort()).toEqual(["ai-engineering", "backend-development", "frontend-development", "full-stack-development"]);
+    for (const addition of plannedAdditions) {
+      expect(getTrack(addition.proposedSlug), addition.proposedSlug).toBeUndefined();
+      expect(addition.coveredTodayBy.every((id) => tracks.some((track) => track.id === id))).toBe(true);
+    }
+  });
+
+  it("keeps every published track URL from Phase 01A", () => {
+    const published = [
+      "ai-from-zero", "ai-for-productivity", "ai-for-business-owners", "ai-for-marketing", "martech", "ai-for-finance", "ai-for-sales", "ai-for-hr",
+      "ai-for-project-management", "ai-for-data-analysis", "ai-for-content-creators", "javascript", "python", "ai-for-software-engineers", "build-and-launch",
+      "automate-your-workflow", "no-code-low-code-automation", "ai-automation-agents", "remote-career-launch", "freelancing-in-tech", "digital-entrepreneurship",
+      "personal-branding",
+    ];
+    expect(tracks.map((track) => track.slug).sort()).toEqual([...published].sort());
+    for (const track of tracks) expect(track.id).toBe(track.slug);
   });
 });

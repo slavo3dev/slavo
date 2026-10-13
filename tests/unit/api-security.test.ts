@@ -1,3 +1,4 @@
+import { toPublicSource } from "../../lib/sources/public";
 import { describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import { bearerToken, getVerifiedUser, requireUser, sameEmail } from "../../lib/auth/server";
@@ -151,5 +152,15 @@ describe("public Porch and comment shapes", () => {
     expect(cleanHttpUrl("javascript:alert(1)")).toBeNull();
     expect(cleanHttpUrl("ftp://example.com")).toBeNull();
     expect(cleanHttpUrl("not a url")).toBeNull();
+  });
+});
+
+describe("Free Resources public shape", () => {
+  it("returns a like count and the viewer's own flag, never emails", () => {
+    const row = { id: "12", text: "Great course", source: "https://example.com", category: "AI", email: "author@example.com", likes: ["fan@example.com", "Learner@Example.com"] };
+    const guest = toPublicSource(row);
+    expect(guest).toEqual({ id: 12, text: "Great course", source: "https://example.com", category: "AI", likesCount: 2, likedByMe: false });
+    expect(JSON.stringify(guest)).not.toContain("@");
+    expect(toPublicSource(row, "learner@example.com").likedByMe).toBe(true);
   });
 });

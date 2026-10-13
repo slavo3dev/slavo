@@ -1,11 +1,16 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Configuration, OpenAIApi } from "openai";
 import { requireUser } from "lib/auth/server";
+import { createRateLimiter } from "lib/security/rateLimit";
 
 const MAX_QUESTION_LENGTH = 4000;
 const PERSONAS = ["mica", "ari", "mimi"] as const;
 
 type Persona = "mica" | "ari" | "mimi";
+
+// Per signed-in user, per server instance: a short burst limit and an hourly cap (see lib/security/rateLimit.ts).
+const burstLimiter = createRateLimiter({ limit: 5, windowMs: 60 * 1000 });
+const hourlyLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
 
 type Data = {
   answer: string;
@@ -61,6 +66,13 @@ export default async function handler(
   // AI answers cost money per request: only signed-in members may ask.
   const user = await requireUser(req, res);
   if (!user) return;
+
+  const burst = burstLimiter.check(user.id);
+  const hourly = burst.ok ? hourlyLimiter.check(user.id) : burst;
+  if (!hourly.ok) {
+    res.setHeader("Retry-After", String(hourly.retryAfterSeconds));
+    return res.status(429).json({ message: "You've asked a lot of questions in a short time. Please wait a little and try again." });
+  }
 
   try {
     const config = new Configuration({

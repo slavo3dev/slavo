@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Code2 } from "lucide-react";
-import { academies, academyCodingSummary, getAcademy, tracksForAcademy } from "lib/learning/catalog";
+import { academies, academyCodingSummary, crossListedTracks, getAcademy, getAcademyById, getTrackById, plannedAdditionsFor, tracksForAcademy } from "lib/learning/catalog";
 import { Card, PageHeader } from "@/components/ui";
 import { CatalogIconMark } from "@/components/Learning/catalog/icons";
 import { TrackCard } from "@/components/Learning/catalog/TrackCard";
@@ -30,6 +30,8 @@ export default async function AcademyPage({ params }: { params: Params }) {
   const academy = getAcademy((await params).academy);
   if (!academy) notFound();
   const tracks = tracksForAcademy(academy.id);
+  const alsoListed = crossListedTracks(academy.id);
+  const roadmap = plannedAdditionsFor(academy.id);
 
   return (
     <div className="px-6 py-16 lg:px-8">
@@ -117,6 +119,54 @@ export default async function AcademyPage({ params }: { params: Params }) {
             ))}
           </ul>
         </section>
+
+        {alsoListed.length ? (
+          <section aria-labelledby="also-heading" className="mt-16">
+            <h2 id="also-heading" className="text-2xl font-semibold text-primary">
+              Also relevant from other academies
+            </h2>
+            <ul className="m-0 mt-8 grid list-none gap-6 p-0 md:grid-cols-2 xl:grid-cols-3">
+              {alsoListed.map((track) => (
+                <li key={track.id}>
+                  <TrackCard track={track} showOutcomes />
+                  <p className="mt-2 text-sm text-secondary">Part of {getAcademyById(track.academyId)?.name}.</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {roadmap.length ? (
+          <section aria-labelledby="roadmap-heading" className="mt-16">
+            <h2 id="roadmap-heading" className="text-2xl font-semibold text-primary">
+              On the roadmap
+            </h2>
+            <p className="mt-3 max-w-3xl text-secondary">Future tracks we plan to add. They aren&rsquo;t open yet and have no pages, placement checks or lessons.</p>
+            <ul className="m-0 mt-8 grid list-none gap-4 p-0 md:grid-cols-2">
+              {roadmap.map((addition) => (
+                <li key={addition.proposedSlug} className="rounded-2xl border border-dashed border-border bg-white p-5">
+                  <p className="font-semibold text-primary">{addition.name}</p>
+                  <p className="mt-1 text-sm text-secondary">{addition.summary}</p>
+                  <p className="mt-3 text-sm text-secondary">
+                    Today:{" "}
+                    {addition.coveredTodayBy.map((id, index) => {
+                      const covering = getTrackById(id);
+                      return covering ? (
+                        <span key={id}>
+                          {index ? " and " : ""}
+                          <Link href={`/tracks/${covering.slug}`} className="font-medium text-accent">
+                            {covering.name}
+                          </Link>
+                        </span>
+                      ) : null;
+                    })}
+                    .
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
     </div>
   );

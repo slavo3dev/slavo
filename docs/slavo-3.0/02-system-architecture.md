@@ -24,8 +24,10 @@ Status: **started in Phase 01A** ([12 §5](./12-phase-01a-implementation-report.
   - the `(marketing)`, `(onboarding)` and `(workspace)` route groups;
   - error and not-found boundaries.
 - `/academies` and `/tracks/*` are the first App Router routes.
+- Phase 01B added `/start` in `(onboarding)` and the first Route Handlers, `POST /api/assessments/issue` and `/score` ([13 §3.5](./13-phase-01b-implementation-report.md#35-assessment-api-route-handlers)). Answer keys live in `*.server.ts` modules guarded by `import "server-only"` (Next's bundled copy), so a Client Component import fails the build.
 - No existing route was migrated.
-- The Supabase session still lives in browser storage. Server-rendered signed-in pages need a move to cookie sessions (`@supabase/ssr`) first.
+- The Supabase session still lives in browser storage. Server-rendered signed-in pages need a move to cookie sessions (`@supabase/ssr`) first. The proposed design (cookies, middleware, per-request RLS clients, CSRF) is in [13 §9.3](./13-phase-01b-implementation-report.md#93-server-side-session-architecture-future-workspace).
+- Rate limiting (`lib/security/rateLimit.ts`) is in memory per instance. Strict global limits need a shared store, which is a dependency decision.
 
 The core idea: **academies and tracks are data.** One set of engines reads the catalog and the learner's profile and produces a schedule. Adding a profession or track means adding catalog data and content, never new code paths.
 

@@ -7,6 +7,8 @@ export default defineConfig({
   // Mirror tsconfig "baseUrl"/"paths" so modules using `lib/...` or `@/...` resolve in tests.
   resolve: {
     alias: [
+      // Next resolves `server-only` to an empty module on the server; tests run as server code.
+      { find: /^server-only$/, replacement: `${root}/node_modules/next/dist/compiled/server-only/empty.js` },
       { find: /^@\/(components|context|lib|public|Types)\//, replacement: `${root}/$1/` },
       { find: /^(lib|components|context|Types)\//, replacement: `${root}/$1/` },
     ],

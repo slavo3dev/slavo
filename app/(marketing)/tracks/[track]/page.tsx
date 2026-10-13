@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarRange, Check, Code2, FolderKanban, GraduationCap, ListChecks, Users } from "lucide-react";
 import { getAcademyById, getTrack, professionLabels, skillTitle, tracks, tracksForAcademy } from "lib/learning/catalog";
+import { assessmentReadinessLabel, isAssessmentReady, startHref } from "lib/learning/assessment/readiness";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { CatalogIconMark } from "@/components/Learning/catalog/icons";
 import { AvailabilityBadge, CodingBadge, durationLabel, levelLabel } from "@/components/Learning/catalog/TrackBadges";
@@ -49,6 +50,8 @@ export default async function TrackPage({ params }: { params: Params }) {
   const academy = getAcademyById(track.academyId);
   const related = tracksForAcademy(track.academyId).filter((other) => other.id !== track.id);
   const { availability } = track;
+  const assessmentReady = isAssessmentReady(track.id);
+  const crossListed = (track.crossListedIn ?? []).map((id) => getAcademyById(id)).filter((entry) => entry !== undefined);
 
   return (
     <div className="px-6 py-16 lg:px-8" data-track-id={track.id} data-catalog-version={track.catalogVersion}>
@@ -84,7 +87,22 @@ export default async function TrackPage({ params }: { params: Params }) {
               <AvailabilityBadge track={track} />
               <CodingBadge track={track} />
               <Badge tone="neutral">{levelLabel(track)}</Badge>
+              {assessmentReady ? <Badge tone="accent">{assessmentReadinessLabel.ready}</Badge> : null}
             </div>
+            {crossListed.length ? (
+              <p className="mt-4 text-sm text-secondary">
+                Also listed in{" "}
+                {crossListed.map((other, index) => (
+                  <span key={other.id}>
+                    {index ? ", " : ""}
+                    <Link href={`/academies/${other.slug}`} className="font-medium text-accent">
+                      {other.name}
+                    </Link>
+                  </span>
+                ))}
+                .
+              </p>
+            ) : null}
           </div>
 
           <aside aria-labelledby="status-heading" className="self-start rounded-2xl bg-primary p-6 text-white sm:p-8">
@@ -102,10 +120,26 @@ export default async function TrackPage({ params }: { params: Params }) {
                 </ButtonLink>
               </div>
             ) : null}
+            {assessmentReady ? (
+              <div className="mt-6 border-t border-charcoal pt-6" data-testid="start-assessment">
+                <p className="text-sm font-semibold text-white">Find your starting point</p>
+                <p className="mt-2 text-sm leading-6 text-border">
+                  Answer a few questions about your goals, experience and time, then take a 6–9 question placement check. It&rsquo;s a preview: nothing is saved, and
+                  personalized plans come next.
+                </p>
+                <div className="mt-4">
+                  <ButtonLink href={startHref(track)} variant={availability.preview ? "secondary" : "inverse"}>
+                    Start the placement check
+                  </ButtonLink>
+                </div>
+              </div>
+            ) : null}
             <div className="mt-6 border-t border-charcoal pt-6">
               <p className="text-sm font-semibold text-white">Personalized plans are on the way.</p>
               <p className="mt-2 text-sm leading-6 text-border">
-                You&rsquo;ll answer a few questions about your goals, experience and time, take a short placement check, and get a plan sized to you.
+                {assessmentReady
+                  ? "When plans open, your placement and the time you have will shape a plan sized to you."
+                  : "You\u2019ll answer a few questions about your goals, experience and time, take a short placement check, and get a plan sized to you."}
                 {availability.status === "planned" ? " Get an email when this track opens:" : ""}
               </p>
               {availability.status === "planned" ? (
