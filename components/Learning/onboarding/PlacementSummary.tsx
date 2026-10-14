@@ -15,6 +15,7 @@ interface PlacementSummaryProps {
   answers: OnboardingAnswers;
   onRetake: () => void;
   onStartOver: () => void;
+  onGenerate: () => void;
 }
 
 function SkillList({ skills, empty }: { skills: SkillPlacement[]; empty: string }) {
@@ -34,7 +35,7 @@ function SkillList({ skills, empty }: { skills: SkillPlacement[]; empty: string 
   );
 }
 
-export function PlacementSummary({ result, track, answers, onRetake, onStartOver }: PlacementSummaryProps) {
+export function PlacementSummary({ result, track, answers, onRetake, onStartOver, onGenerate }: PlacementSummaryProps) {
   const known = result.skills.filter((skill) => skill.placement === "skip");
   const review = result.skills.filter((skill) => skill.placement === "review");
   const learn = result.skills.filter((skill) => skill.placement === "learn");
@@ -188,12 +189,15 @@ export function PlacementSummary({ result, track, answers, onRetake, onStartOver
           What happens next
         </h2>
         <p className="mt-2 text-sm text-secondary">
-          Personalized curriculum generation is coming in the next phase. Your plan will be built from a placement like this one, sized to the time you chose. Nothing here has
-          been saved, so you&rsquo;ll take this short check again when plans open.
+          Generate a plan from this placement: monthly milestones, weekly objectives and daily tasks sized to {answers.dailyMinutes} minutes on your study days. It&rsquo;s an
+          unsaved preview, built on our server without AI, and it clears when you reload.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
+          <Button variant="accent" size="lg" onClick={onGenerate}>
+            Generate my plan
+          </Button>
           {track.availability.preview ? (
-            <ButtonLink href={track.availability.preview.href} variant="accent">
+            <ButtonLink href={track.availability.preview.href} variant="secondary">
               {track.availability.preview.label}
             </ButtonLink>
           ) : null}

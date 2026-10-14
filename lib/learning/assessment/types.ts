@@ -142,6 +142,18 @@ export interface PlacementResult {
   proficiency: "not_assessed";
 }
 
+/** Signed, time-limited proof of a server-computed placement (handoff.server.ts). Opaque to the browser. */
+export interface PlacementHandoff {
+  token: string;
+  expiresAt: string;
+}
+
+/** Returned by the score endpoint. */
+export interface ScoredAssessment {
+  placement: PlacementResult;
+  handoff: PlacementHandoff;
+}
+
 export type AssessmentError =
   | "INVALID_INPUT"
   | "NOT_READY"

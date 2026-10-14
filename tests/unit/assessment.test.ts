@@ -93,7 +93,8 @@ describe("readiness", () => {
     expect(tracks.filter((track) => isAssessmentReady(track.id)).map((track) => track.id).sort()).toEqual([...READY].sort());
     const marketing = getTrack("ai-for-marketing");
     if (!marketing) throw new Error("missing");
-    expect(trackReadiness(marketing)).toEqual({ assessment: "ready", curriculum: "planned" });
+    // Phase 01C: AI for Marketing has a plan preview and month-one lessons, so its curriculum is a preview, not complete.
+    expect(trackReadiness(marketing)).toEqual({ assessment: "ready", curriculum: "preview" });
     expect(assessmentReadiness("ai-for-finance")).toBe("planned");
     expect(tracks.filter((track) => track.availability.status === "available")).toEqual([]);
   });

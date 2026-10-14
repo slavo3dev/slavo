@@ -21,6 +21,7 @@ Slavo.io 3.0 expands the product from an AI-and-coding learning community into a
 | 11 | [Implementation log](./11-implementation-log.md) | What was built Dec 15–17, verification, integration checklist, open items |
 | 12 | [Phase 01A implementation report](./12-phase-01a-implementation-report.md) | App Router foundation, UI primitives, catalog and academy pages, return paths, security fixes, readiness blockers, test results, and the Phase 01B scope |
 | 13 | [Phase 01B implementation report](./13-phase-01b-implementation-report.md) | Onboarding, help me choose, assessment engine and bank, assessment security, placement summary, catalog move, Free Resources privacy, remaining blockers, and the Phase 01C scope |
+| 14 | [Phase 01C implementation report](./14-phase-01c-implementation-report.md) | Skill graph, templates, deterministic plan engine, signed placement handoff, plan preview, first written lessons, shared rate limits, AI Mentor, security status, and the next phase |
 
 ## How 3.0 relates to earlier work
 

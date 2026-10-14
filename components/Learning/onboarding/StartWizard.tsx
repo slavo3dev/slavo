@@ -4,17 +4,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { getTrack, tracks, type Track } from "lib/learning/catalog";
 import { isAssessmentReady } from "lib/learning/assessment/readiness";
-import type { IssuedAssessment, PlacementResult } from "lib/learning/assessment/types";
+import type { IssuedAssessment, PlacementHandoff, PlacementResult } from "lib/learning/assessment/types";
+import type { PlanOutcome } from "lib/learning/curriculum/types";
+import { browserTimeZone, isValidTimeZone, startDateBoundsIn } from "lib/learning/curriculum/dates";
 import { emptyAnswers, firstIncompleteStep, previewOwnerChange, STEPS, stepErrors, stepTitles, toAssessmentProfile, withTrack, type OnboardingAnswers, type StepId } from "lib/learning/onboarding/answers";
 import { startDateBounds } from "lib/learning/onboarding/schedule";
 import { useSupabaseUser } from "lib/auth/useSupabaseUser";
 import { Button, Dialog, ProgressBar } from "@/components/ui";
 import { TrackStep } from "./TrackStep";
 import { BackgroundStep, CodingStep, DurationStep, ExperienceStep, ObjectivesStep, ReviewStep, ScheduleStep } from "./ProfileSteps";
-import { AssessmentRunner } from "./AssessmentRunner";
+import { AssessmentRunner, post } from "./AssessmentRunner";
 import { PlacementSummary } from "./PlacementSummary";
+import { PlanView, type SchedulePatch } from "./PlanPreview";
 
-type Phase = "onboarding" | "assessment" | "result";
+type Phase = "onboarding" | "assessment" | "result" | "plan";
+type PlanState = { status: "loading" } | { status: "error"; message: string } | { status: "plan"; plan: Extract<PlanOutcome, { fits: true }>["plan"] } | { status: "no_fit"; noFit: Extract<PlanOutcome, { fits: false }>["noFit"] };
+
+/** Start-date window in the learner's time zone (today to 90 days ahead). */
+const boundsFor = (timeZone: string) => (isValidTimeZone(timeZone) ? startDateBoundsIn(timeZone) : startDateBounds(new Date()));
 
 /** Fields that change which questions are issued: editing one discards the current assessment. */
 const ASSESSMENT_FIELDS: (keyof OnboardingAnswers)[] = ["trackId", "profession", "aiExperience", "technicalExperience", "codingPreference"];
@@ -29,14 +36,14 @@ const ASSESSMENT_FIELDS: (keyof OnboardingAnswers)[] = ["trackId", "profession",
 export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string }) {
   const readyTracks = useMemo(() => tracks.filter((track) => isAssessmentReady(track.id)).sort((a, b) => a.position - b.position), []);
   const preselected = initialTrackSlug ? getTrack(initialTrackSlug) : undefined;
-  const [bounds] = useState(() => startDateBounds(new Date()));
+  const [initialZone] = useState(browserTimeZone);
   const initial = useCallback(
     (trackId: string | null) => {
-      const base = emptyAnswers(null, bounds.min);
+      const base = emptyAnswers(null, boundsFor(initialZone).min, initialZone);
       const track = trackId ? readyTracks.find((entry) => entry.id === trackId) : undefined;
       return track ? withTrack(base, track) : base;
     },
-    [bounds.min, readyTracks],
+    [initialZone, readyTracks],
   );
 
   const [answers, setAnswers] = useState<OnboardingAnswers>(() => initial(preselected && isAssessmentReady(preselected.id) ? preselected.id : null));
@@ -48,12 +55,15 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
   const [issued, setIssued] = useState<IssuedAssessment | null>(null);
   const [assessmentAnswers, setAssessmentAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<PlacementResult | null>(null);
+  const [handoff, setHandoff] = useState<PlacementHandoff | null>(null);
+  const [planState, setPlanState] = useState<PlanState | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
 
   const track = readyTracks.find((entry) => entry.id === answers.trackId);
+  const bounds = useMemo(() => boundsFor(answers.timeZone), [answers.timeZone]);
   const step: StepId = STEPS[stepIndex];
   const errors = showErrors ? stepErrors(step, answers, track, bounds) : {};
   const profile = toAssessmentProfile(answers);
@@ -62,6 +72,8 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
     setIssued(null);
     setAssessmentAnswers({});
     setResult(null);
+    setHandoff(null);
+    setPlanState(null);
   }, []);
 
   const reset = useCallback(() => {
@@ -134,7 +146,39 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
     setPhase("assessment");
   };
 
-  const heading = phase === "result" ? "Your placement" : phase === "assessment" ? "Knowledge assessment" : stepTitles[step];
+  /** Generates the plan on the server from the signed placement and the (possibly revised) schedule. */
+  const generate = async (patch: Partial<SchedulePatch> = {}, scope: "full" | "core" = "full") => {
+    const next = { ...answers, ...patch };
+    if (Object.keys(patch).length) setAnswers(next);
+    setPhase("plan");
+    if (!handoff || !profile || !track) {
+      setPlanState({ status: "error", message: "Your placement result is missing. Please retake the placement check." });
+      return;
+    }
+    setPlanState({ status: "loading" });
+    const response = await post<PlanOutcome>("/api/plans/preview", {
+      handoff: handoff.token,
+      profile,
+      plan: {
+        trackId: track.id,
+        roleLevel: next.roleLevel,
+        objective: next.objective,
+        outcomes: next.outcomes,
+        durationMonths: next.durationMonths,
+        dailyMinutes: next.dailyMinutes,
+        studyDays: next.studyDays,
+        startDate: next.startDate,
+        timeZone: next.timeZone,
+        scope,
+      },
+    });
+    if (!response.ok) setPlanState({ status: "error", message: response.message });
+    else if (response.data.fits) setPlanState({ status: "plan", plan: response.data.plan });
+    else setPlanState({ status: "no_fit", noFit: response.data.noFit });
+  };
+
+  const heading =
+    phase === "plan" ? "Your learning plan" : phase === "result" ? "Your placement" : phase === "assessment" ? "Knowledge assessment" : stepTitles[step];
 
   return (
     <div className="py-8 sm:py-12">
@@ -244,8 +288,10 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
             answers={assessmentAnswers}
             onIssued={setIssued}
             onAnswer={(itemId, optionId) => setAssessmentAnswers((current) => ({ ...current, [itemId]: optionId }))}
-            onComplete={(placement) => {
+            onComplete={(placement, signed) => {
               setResult(placement);
+              setHandoff(signed);
+              setPlanState(null);
               setPhase("result");
             }}
             onBackToReview={() => {
@@ -265,6 +311,23 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
               setPhase("assessment");
             }}
             onStartOver={() => setConfirmOpen(true)}
+            onGenerate={() => generate()}
+          />
+        ) : null}
+
+        {phase === "plan" && track && planState ? (
+          <PlanView
+            track={track}
+            answers={answers}
+            bounds={boundsFor}
+            state={planState}
+            onRegenerate={(patch, scope) => generate(patch, scope)}
+            onBackToPlacement={() => setPhase("result")}
+            onRetake={() => {
+              clearAssessment();
+              setPhase("assessment");
+            }}
+            onStartOver={() => setConfirmOpen(true)}
           />
         ) : null}
       </div>
@@ -273,7 +336,7 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         title="Start over?"
-        description="This clears your answers and any placement result in this tab."
+        description="This clears your answers, your placement result and any plan in this tab."
         size="sm"
         footer={
           <>

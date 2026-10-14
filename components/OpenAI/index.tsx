@@ -36,7 +36,7 @@ export const OpenAI: FC = () => {
       case "mica":
         return "Mica — Senior Lead Software Engineer (Technical)";
       case "ari":
-        return "Ari — Self-Help Coach / Psychologist (Habits + Mindset)";
+        return "AI Mentor — AI learning and career";
       case "mimi":
         return "Mimi — Career Coach (Tech Career)";
       default:
@@ -105,11 +105,11 @@ export const OpenAI: FC = () => {
         <div className="mb-5 flex flex-col gap-4">
           <div>
             <h2 className="text-3xl font-bold text-primary">
-              Ari Mentor
+              AI Mentor
             </h2>
             <p className="text-secondary mt-1">
-              Choose a mode and ask anything about engineering,
-              habits, or your career.
+              Choose a mode and ask about engineering, learning AI,
+              or your career.
             </p>
           </div>
 
@@ -127,7 +127,7 @@ export const OpenAI: FC = () => {
                   Mica — Senior Lead Engineer (Technical)
                 </option>
                 <option value="ari">
-                  Ari — Self-Help Coach (Habits/Mindset)
+                  AI Mentor — AI Learning and Career
                 </option>
                 <option value="mimi">
                   Mimi — Career Coach (Tech Career)
@@ -173,7 +173,7 @@ export const OpenAI: FC = () => {
               disabled={isLoading || !canSend}
               onClick={handleApiAI}
             >
-              {isLoading ? "Thinking..." : "Ask Ari Mentor"}
+              {isLoading ? "Thinking..." : "Ask the AI Mentor"}
             </button>
           </div>
         </div>

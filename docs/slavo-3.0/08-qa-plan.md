@@ -40,15 +40,15 @@ Automated in Phase 01B (`tests/unit/assessment.test.ts`, `assessment-routes.test
 
 ### Curriculum engine
 
-- [ ] Generated plans are deterministic for the same inputs and versions.
-- [ ] Every hard prerequisite is scheduled before its dependent skill (or is placed `skip`/`review`).
-- [ ] Non-coding plans contain no `requires_coding` skills, exercises or resources; no-code substitutes are used where defined.
-- [ ] No learning day exceeds `daily_minutes`; no task is longer than a day; there are learning days only on `weekly_days`/`preferred_days`.
-- [ ] Each learning day has exactly one reflection task.
-- [ ] Each month ends with a milestone and a milestone assessment; the capstone is in the final weeks.
+- [x] Generated plans are deterministic for the same inputs and versions.
+- [x] Every hard prerequisite is scheduled before its dependent skill (or is placed `skip`/`review`).
+- [x] Non-coding plans contain no `requires_coding` skills, exercises or resources; no-code substitutes are used where defined.
+- [x] No learning day exceeds `daily_minutes`; no task is longer than a day; there are learning days only on `weekly_days`/`preferred_days`.
+- [x] Each learning day has exactly one reflection task.
+- [x] Each month ends with a milestone and a milestone assessment; the capstone is in the final weeks. (01C: the milestone check is self-assessed until persistence.)
 - [ ] The fit rules in [04 §6](./04-curriculum-engine.md#6-fitting-the-plan-to-time) hold at 89%, 91%, 109%, 111%, 149% and 151% load.
-- [ ] Spaced reviews land at +2/+7/+21/+60 days when inside the plan.
-- [ ] Every skill in the plan has an explanation.
+- [ ] Spaced reviews land at +2/+7/+21/+60 days when inside the plan. (01C: scheduled at these offsets, but a review may wait up to 3 days for capacity; the test checks order and a ≥ 2-day gap only.)
+- [x] Every skill in the plan has an explanation.
 - [ ] Only `verified`, in-date resources are attached as verified.
 - [ ] Durations of 3, 6, 9 and 12 months produce plans whose end date = start + duration − 1.
 - [ ] Regenerating keeps completed tasks and their evidence unchanged.
@@ -73,13 +73,13 @@ Automated in Phase 01A (`tests/unit/catalog.test.ts`, `validateCatalog()` in `li
 
 Phase 01B added: cross-listing validation, future additions that can't collide with track slugs, unchanged published URLs, and assessment coverage (≥ 6 eligible items for every profession on both ready tracks).
 
-Still open (they need the skill graph in Phase 01C):
+Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 
-- [ ] Skill graph is acyclic.
-- [ ] No hard path from a non-coding track's skills to a `requires_coding` skill.
-- [ ] Every referenced skill, lesson, exercise, project and resource exists.
+- [x] Skill graph is acyclic.
+- [x] No hard path from a non-coding track's skills to a `requires_coding` skill.
+- [x] Every referenced skill, lesson, exercise, project and resource exists. Resources are only lessons in this repository; there are no external links.
 - [x] Every track with a ready assessment has ≥ 6 eligible items for every profession, with the coding gate both open and closed (Phase 01B).
-- [ ] Every published track's core fits within its 3-month duration at 30 min × 5 days, or the track documents its minimum duration.
+- [x] Every published track's core fits within its 3-month duration at 30 min × 5 days, or the track documents its minimum duration. Both 01C tracks fit at 30 × 5; AI for Marketing at 30 × 3 needs more time or 6 months, and the engine says so.
 
 ## 4. API and database tests
 

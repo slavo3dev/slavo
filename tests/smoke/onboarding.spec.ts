@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const SHOTS = "test-results/phase-01b";
+const PLAN_SHOTS = "test-results/phase-01c";
 const continueButton = (page: Page) => page.getByRole("button", { name: "Continue", exact: true });
 
 async function noOverflow(page: Page) {
@@ -110,19 +111,74 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(summary).toContainText("Brand safety, claims and disclosure");
     await expect(summary).toContainText("6 months");
     await expect(summary).toContainText("about 65 hours");
-    await expect(summary).toContainText("curriculum generation is coming in the next phase");
+    await expect(summary).toContainText("unsaved preview, built on our server without AI");
     // Placement is explained in words: no percentages or mastery claims outside the question text itself.
     for (const region of ["Foundations|Building on what you know|Intermediate start", "You already know", "To review", "To learn from the basics", "Recommended curriculum focus"]) {
       const text = await summary.getByRole("region", { name: new RegExp(`^(${region})$`) }).innerText();
       expect(text).not.toMatch(/%|percent|master/i);
     }
-    await expect(page.getByRole("button", { name: /generate/i })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /generate/i })).toHaveCount(0);
     await a11y(page);
     await noOverflow(page);
     await page.screenshot({ path: `${SHOTS}/maya-${viewport.width}-10-placement.png`, fullPage: true });
+
+    // Phase 01C: generate the plan from the signed placement.
+    await page.getByRole("button", { name: "Generate my plan" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Your learning plan" })).toBeFocused();
+    const plan = page.getByTestId("plan-preview");
+    await expect(plan).toHaveAttribute("data-months", "6");
+    await expect(plan).toHaveAttribute("data-status", "fits");
+    for (const heading of ["Your 6-month plan", "Your learning objectives", "Timeline", "Month by month", "Projects", "Why each skill is in your plan", "Learning resources", "How you'll know you've finished"]) {
+      await expect(plan.getByRole("heading", { name: heading })).toBeVisible();
+    }
+    await expect(plan.getByText("Unsaved preview")).toBeVisible();
+    await expect(plan.getByText("This is a learning outline, not a finished course.")).toBeVisible();
+    await expect(plan.getByText("Your goal").first()).toBeVisible();
+    // Month one and week one are open: daily tasks link to written lessons, including Day 1.
+    await expect(plan.locator('li a[href="/learn/ai-from-zero/day-1"]').first()).toBeVisible();
+    await expect(plan.locator('li a[href^="/lessons/afz-protect-confidential-information"]').first()).toBeVisible();
+    await expect(plan.getByText("Required safety topic").first()).toBeVisible();
+    // Later months are outlines, opened on demand.
+    const monthThree = plan.locator("details").filter({ has: page.locator("summary", { hasText: "Month 3: AI for research and insight" }) });
+    await monthThree.locator("summary").first().click();
+    await monthThree.locator("details > summary").first().click();
+    await expect(plan.getByText("Outline: lesson not written yet").first()).toBeVisible();
+    await a11y(page);
+    await noOverflow(page);
+    await page.screenshot({ path: `${PLAN_SHOTS}/maya-${viewport.width}-1-plan.png`, fullPage: true });
+
+    // Revise the schedule and regenerate without retaking the check.
+    await plan.getByText("Change your schedule and regenerate").click();
+    await plan.getByRole("radio", { name: "1 hour" }).check();
+    await plan.getByRole("button", { name: "Regenerate my plan" }).click();
+    await expect(page.getByTestId("plan-preview").getByText("5 hours available")).toBeVisible();
+    await page.getByRole("button", { name: "Back to your placement" }).first().click();
+    await expect(page.getByTestId("placement-summary")).toBeVisible();
   });
 }
+
+test("E1b a schedule that's too small gets options, not a crammed plan", async ({ page }) => {
+  await completeMayaOnboarding(page);
+  // Back to plan length: 3 months, then 15 minutes on three days, which can't hold the plan.
+  await page.getByRole("button", { name: "Edit plan length" }).click();
+  await page.getByRole("radio", { name: /^3 months/ }).check();
+  await page.getByRole("button", { name: "Save and return to review" }).click();
+  await page.getByRole("button", { name: "Edit your study time" }).click();
+  await page.getByRole("checkbox", { name: "Tuesday" }).uncheck();
+  await page.getByRole("checkbox", { name: "Thursday" }).uncheck();
+  await page.getByRole("radio", { name: "15 minutes" }).check();
+  await page.getByRole("button", { name: "Save and return to review" }).click();
+  await answerAll(page, 7);
+  await page.getByRole("button", { name: "Generate my plan" }).click();
+  const noFit = page.getByTestId("plan-no-fit");
+  await expect(noFit.getByRole("heading", { name: "This plan doesn’t fit your study time" })).toBeVisible();
+  await expect(noFit).toContainText(/needs about \d+ hours/);
+  await expect(page.getByTestId("plan-preview")).toHaveCount(0);
+  await a11y(page);
+  await page.screenshot({ path: `${PLAN_SHOTS}/no-fit-1440.png`, fullPage: true });
+  await expect(noFit.getByRole("button", { name: "Use this" }).first()).toBeVisible();
+  await noFit.getByRole("button", { name: "Use this" }).first().click();
+  await expect(page.getByTestId("plan-preview")).toBeVisible();
+});
 
 test("E8 guest: AI From Zero offers only its 3-month plan and a 6-question check, and retakes issue a fresh check", async ({ page }) => {
   await page.goto("/start?track=ai-from-zero");
@@ -146,6 +202,11 @@ test("E8 guest: AI From Zero offers only its 3-month plan and a 6-question check
   await answerAll(page, 6);
   await expect(page.getByTestId("placement-summary")).toHaveAttribute("data-starting-level", /foundations|building/);
   await expect(page.getByRole("link", { name: "Try the Day 1 preview" })).toBeVisible();
+  await page.getByRole("button", { name: "Generate my plan" }).click();
+  const plan = page.getByTestId("plan-preview");
+  await expect(plan).toHaveAttribute("data-months", "3");
+  await expect(plan.getByText("Month 1: Use AI safely").first()).toBeVisible();
+  await expect(plan.getByText("Capstone: your personal AI use policy and workflow").first()).toBeVisible();
   await page.getByRole("button", { name: "Retake the placement check" }).click();
   await expect(page.getByText("Question 1 of 6")).toBeVisible();
 });
@@ -222,7 +283,8 @@ test("track pages offer the placement check only where it is ready", async ({ pa
     await expect(page.getByText("Placement check ready")).toBeVisible();
   }
   await page.goto("/tracks/ai-for-marketing");
-  await expect(page.getByText("Coming soon").first()).toBeVisible();
+  await expect(page.getByText("Preview: progress not saved").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the first lesson" })).toHaveAttribute("href", "/lessons/mkt-marketing-fundamentals-for-ai");
   for (const slug of ["python", "ai-for-finance", "martech"]) {
     await page.goto(`/tracks/${slug}`);
     await expect(page.getByRole("link", { name: "Start the placement check" })).toHaveCount(0);

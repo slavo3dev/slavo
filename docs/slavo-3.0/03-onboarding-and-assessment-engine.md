@@ -1,6 +1,13 @@
 # 03 — Onboarding and Assessment Engine
 
 > **Implementation status (Phase 01B, 2026-12-18):** onboarding (`/start`), "help me choose" and the assessment engine are implemented for AI From Zero and AI for Marketing as a session preview: nothing is stored. Code: `lib/learning/onboarding/`, `lib/learning/assessment/`, `lib/learning/catalog/recommend.ts`. Differences from this spec are listed in [13 §3.2](./13-phase-01b-implementation-report.md#32-help-me-choose) and [13 §8](./13-phase-01b-implementation-report.md#8-known-limitations). The main ones: safety skills are never placed `skip`; only single-answer item types exist; prerequisite inference, retake limits and the time-zone field wait for Phase 01C and persistence.
+>
+> **Phase 01C update (2026-12-19):**
+> - Onboarding collects a **time zone** (`timeZone`); the start date is checked against today in that zone.
+> - The score route returns a **signed, 2-hour placement handoff**, which the plan route verifies; the browser never sends scores.
+> - Prerequisite inference is implemented in the curriculum engine: an unmeasured prerequisite of a `skip` skill is treated as `review`.
+>
+> See [14 §3.3–3.4](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets).
 
 ## 1. Purpose
 

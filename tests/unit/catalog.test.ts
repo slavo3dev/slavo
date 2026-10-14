@@ -68,9 +68,10 @@ describe("academy and track catalog", () => {
     expect(text.match(/\b(learningwar|habits?|discipline|body|fitness|willpower|challenges?)\b/g)).toBeNull();
   });
 
-  it("labels availability accurately: only AI From Zero is a preview and nothing is complete", () => {
+  it("labels availability accurately: only the two plan-ready tracks are previews and nothing is complete", () => {
     expect(tracks.filter((track) => track.availability.status === "available")).toEqual([]);
-    expect(tracks.filter((track) => track.availability.status === "preview").map((track) => track.slug)).toEqual(["ai-from-zero"]);
+    expect(tracks.filter((track) => track.availability.status === "preview").map((track) => track.slug)).toEqual(["ai-from-zero", "ai-for-marketing"]);
+    expect(getTrack("ai-for-marketing")?.availability.preview?.href).toBe("/lessons/mkt-marketing-fundamentals-for-ai");
     const aiZero = getTrack("ai-from-zero");
     if (!aiZero) throw new Error("AI From Zero missing");
     expect(aiZero.availability.status).toBe(aiFromZero.availability);

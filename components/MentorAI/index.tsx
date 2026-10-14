@@ -11,7 +11,7 @@ const TypingEffect = dynamic(() => import("react-typing-effect"), {
 
 const TYPING_LINES = [
   "Technical: React / TypeScript / Node / Nest / Django",
-  "Habits: procrastination, discipline, motivation, impostor syndrome",
+  "Learning AI: study plans, prompting, using AI safely at work",
   "Career: roadmap to Senior/Staff, interviews, resumes, portfolios",
 ] as const;
 
@@ -34,17 +34,17 @@ export const MentorAI: FC = () => {
             <div className="py-12">
               <div className="max-w-lg lg:max-w-md mx-auto lg:mx-0 mb-8 text-center lg:text-left">
                 <h2 className="text-3xl lg:text-5xl mb-4 font-bold font-heading">
-                  Ari <span className="text-primary">Mentor</span>{" "}
+                  AI <span className="text-primary">Mentor</span>{" "}
                   for Your Future & Growth
                 </h2>
 
                 <p className="text-muted leading-relaxed">
                   <strong className="text-primary">
-                    Ari Mentor is available 24/7!
+                    The AI Mentor is available 24/7!
                   </strong>
                   <br />
-                  Get help with engineering questions, career
-                  direction, and habit-building.
+                  Get help with engineering questions, learning AI,
+                  and your career direction.
                 </p>
 
                 <p className="mt-6">Try:</p>
@@ -68,7 +68,7 @@ export const MentorAI: FC = () => {
               <div className="text-center lg:text-left">
                 <Link href="/login">
                   <button className="bg-primary hover:bg-charcoal text-white font-bold py-2 px-5 rounded focus:outline-none focus:shadow-outline">
-                    Login to use Ari Mentor
+                    Log in to use the AI Mentor
                   </button>
                 </Link>
               </div>

@@ -1,7 +1,7 @@
 import type { Profession, SkillRef } from "./types";
 
 /** Bumped whenever academies, tracks, skills or availability change. */
-export const CATALOG_VERSION = "2026-12-18.1";
+export const CATALOG_VERSION = "2026-12-19.1";
 
 /** Onboarding professions (03 §2.2). */
 export const professions: Profession[] = [

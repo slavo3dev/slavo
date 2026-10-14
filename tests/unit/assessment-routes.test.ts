@@ -27,9 +27,11 @@ describe("assessment Route Handlers", () => {
     const body = { trackId: data.trackId, blueprintVersion: data.blueprintVersion, bankVersion: data.bankVersion, seed: data.seed, profile, answers };
     const scored = await score(request(body));
     expect(scored.status).toBe(200);
-    const placement = (await scored.json()).data;
+    const { placement, handoff } = (await scored.json()).data;
     expect(placement.skills.length).toBeGreaterThan(0);
     expect(placement.proficiency).toBe("not_assessed");
+    expect(handoff.token).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    expect(Date.parse(handoff.expiresAt)).toBeGreaterThan(Date.now());
 
     const tampered = await score(request({ ...body, answers: [...answers.slice(1), answers[1]] }));
     expect(tampered.status).toBe(400);

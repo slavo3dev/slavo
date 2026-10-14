@@ -42,9 +42,22 @@ Delivered (see [13](./13-phase-01b-implementation-report.md)):
 
 All of it is a session preview; nothing is stored.
 
-## Phase 01C — Curriculum engine and plan preview (next)
+## Phase 01C — Curriculum engine and plan preview ✅ (in review)
 
-The skill graph, templates and deterministic plan generation for AI From Zero and AI for Marketing, shown as an unsaved plan preview after placement. Exact scope: [13 §11](./13-phase-01b-implementation-report.md#11-exact-scope-for-phase-01c-curriculum-engine--plan-preview).
+Delivered (see [14](./14-phase-01c-implementation-report.md)):
+- the skill graph (41 skills) with validation;
+- versioned templates (AI From Zero 3 months; AI for Marketing 3/6/9/12);
+- a pure, deterministic plan engine with capacity fit, no-fit options, spaced reviews and explanations;
+- a time-zone field;
+- a signed, time-limited placement handoff;
+- the plan preview UI with regeneration;
+- 7 written lessons (AI From Zero module one, AI for Marketing month one start);
+- a shared Redis-compatible rate-limit store;
+- the AI Mentor repositioning.
+
+Still a session preview; nothing is stored.
+
+**Next:** Phase 2 once the database gate passes ([14 §13](./14-phase-01c-implementation-report.md#13-exact-next-phase-phase-2--database-gate-cookie-sessions-and-saved-plans)). Otherwise Phase 01D: the remaining no-database Phase 1 items (lessons, PDF roadmap, session-only `/app/today`).
 
 ## Phase 1 — End-to-end slice (session preview)
 

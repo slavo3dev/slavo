@@ -76,6 +76,9 @@ export default function DayOnePage() {
           </div>
           <p className="mt-4" role="status">{state.completedAt ? "Day 1 preview complete. Proficiency is not assessed; progress is not saved." : blocker}</p>
           <Link className="mt-4 inline-block font-semibold text-primary" href="/dashboard">See session progress on your dashboard</Link>
+          <p className="mt-4">
+            Next in module one: <Link className="font-semibold text-primary" href="/lessons/afz-how-ai-answers">How generative AI produces answers</Link>
+          </p>
         </section>
       </main>
     </>

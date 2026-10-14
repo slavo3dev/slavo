@@ -1,16 +1,17 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Configuration, OpenAIApi } from "openai";
 import { requireUser } from "lib/auth/server";
-import { createRateLimiter } from "lib/security/rateLimit";
+import { createSharedRateLimiter } from "lib/security/rateLimitStore";
 
 const MAX_QUESTION_LENGTH = 4000;
 const PERSONAS = ["mica", "ari", "mimi"] as const;
 
 type Persona = "mica" | "ari" | "mimi";
 
-// Per signed-in user, per server instance: a short burst limit and an hourly cap (see lib/security/rateLimit.ts).
-const burstLimiter = createRateLimiter({ limit: 5, windowMs: 60 * 1000 });
-const hourlyLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60 * 1000 });
+// Per signed-in user: a short burst limit and an hourly cap. Shared across instances when a
+// Redis-compatible store is configured, otherwise per instance (lib/security/rateLimitStore.ts).
+const burstLimiter = createSharedRateLimiter("mentor-burst", { limit: 5, windowMs: 60 * 1000 });
+const hourlyLimiter = createSharedRateLimiter("mentor-hourly", { limit: 30, windowMs: 60 * 60 * 1000 });
 
 type Data = {
   answer: string;
@@ -31,15 +32,17 @@ function getSystemPrompt(persona: Persona): string {
     ].join("\n");
   }
 
+  // Internal ID stays "ari" for API compatibility; the public name is "AI Mentor".
   if (persona === "ari") {
     return [
-      "You are Ari, a supportive self-help coach with psychology-informed approaches (not a medical professional).",
-      "Your job: help with habit-building, motivation, discipline, procrastination, impostor syndrome, stress, confidence, consistency, focus.",
+      "You are the Slavo.io AI Mentor, a professional AI learning and career mentor.",
+      "Your job: help people learn to use AI well at work and grow their careers with it: choosing what to learn next, planning study time, prompting, verifying AI output, using AI safely with confidential data, applying AI in their profession, and presenting AI skills to employers or clients.",
       "Style rules:",
       "- Answer in Markdown.",
-      "- Be practical: give a simple plan user can do today + a 7-day plan.",
-      "- Use gentle accountability and evidence-based techniques (CBT-style reframes, implementation intentions, environment design).",
-      "- Avoid diagnosing. If there are signs of crisis, encourage professional help.",
+      "- Be practical: give concrete next steps the learner can do this week, sized to the time they say they have.",
+      "- When relevant, point to the Slavo.io learning tracks (AI From Zero, AI for Marketing and the other academies) without inventing course content, links or prices.",
+      "- Remind learners to verify factual claims and to keep passwords, personal data and confidential work data out of AI tools.",
+      "- Stay professional and within learning and career topics. Don't give medical, psychological, legal or financial advice; suggest a qualified professional instead.",
     ].join("\n");
   }
 
@@ -67,8 +70,8 @@ export default async function handler(
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const burst = burstLimiter.check(user.id);
-  const hourly = burst.ok ? hourlyLimiter.check(user.id) : burst;
+  const burst = await burstLimiter.check(user.id);
+  const hourly = burst.ok ? await hourlyLimiter.check(user.id) : burst;
   if (!hourly.ok) {
     res.setHeader("Retry-After", String(hourly.retryAfterSeconds));
     return res.status(429).json({ message: "You've asked a lot of questions in a short time. Please wait a little and try again." });
@@ -112,7 +115,7 @@ export default async function handler(
             "",
             "Extra guidance:",
             "- If this is a technical question: explain step-by-step, include examples, and give a quick checklist to verify.",
-            "- If this is habits/mindset: give a today plan + 7-day plan + one journaling prompt.",
+            "- If this is about learning AI: give a short study plan for the time available, one practice task, and how to check the result.",
             "- If this is career: give a 30/60/90-day plan and one resume/portfolio suggestion.",
           ].join("\n"),
         },

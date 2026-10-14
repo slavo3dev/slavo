@@ -43,7 +43,7 @@ export const tracks: Track[] = [
     ],
     availability: {
       status: "preview",
-      note: "Day 1 is available as a session preview. Days 2–9 are planned. Progress is not saved yet.",
+      note: "Day 1 and the rest of module one are available as preview lessons, and you can build a personal 3-month plan. Later lessons are outlines. Progress is not saved yet.",
       preview: { href: "/learn/ai-from-zero/day-1", label: "Try the Day 1 preview", scope: "Day 1 of 9" },
     },
     icon: "GraduationCap",
@@ -123,7 +123,11 @@ export const tracks: Track[] = [
       { title: "AI-assisted campaign", description: "A campaign brief, three channel variants and a review log." },
       { title: "Monthly performance report", description: "A report that turns raw campaign data into decisions." },
     ],
-    availability: planned("Planned for the first end-to-end release. Not open for enrollment yet."),
+    availability: {
+      status: "preview",
+      note: "A personalized plan preview (3, 6, 9 or 12 months) and the month-one lessons are available. Later lessons are outlines. Progress is not saved yet.",
+      preview: { href: "/lessons/mkt-marketing-fundamentals-for-ai", label: "Read the first lesson", scope: "Month one lessons" },
+    },
     icon: "Megaphone",
     position: 4,
   }),

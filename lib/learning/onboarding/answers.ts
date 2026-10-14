@@ -7,6 +7,7 @@ import type { CodingLevel, DurationMonths, ProfessionId, Track } from "../catalo
 import type { AssessmentProfile } from "../assessment/types";
 import type { AiExperience, CareerObjective, CodingPreference, DailyMinutes, RoleLevel, TechnicalExperience, Weekday } from "./options";
 import { parseIsoDate } from "./schedule";
+import { isValidTimeZone } from "../curriculum/dates";
 
 export const STEPS = ["track", "background", "objectives", "experience", "coding", "duration", "schedule", "review"] as const;
 export type StepId = (typeof STEPS)[number];
@@ -37,11 +38,13 @@ export interface OnboardingAnswers {
   durationMonths: DurationMonths | null;
   studyDays: Weekday[];
   dailyMinutes: DailyMinutes | null;
-  /** ISO date. */
+  /** ISO date, a calendar date in `timeZone`. */
   startDate: string;
+  /** IANA time zone; decides what "today" is for the start date and the plan's calendar. */
+  timeZone: string;
 }
 
-export function emptyAnswers(trackId: string | null = null, startDate = ""): OnboardingAnswers {
+export function emptyAnswers(trackId: string | null = null, startDate = "", timeZone = "UTC"): OnboardingAnswers {
   return {
     trackId,
     profession: null,
@@ -55,6 +58,7 @@ export function emptyAnswers(trackId: string | null = null, startDate = ""): Onb
     studyDays: ["mon", "wed", "fri"],
     dailyMinutes: 30,
     startDate,
+    timeZone,
   };
 }
 
@@ -128,6 +132,7 @@ export function stepErrors(step: StepId, answers: OnboardingAnswers, track: Trac
     case "schedule": {
       if (!answers.studyDays.length) errors.studyDays = "Choose at least one study day.";
       if (!answers.dailyMinutes) errors.dailyMinutes = "Choose how long you can study each day.";
+      if (!isValidTimeZone(answers.timeZone)) errors.timeZone = "Choose your time zone.";
       const date = parseIsoDate(answers.startDate);
       if (!date) errors.startDate = "Enter a valid start date.";
       else if (today && (answers.startDate < today.min || answers.startDate > today.max)) errors.startDate = "Choose a start date from today up to 90 days ahead.";

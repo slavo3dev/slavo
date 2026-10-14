@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Track } from "lib/learning/catalog";
-import type { AssessmentApiResult, AssessmentProfile, IssuedAssessment, PlacementResult } from "lib/learning/assessment/types";
+import type { AssessmentApiResult, AssessmentProfile, IssuedAssessment, PlacementHandoff, PlacementResult, ScoredAssessment } from "lib/learning/assessment/types";
 import { Button, LoadingStatus, ProgressBar, RadioGroup, Skeleton } from "@/components/ui";
 
 interface AssessmentRunnerProps {
@@ -13,11 +13,11 @@ interface AssessmentRunnerProps {
   answers: Record<string, string>;
   onIssued: (issued: IssuedAssessment) => void;
   onAnswer: (itemId: string, optionId: string) => void;
-  onComplete: (result: PlacementResult) => void;
+  onComplete: (result: PlacementResult, handoff: PlacementHandoff) => void;
   onBackToReview: () => void;
 }
 
-async function post<T>(url: string, body: unknown): Promise<AssessmentApiResult<T>> {
+export async function post<T>(url: string, body: unknown): Promise<AssessmentApiResult<T>> {
   try {
     const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
     const json = (await response.json()) as AssessmentApiResult<T>;
@@ -95,7 +95,7 @@ export function AssessmentRunner({ track, profile, issued, answers, onIssued, on
     }
     setSubmitting(true);
     setError(null);
-    const result = await post<PlacementResult>("/api/assessments/score", {
+    const result = await post<ScoredAssessment>("/api/assessments/score", {
       trackId: issued.trackId,
       blueprintVersion: issued.blueprintVersion,
       bankVersion: issued.bankVersion,
@@ -104,7 +104,7 @@ export function AssessmentRunner({ track, profile, issued, answers, onIssued, on
       answers: items.map((entry) => ({ itemId: entry.id, optionId: answers[entry.id] })),
     });
     setSubmitting(false);
-    if (result.ok) onComplete(result.data);
+    if (result.ok) onComplete(result.data.placement, result.data.handoff);
     else setError(result.message);
   };
 

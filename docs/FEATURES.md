@@ -13,7 +13,7 @@ For the roadmap and design rationale, see [`slavo-2.0/`](./slavo-2.0/).
 3. [Learning paths (AI From Zero)](#3-learning-paths-ai-from-zero)
 4. [Porch: daily learning community](#4-porch-daily-learning-community)
 5. [Learning dashboard](#5-learning-dashboard)
-6. [AI Mentor (Mica, Ari, Mimi)](#6-ai-mentor-mica-ari-mimi)
+6. [AI Mentor (Mica, AI Mentor, Mimi)](#6-ai-mentor-mica-ai-mentor-mimi)
 7. [Free learning resources](#7-free-learning-resources)
 8. [Comments system](#8-comments-system)
 9. [Notifications](#9-notifications)
@@ -141,6 +141,19 @@ Learning is currently a **session-only preview** (`learningPersistence.available
 
 A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, module, lesson, exercise and persistence status.
 
+### Onboarding, placement and personal plan (Slavo.io 3.0, Phases 01B–01C)
+
+- **`/start`** collects the learner's goals, schedule and time zone, then runs a server-scored placement check for AI From Zero or AI for Marketing.
+- **Generate my plan** (`POST /api/plans/preview`) builds a dated plan without AI, using a deterministic engine (`lib/learning/curriculum/`):
+  - monthly milestones, weekly objectives and daily tasks;
+  - projects and a capstone;
+  - spaced reviews;
+  - an explanation of why each skill is included.
+- If the plan doesn't fit the learner's time, it offers options instead of cramming. The learner can change the schedule and regenerate.
+- The placement reaches the plan route as a signed, 2-hour token, so browser-sent scores are never trusted.
+- **Written lessons** at `/lessons/*`: 7 preview lessons continue from Day 1 (AI From Zero module one, AI for Marketing month one). Other plan tasks are labelled outlines.
+- Everything is an unsaved preview. Details: [`slavo-3.0/14`](./slavo-3.0/14-phase-01c-implementation-report.md).
+
 ---
 
 ## 4. Porch: daily learning community
@@ -194,13 +207,13 @@ All activity data comes from Porch post dates (`GET /api/getUserActivity`).
 
 ---
 
-## 6. AI Mentor (Mica, Ari, Mimi)
+## 6. AI Mentor (Mica, AI Mentor, Mimi)
 
 **Files:** `pages/mentor.tsx`, `components/MentorAI`, `components/OpenAI`, `pages/api/answerByAi.ts`
 
 A 24/7 AI mentor, available from the user menu.
 
-- **Signed out:** a landing section ("Ari Mentor for Your Future & Growth") with an animated typing effect showing example topics and a **Login to use Ari Mentor** button.
+- **Signed out:** a landing section ("The AI Mentor is available 24/7!") with an animated typing effect showing example topics and a **Log in to use the AI Mentor** button.
 - **Signed in:** a chat-style question box with a persona selector. Answers are rendered as Markdown with a loading state and error messages.
 
 ### Personas
@@ -208,10 +221,10 @@ A 24/7 AI mentor, available from the user menu.
 | Persona | Role | Focus | Answer format |
 |---|---|---|---|
 | **Mica** (default) | Senior Lead Software Engineer | JS/TS, React, Next.js, React Native, Node, NestJS, Python, Django, APIs, testing, architecture, performance, debugging | Diagnosis/plan, code examples, trade-offs, pitfalls, verification checklist |
-| **Ari** | Self-help coach (psychology-informed, not medical) | Habits, motivation, discipline, procrastination, impostor syndrome, stress, focus | Today plan + 7-day plan + journaling prompt; encourages professional help in a crisis |
+| **AI Mentor** (internal id `ari`; repositioned in Phase 01C) | Professional AI learning and career mentor | What to learn next, study planning, prompting, verifying AI output, safe use of confidential data, AI in your role and career | Concrete next steps sized to the learner's time; points to Slavo.io tracks without inventing content or links; no medical, psychological, legal or financial advice |
 | **Mimi** | Tech career coach | Role switching, senior/staff leveling, resumes, portfolios, interviews, salary negotiation | 30/60/90-day roadmap, resume/portfolio examples |
 
-Runs on OpenAI `gpt-3.5-turbo` at temperature 0.2. Empty questions and API failures return friendly messages.
+Runs on OpenAI `gpt-3.5-turbo` at temperature 0.2. Empty questions and API failures return friendly messages. Rate limited to 5 questions a minute and 30 an hour per client, using the shared rate-limit store (Redis when configured; see [14 §3.6](./slavo-3.0/14-phase-01c-implementation-report.md#36-shared-rate-limit-store-libsecurityratelimitstorets)).
 
 ---
 

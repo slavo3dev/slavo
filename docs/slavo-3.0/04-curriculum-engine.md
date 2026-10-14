@@ -1,5 +1,12 @@
 # 04 — Curriculum Engine
 
+> **Implementation status (Phase 01C, 2026-12-19):** implemented in `lib/learning/curriculum/` for AI From Zero (3 months) and AI for Marketing (3, 6, 9 and 12 months), as an unsaved preview generated on the server.
+> - Skill graph v1: 41 skills.
+> - Versioned templates.
+> - A pure, deterministic engine with capacity fit, no-fit options, spaced reviews (+2, +7, +21, +60 days), daily reflection and explanations.
+>
+> Not yet built: persistence, re-planning after missed days, milestone assessments and PDF export. See [14](./14-phase-01c-implementation-report.md); differences from this spec are in [14 §3.3](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets) and [14 §9](./14-phase-01c-implementation-report.md#9-known-limitations).
+
 ## 1. Purpose
 
 The curriculum engine turns a **learner profile** and an **assessment placement** into a **personal, dated plan**, using one shared catalog for every academy. Its output contains everything the 3.0 scope requires:

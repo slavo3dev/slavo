@@ -1,7 +1,7 @@
 import { errorResponse, okResponse, readGuardedJson, statusFor } from "lib/learning/assessment/http.server";
 import { issueAssessment } from "lib/learning/assessment/service.server";
 import { parseIssueRequest } from "lib/learning/assessment/validate";
-import { createRateLimiter } from "lib/security/rateLimit";
+import { createSharedRateLimiter } from "lib/security/rateLimitStore";
 
 /**
  * POST /api/assessments/issue: selects 6–9 placement questions for a track
@@ -10,7 +10,7 @@ import { createRateLimiter } from "lib/security/rateLimit";
  */
 export const dynamic = "force-dynamic";
 
-const limiter = createRateLimiter({ limit: 30, windowMs: 10 * 60 * 1000 });
+const limiter = createSharedRateLimiter("assessment-issue", { limit: 30, windowMs: 10 * 60 * 1000 });
 
 export async function POST(request: Request) {
   const read = await readGuardedJson(request, limiter);

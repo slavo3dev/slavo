@@ -26,6 +26,7 @@ import { codingConflict, MAX_OUTCOMES, stepTitles, type OnboardingAnswers, type 
 import { estimateSchedule, formatHours, type ScheduleEstimate } from "lib/learning/onboarding/schedule";
 import { Button, Card, Checkbox, Input, RadioGroup, Select } from "@/components/ui";
 import { codingLabel } from "lib/learning/catalog";
+import { timeZoneOptions } from "lib/learning/curriculum/dates";
 
 interface StepProps {
   answers: OnboardingAnswers;
@@ -251,6 +252,17 @@ export function ScheduleStep({ answers, errors, update, bounds }: StepProps & { 
         }}
         options={dailyMinuteOptions.map((minutes) => ({ value: String(minutes), label: minutes < 60 ? `${minutes} minutes` : minutes === 60 ? "1 hour" : `${minutes / 60} hours` }))}
       />
+      <Select
+        id="timeZone"
+        label="Your time zone"
+        hint="Your plan's dates follow this time zone."
+        required
+        value={answers.timeZone}
+        error={errors.timeZone}
+        onChange={(event) => update({ timeZone: event.target.value })}
+        options={timeZoneOptions(answers.timeZone).map((zone) => ({ value: zone, label: zone.replace(/_/g, " ") }))}
+        className="sm:max-w-sm"
+      />
       <Input
         id="startDate"
         type="date"
@@ -340,6 +352,7 @@ export function ReviewStep({ answers, track, onEdit }: { answers: OnboardingAnsw
         ["Study days", weekdays.filter((day) => answers.studyDays.includes(day.value)).map((day) => day.label).join(", ") || "Not answered"],
         ["Time per day", answers.dailyMinutes ? `${answers.dailyMinutes} minutes` : "Not answered"],
         ["Start date", answers.startDate ? formatDate(answers.startDate) : "Not answered"],
+        ["Time zone", answers.timeZone.replace(/_/g, " ")],
       ],
     },
   ];
