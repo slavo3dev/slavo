@@ -68,6 +68,16 @@ The core idea: **academies and tracks are data.** One set of engines reads the c
 | **Community** | Porch posts, comments, likes, notifications | Existing Porch |
 | **Monetization** | Stripe products and subscriptions; which tracks are paid is a catalog flag | Existing Stripe flow |
 
+### 2.1 Microlearning and content (Phase 01D, implemented)
+
+| Domain | Responsibility | Code |
+|---|---|---|
+| **Content** | Platform-independent lesson model (sections by stage, blocks, checks, flashcards, reflection, completion criteria), validation, public shapes without answers | `lib/learning/content/` |
+| **Microlearning** | Session formats (12/24/45), session assembly from a plan day, player scripts and shared completion rules | `lib/learning/microlearning/` |
+| **Roadmap** | Dependency-free PDF of the plan | `lib/learning/roadmap/` |
+
+These are pure TypeScript with no React or Next.js. The library, engine, assembly and roadmap are server-only. Clients receive `PlayerScript`s and mark knowledge checks through `POST /api/lessons/check`. Web and the future React Native app share these through the server APIs; see [15](./15-mobile-and-microlearning-architecture.md).
+
 ## 3. The engines
 
 There are exactly **three engines**, each shared by every academy:

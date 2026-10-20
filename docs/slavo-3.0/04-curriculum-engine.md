@@ -5,7 +5,13 @@
 > - Versioned templates.
 > - A pure, deterministic engine with capacity fit, no-fit options, spaced reviews (+2, +7, +21, +60 days), daily reflection and explanations.
 >
-> Not yet built: persistence, re-planning after missed days, milestone assessments and PDF export. See [14](./14-phase-01c-implementation-report.md); differences from this spec are in [14 §3.3](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets) and [14 §9](./14-phase-01c-implementation-report.md#9-known-limitations).
+>
+> **Phase 01D (2026-12-20):** microlearning sessions of 12, 24 or 45 minutes per study day (`sessionMinutes`), with Learn → Practice → Recall → Reflect.
+> - Micro rules: reflection = the reflect allocation, review slot = the recall allocation, smallest part 3 minutes.
+> - Legacy `dailyMinutes` plans keep their exact schedules.
+> - Session assembly, the Today preview and the **PDF roadmap** are built. See [16](./16-phase-01d-implementation-report.md) and [15](./15-mobile-and-microlearning-architecture.md).
+>
+> Not yet built: persistence, re-planning after missed days and milestone assessments. See [14](./14-phase-01c-implementation-report.md); differences from this spec are in [14 §3.3](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets) and [14 §9](./14-phase-01c-implementation-report.md#9-known-limitations).
 
 ## 1. Purpose
 
@@ -195,6 +201,14 @@ Plans are **versioned**. Nothing rewrites history.
 ## 10. PDF roadmap
 
 Rendered server-side from a **plan version snapshot**, so the PDF matches what the learner saw.
+
+> **Phase 01D:** `POST /api/plans/roadmap` regenerates the plan from the signed placement and renders it with `lib/learning/roadmap/`. It includes:
+> - an "UNSAVED PREVIEW" notice;
+> - the path, duration and weekly commitment;
+> - milestones, weekly objectives and every scheduled session;
+> - projects, completion criteria, lesson availability and the versions.
+>
+> Not yet: a cover with the display name, verified resources (none approved yet), and a tagged (accessible) PDF.
 
 **Contents:**
 

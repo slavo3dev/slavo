@@ -5,7 +5,8 @@
  */
 import type { CodingLevel, DurationMonths, ProfessionId, Track } from "../catalog/types";
 import type { AssessmentProfile } from "../assessment/types";
-import type { AiExperience, CareerObjective, CodingPreference, DailyMinutes, RoleLevel, TechnicalExperience, Weekday } from "./options";
+import type { AiExperience, CareerObjective, CodingPreference, RoleLevel, TechnicalExperience, Weekday } from "./options";
+import type { SessionMinutes } from "../microlearning/sessions";
 import { parseIsoDate } from "./schedule";
 import { isValidTimeZone } from "../curriculum/dates";
 
@@ -37,7 +38,8 @@ export interface OnboardingAnswers {
   codingPreference: CodingPreference | null;
   durationMonths: DurationMonths | null;
   studyDays: Weekday[];
-  dailyMinutes: DailyMinutes | null;
+  /** One 12-, 24- or 45-minute session per study day (Phase 01D; replaces minutes per day). */
+  sessionMinutes: SessionMinutes | null;
   /** ISO date, a calendar date in `timeZone`. */
   startDate: string;
   /** IANA time zone; decides what "today" is for the start date and the plan's calendar. */
@@ -56,7 +58,7 @@ export function emptyAnswers(trackId: string | null = null, startDate = "", time
     codingPreference: null,
     durationMonths: null,
     studyDays: ["mon", "wed", "fri"],
-    dailyMinutes: 30,
+    sessionMinutes: 24,
     startDate,
     timeZone,
   };
@@ -131,7 +133,7 @@ export function stepErrors(step: StepId, answers: OnboardingAnswers, track: Trac
       break;
     case "schedule": {
       if (!answers.studyDays.length) errors.studyDays = "Choose at least one study day.";
-      if (!answers.dailyMinutes) errors.dailyMinutes = "Choose how long you can study each day.";
+      if (!answers.sessionMinutes) errors.sessionMinutes = "Choose a session length.";
       if (!isValidTimeZone(answers.timeZone)) errors.timeZone = "Choose your time zone.";
       const date = parseIsoDate(answers.startDate);
       if (!date) errors.startDate = "Enter a valid start date.";

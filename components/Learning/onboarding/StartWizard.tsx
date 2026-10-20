@@ -16,8 +16,11 @@ import { BackgroundStep, CodingStep, DurationStep, ExperienceStep, ObjectivesSte
 import { AssessmentRunner, post } from "./AssessmentRunner";
 import { PlacementSummary } from "./PlacementSummary";
 import { PlanView, type SchedulePatch } from "./PlanPreview";
+import { TodayView, type TodayLoad } from "./TodayView";
+import type { SessionPreview } from "lib/learning/curriculum/service.types";
+import type { PlayerState } from "lib/learning/microlearning/player";
 
-type Phase = "onboarding" | "assessment" | "result" | "plan";
+type Phase = "onboarding" | "assessment" | "result" | "plan" | "today";
 type PlanState = { status: "loading" } | { status: "error"; message: string } | { status: "plan"; plan: Extract<PlanOutcome, { fits: true }>["plan"] } | { status: "no_fit"; noFit: Extract<PlanOutcome, { fits: false }>["noFit"] };
 
 /** Start-date window in the learner's time zone (today to 90 days ahead). */
@@ -57,6 +60,10 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
   const [result, setResult] = useState<PlacementResult | null>(null);
   const [handoff, setHandoff] = useState<PlacementHandoff | null>(null);
   const [planState, setPlanState] = useState<PlanState | null>(null);
+  const [todayLoad, setTodayLoad] = useState<TodayLoad>({ status: "loading" });
+  const [playing, setPlaying] = useState(false);
+  // Session progress, by script id: kept in memory only, so pausing and resuming works while this preview lasts.
+  const [playerStates, setPlayerStates] = useState<Record<string, PlayerState>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -74,6 +81,9 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
     setResult(null);
     setHandoff(null);
     setPlanState(null);
+    setTodayLoad({ status: "loading" });
+    setPlaying(false);
+    setPlayerStates({});
   }, []);
 
   const reset = useCallback(() => {
@@ -146,39 +156,86 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
     setPhase("assessment");
   };
 
+  /** The plan request every plan route takes: the signed placement plus the schedule. The server regenerates the plan from it. */
+  const planRequest = (next: OnboardingAnswers, scope: "full" | "core") =>
+    handoff && profile && track
+      ? {
+          handoff: handoff.token,
+          profile,
+          plan: {
+            trackId: track.id,
+            roleLevel: next.roleLevel,
+            objective: next.objective,
+            outcomes: next.outcomes,
+            durationMonths: next.durationMonths,
+            sessionMinutes: next.sessionMinutes,
+            studyDays: next.studyDays,
+            startDate: next.startDate,
+            timeZone: next.timeZone,
+            scope,
+          },
+        }
+      : null;
+  const currentScope = planState?.status === "plan" ? planState.plan.scope : "full";
+
   /** Generates the plan on the server from the signed placement and the (possibly revised) schedule. */
   const generate = async (patch: Partial<SchedulePatch> = {}, scope: "full" | "core" = "full") => {
     const next = { ...answers, ...patch };
     if (Object.keys(patch).length) setAnswers(next);
     setPhase("plan");
-    if (!handoff || !profile || !track) {
+    setPlaying(false);
+    const body = planRequest(next, scope);
+    if (!body) {
       setPlanState({ status: "error", message: "Your placement result is missing. Please retake the placement check." });
       return;
     }
     setPlanState({ status: "loading" });
-    const response = await post<PlanOutcome>("/api/plans/preview", {
-      handoff: handoff.token,
-      profile,
-      plan: {
-        trackId: track.id,
-        roleLevel: next.roleLevel,
-        objective: next.objective,
-        outcomes: next.outcomes,
-        durationMonths: next.durationMonths,
-        dailyMinutes: next.dailyMinutes,
-        studyDays: next.studyDays,
-        startDate: next.startDate,
-        timeZone: next.timeZone,
-        scope,
-      },
-    });
+    const response = await post<PlanOutcome>("/api/plans/preview", body);
     if (!response.ok) setPlanState({ status: "error", message: response.message });
     else if (response.data.fits) setPlanState({ status: "plan", plan: response.data.plan });
     else setPlanState({ status: "no_fit", noFit: response.data.noFit });
   };
 
+  /** Today's session (or another date's), assembled on the server from the same plan request. */
+  const openToday = async (date: string | null = null) => {
+    setPhase("today");
+    setPlaying(false);
+    const body = planRequest(answers, currentScope);
+    if (!body) {
+      setTodayLoad({ status: "error", message: "Your placement result is missing. Please retake the placement check." });
+      return;
+    }
+    setTodayLoad({ status: "loading" });
+    const response = await post<SessionPreview>("/api/sessions/preview", { ...body, date });
+    setTodayLoad(response.ok ? { status: "ready", data: response.data } : { status: "error", message: response.message });
+  };
+
+  /** Downloads the PDF roadmap of the plan on screen. Returns an error message, or null. */
+  const downloadPdf = async (): Promise<string | null> => {
+    const body = planRequest(answers, currentScope);
+    if (!body) return "Your placement result is missing. Please retake the placement check.";
+    try {
+      const response = await fetch("/api/plans/roadmap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!response.ok) {
+        const json = (await response.json().catch(() => null)) as { message?: string } | null;
+        return json?.message ?? "We couldn't create the PDF. Please try again.";
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "slavo-roadmap.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return null;
+    } catch {
+      return "We couldn't create the PDF. Check your connection and try again.";
+    }
+  };
+
   const heading =
-    phase === "plan" ? "Your learning plan" : phase === "result" ? "Your placement" : phase === "assessment" ? "Knowledge assessment" : stepTitles[step];
+    phase === "today" ? "Today" : phase === "plan" ? "Your learning plan" : phase === "result" ? "Your placement" : phase === "assessment" ? "Knowledge assessment" : stepTitles[step];
 
   return (
     <div className="py-8 sm:py-12">
@@ -322,12 +379,29 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
             bounds={boundsFor}
             state={planState}
             onRegenerate={(patch, scope) => generate(patch, scope)}
+            onOpenToday={() => openToday(null)}
+            onDownloadPdf={downloadPdf}
             onBackToPlacement={() => setPhase("result")}
             onRetake={() => {
               clearAssessment();
               setPhase("assessment");
             }}
             onStartOver={() => setConfirmOpen(true)}
+          />
+        ) : null}
+
+        {phase === "today" ? (
+          <TodayView
+            load={todayLoad}
+            playing={playing}
+            playerStates={playerStates}
+            onPlayerState={(next) => setPlayerStates((current) => ({ ...current, [next.scriptId]: next }))}
+            onPlay={setPlaying}
+            onDate={(date) => openToday(date)}
+            onBackToPlan={() => {
+              setPlaying(false);
+              setPhase("plan");
+            }}
           />
         ) : null}
       </div>

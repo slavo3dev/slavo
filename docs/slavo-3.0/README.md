@@ -1,6 +1,6 @@
 # Slavo.io 3.0 — Documentation
 
-Status: **Phase 01B implemented, in review.** Implemented so far: the design system ([10](./10-design-system.md)); the App Router foundation, UI primitives, academy catalog, safe return paths and security fixes ([12](./12-phase-01a-implementation-report.md)); and `/start` onboarding, "help me choose", the placement assessment engine and the placement summary, as an unsaved preview ([13](./13-phase-01b-implementation-report.md)). The database readiness gate is **still blocked**. Everything else is design and planning unless a section says otherwise. Updated 2026-12-18.
+Status: **Phase 01D implemented, in review.** Implemented so far: the design system ([10](./10-design-system.md)); the App Router foundation, UI primitives, academy catalog, return paths and security fixes ([12](./12-phase-01a-implementation-report.md)); `/start` onboarding and the placement assessment ([13](./13-phase-01b-implementation-report.md)); the curriculum engine and plan preview ([14](./14-phase-01c-implementation-report.md)); and daily microlearning sessions, 18 preview lessons, the session player, the Today preview and the PDF roadmap ([16](./16-phase-01d-implementation-report.md)). Everything is an unsaved preview: the database readiness gate is **still blocked**. Contributors and agents start with the root [`AGENTS.md`](../../AGENTS.md). Updated 2026-12-20.
 
 Slavo.io 3.0 expands the product from an AI-and-coding learning community into a **personalized learning and professional development platform** for technical *and* non-technical professionals. Learners pick a goal; the platform assesses where they start and generates a personal 3-, 6-, 9- or 12-month curriculum.
 
@@ -22,6 +22,8 @@ Slavo.io 3.0 expands the product from an AI-and-coding learning community into a
 | 12 | [Phase 01A implementation report](./12-phase-01a-implementation-report.md) | App Router foundation, UI primitives, catalog and academy pages, return paths, security fixes, readiness blockers, test results, and the Phase 01B scope |
 | 13 | [Phase 01B implementation report](./13-phase-01b-implementation-report.md) | Onboarding, help me choose, assessment engine and bank, assessment security, placement summary, catalog move, Free Resources privacy, remaining blockers, and the Phase 01C scope |
 | 14 | [Phase 01C implementation report](./14-phase-01c-implementation-report.md) | Skill graph, templates, deterministic plan engine, signed placement handoff, plan preview, first written lessons, shared rate limits, AI Mentor, security status, and the next phase |
+| 15 | [Mobile and microlearning architecture](./15-mobile-and-microlearning-architecture.md) | 12/24/45-minute sessions, the content model, API contracts for web and React Native, review scheduling, offline sync, cookie and bearer auth |
+| 16 | [Phase 01D implementation report](./16-phase-01d-implementation-report.md) | Microlearning engine rules, content model and 18 lessons, session assembly, universal player, Today preview, PDF roadmap, security status, and the next phase |
 
 ## How 3.0 relates to earlier work
 

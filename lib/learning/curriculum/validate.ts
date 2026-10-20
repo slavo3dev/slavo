@@ -10,6 +10,7 @@ import { parseProfile } from "../assessment/validate";
 import { CAREER_OBJECTIVES, dailyMinuteOptions, isOneOf, ROLE_LEVELS, WEEKDAYS, type CareerObjective, type DailyMinutes, type RoleLevel, type Weekday } from "../onboarding/options";
 import { parseIsoDate } from "../onboarding/schedule";
 import { MAX_OUTCOMES } from "../onboarding/answers";
+import { isSessionMinutes, sessionForLegacyMinutes, type SessionMinutes } from "../microlearning/sessions";
 import { addDaysIso, isValidTimeZone, startDateBoundsIn } from "./dates";
 import { getTemplate } from "./templates";
 
@@ -22,7 +23,10 @@ export interface PlanSettings {
   objective: CareerObjective;
   outcomes: string[];
   durationMonths: DurationMonths;
-  dailyMinutes: DailyMinutes;
+  /** One session per study day. Legacy requests send `dailyMinutes`, which is mapped here. */
+  sessionMinutes: SessionMinutes;
+  /** Set when the request used the legacy `dailyMinutes` field. */
+  legacyDailyMinutes?: DailyMinutes;
   studyDays: Weekday[];
   startDate: string;
   timeZone: string;
@@ -46,7 +50,10 @@ function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): 
   return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 }
 
-const SETTINGS_KEYS = ["trackId", "roleLevel", "objective", "outcomes", "durationMonths", "dailyMinutes", "studyDays", "startDate", "timeZone", "scope"] as const;
+const BASE_KEYS = ["trackId", "roleLevel", "objective", "outcomes", "durationMonths", "studyDays", "startDate", "timeZone", "scope"] as const;
+/** Exactly one time setting: `sessionMinutes` (Phase 01D) or the legacy `dailyMinutes` (Phases 01B–01C). */
+const SETTINGS_KEYS = [...BASE_KEYS, "sessionMinutes"] as const;
+const LEGACY_SETTINGS_KEYS = [...BASE_KEYS, "dailyMinutes"] as const;
 
 /**
  * Validates plan settings. Start dates are checked in the learner's time
@@ -54,8 +61,8 @@ const SETTINGS_KEYS = ["trackId", "roleLevel", "objective", "outcomes", "duratio
  * a tab left open overnight) isn't rejected.
  */
 export function parsePlanSettings(value: unknown, now: Date = new Date()): Parsed<PlanSettings> {
-  if (!isPlainObject(value) || !hasExactKeys(value, SETTINGS_KEYS)) return fail("Invalid plan settings.");
-  const { trackId, roleLevel, objective, outcomes, durationMonths, dailyMinutes, studyDays, startDate, timeZone, scope } = value;
+  if (!isPlainObject(value) || !(hasExactKeys(value, SETTINGS_KEYS) || hasExactKeys(value, LEGACY_SETTINGS_KEYS))) return fail("Invalid plan settings.");
+  const { trackId, roleLevel, objective, outcomes, durationMonths, dailyMinutes, sessionMinutes, studyDays, startDate, timeZone, scope } = value;
   const track = typeof trackId === "string" ? getTrackById(trackId) : undefined;
   if (!track) return fail("Unknown track.");
   if (!isOneOf(ROLE_LEVELS, roleLevel)) return fail("Invalid role level.");
@@ -65,7 +72,16 @@ export function parsePlanSettings(value: unknown, now: Date = new Date()): Parse
   }
   if (typeof durationMonths !== "number" || !track.durationsMonths.includes(durationMonths as DurationMonths)) return fail("That plan length isn't offered for this track.");
   if (!getTemplate(track.id, durationMonths)) return fail("That plan length isn't ready for this track yet.");
-  if (typeof dailyMinutes !== "number" || !(dailyMinuteOptions as readonly number[]).includes(dailyMinutes)) return fail("Invalid daily study time.");
+  let session: SessionMinutes;
+  let legacy: DailyMinutes | undefined;
+  if (sessionMinutes !== undefined) {
+    if (!isSessionMinutes(sessionMinutes)) return fail("Choose a 12-, 24- or 45-minute session.");
+    session = sessionMinutes;
+  } else {
+    if (typeof dailyMinutes !== "number" || !(dailyMinuteOptions as readonly number[]).includes(dailyMinutes)) return fail("Invalid daily study time.");
+    legacy = dailyMinutes as DailyMinutes;
+    session = sessionForLegacyMinutes(legacy);
+  }
   if (!Array.isArray(studyDays) || studyDays.length === 0 || studyDays.length > 7 || new Set(studyDays).size !== studyDays.length || !studyDays.every((day) => isOneOf(WEEKDAYS, day))) {
     return fail("Choose your study days.");
   }
@@ -82,7 +98,8 @@ export function parsePlanSettings(value: unknown, now: Date = new Date()): Parse
       objective,
       outcomes: outcomes as string[],
       durationMonths: durationMonths as DurationMonths,
-      dailyMinutes: dailyMinutes as DailyMinutes,
+      sessionMinutes: session,
+      ...(legacy ? { legacyDailyMinutes: legacy } : {}),
       // Canonical weekday order, so equivalent requests produce identical plans.
       studyDays: WEEKDAYS.filter((day) => (studyDays as string[]).includes(day)),
       startDate,
@@ -105,3 +122,19 @@ export function parsePlanRequest(value: unknown, now: Date = new Date()): Parsed
 export function professionLabel(id: ProfessionId): string {
   return professions.find((profession) => profession.id === id)?.label ?? "Other professionals";
 }
+
+export interface SessionRequest extends PlanRequest {
+  /** A calendar date in the plan's time zone; null means "today" there. */
+  date: string | null;
+}
+
+/** Plan request plus an optional date to preview (today, a future start, or another study day). */
+export function parseSessionRequest(value: unknown, now: Date = new Date()): Parsed<SessionRequest> {
+  if (!isPlainObject(value) || !hasExactKeys(value, ["handoff", "profile", "plan", "date"])) return fail("Invalid request.");
+  const { date, ...rest } = value;
+  if (date !== null && (typeof date !== "string" || !parseIsoDate(date))) return fail("Enter a valid date.");
+  const request = parsePlanRequest(rest, now);
+  if (!request.ok) return request;
+  return { ok: true, value: { ...request.value, date: date as string | null } };
+}
+

@@ -7,7 +7,7 @@ import type { SkillNode } from "./types";
  * coding prerequisites under no-code skills). IDs that also appear in the
  * catalog's `skills` list keep the same title, coding flag and safety flag.
  */
-export const SKILL_GRAPH_VERSION = "skills.2026-12-19.1";
+export const SKILL_GRAPH_VERSION = "skills.2026-12-20.1";
 
 const ESSENTIAL = (guidance: string) => ({ essential: true, guidance });
 const GUIDANCE = (guidance: string) => ({ essential: false, guidance });
@@ -119,7 +119,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Improve one prompt twice: first with context, then with an example, and note what changed.",
     assessment: SELF_CHECK,
     completion: ["Before and after prompts saved side by side", "One sentence on what the example improved and one risk it introduced"],
-    resources: [],
+    resources: lesson("afz-give-context-and-examples"),
   },
   {
     id: "ai.iterate",
@@ -134,7 +134,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Run three rounds of refinement on one task, recording the change and the effect each time.",
     assessment: SELF_CHECK,
     completion: ["Three logged iterations, each with one deliberate change", "A final result you would actually use, or a reason to stop"],
-    resources: [],
+    resources: lesson("afz-iterate-on-drafts"),
   },
   {
     id: "ai.summarize-faithfully",
@@ -149,7 +149,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Summarize a public article, then mark any sentence the summary added, changed or overstated.",
     assessment: SELF_CHECK,
     completion: ["Every summary point traced to a sentence in the source", "Added or overstated points removed"],
-    resources: [],
+    resources: lesson("afz-summarize-faithfully"),
   },
   {
     id: "ai.everyday-tasks",
@@ -164,7 +164,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Use AI on three real but non-sensitive tasks from your week and note the time each took.",
     assessment: SELF_CHECK,
     completion: ["Three tasks completed with AI help and a human check", "Time noted for each task"],
-    resources: [],
+    resources: lesson("afz-everyday-tasks"),
   },
   {
     id: "ai.research-with-sources",
@@ -179,7 +179,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Research one work question with AI and produce three findings, each with an original source.",
     assessment: SELF_CHECK,
     completion: ["Three findings, each linked to an original source you opened", "Any unconfirmed lead marked as such"],
-    resources: [],
+    resources: lesson("afz-research-with-sources"),
   },
   {
     id: "ai.bias-fairness",
@@ -194,7 +194,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Review five AI-generated descriptions of people or customers and flag any stereotype, with a fix.",
     assessment: SELF_CHECK,
     completion: ["Each flagged issue has a concrete rewrite", "One review step added to your own workflow"],
-    resources: [],
+    resources: lesson("afz-bias-and-fairness"),
   },
   {
     id: "ai.choose-tools",
@@ -209,7 +209,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Compare two AI tools you could use for one task and record each one's data settings.",
     assessment: SELF_CHECK,
     completion: ["A two-tool comparison covering task fit, cost and data handling", "Data settings checked and recorded for the tool you choose"],
-    resources: [],
+    resources: lesson("afz-choose-tools"),
   },
   {
     id: "ai.disclosure",
@@ -224,7 +224,7 @@ export const skillGraph: SkillNode[] = [
     practice: "For four pieces of work, decide whether to disclose AI help and draft the disclosure where needed.",
     assessment: SELF_CHECK,
     completion: ["Four decisions, each with a reason", "Disclosures that say what AI did and who checked it"],
-    resources: [],
+    resources: lesson("afz-disclose-ai-use"),
   },
   {
     id: "ai.personal-policy",
@@ -239,7 +239,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Draft your personal AI use policy using the course template.",
     assessment: SELF_CHECK,
     completion: ["One page covering allowed tasks, forbidden data, verification steps and review", "Tested against two real tasks from your week"],
-    resources: [],
+    resources: lesson("afz-personal-ai-policy"),
   },
   {
     id: "ai.measure-value",
@@ -254,7 +254,7 @@ export const skillGraph: SkillNode[] = [
     practice: "Track one recurring task for two weeks: time taken and problems found, with and without AI.",
     assessment: SELF_CHECK,
     completion: ["Two weeks of time and quality notes", "A keep, change or stop decision with the evidence"],
-    resources: [],
+    resources: lesson("afz-measure-value"),
   },
   // ── Data ─────────────────────────────────────────────────────────────────
   {

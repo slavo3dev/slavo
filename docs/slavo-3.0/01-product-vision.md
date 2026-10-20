@@ -136,6 +136,24 @@ After onboarding and a short assessment, every learner receives a **personal cur
 
 Durations: **3, 6, 9 or 12 months**, fitted to their daily availability and weekly commitment.
 
+### 5.1 Daily microlearning (Phase 01D)
+
+Each study day is **one focused session**: 12 minutes (Daily Focus), 24 minutes (Skill Builder) or 45 minutes (Deep Learning). Every session follows **Learn → Practice → Recall → Reflect**:
+
+- Learn: a short explanation with worked examples.
+- Practice: an exercise checked against written criteria.
+- Recall: knowledge checks and flashcards, with spaced reviews.
+- Reflect: a short written reflection.
+
+Rules:
+
+- Required work never exceeds the chosen session, and never 45 minutes.
+- Long topics continue across days as numbered parts.
+- A session is complete when its activities are done, never because time passed.
+- Lessons that aren't written yet are shown as outlines, never as lessons.
+
+See [15](./15-mobile-and-microlearning-architecture.md) and [16](./16-phase-01d-implementation-report.md).
+
 ## 6. Principles
 
 Carried from 2.0, plus new ones for 3.0:
@@ -148,6 +166,8 @@ Carried from 2.0, plus new ones for 3.0:
 6. **Private by default.** Onboarding answers, assessment results, reflections and exercise work are private. Sharing to the Porch is always explicit.
 7. **Safe AI use is part of the curriculum.** Every AI track teaches verification, human review and protection of confidential information.
 8. **One system.** Academies differ in content, never in infrastructure.
+9. **Short, daily, honest.** Microlearning sessions of 12, 24 or 45 minutes. Activities, not elapsed time, show that learning happened.
+10. **One experience on every device.** Web and the future mobile app share one content model, one engine and the same server APIs.
 
 ## 7. Scope
 

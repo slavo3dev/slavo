@@ -1,0 +1,157 @@
+# AGENTS.md: working on Slavo.io
+
+Read this before changing code or content. Details live in [`docs/slavo-3.0/`](docs/slavo-3.0/README.md); this file holds the rules that apply to every change.
+
+## 1. Product direction
+
+- Slavo.io is a personalized learning and professional development platform for technical and non-technical professionals. It teaches modern technology, AI, automation and digital careers ([01](docs/slavo-3.0/01-product-vision.md)).
+- The learning method is **daily microlearning**. One session per study day: 12 minutes (Daily Focus), 24 (Skill Builder) or 45 (Deep Learning), each following **Learn → Practice → Recall → Reflect**.
+- Plans are **deterministic and explainable**:
+  - the same inputs and versions always give the same plan;
+  - every skill says why it's included;
+  - safety, confidentiality and verification topics are always in.
+- **Be honest about readiness.**
+  - An outline is never presented as a lesson.
+  - A preview is labelled unsaved.
+  - Elapsed time is never proof of learning or completion.
+- Slavo.io is **independent of LearningWar**: no LearningWar branding, habit-challenge content or shared data.
+- **No AI-generated curriculum at runtime and no paid AI for planning.** The only runtime AI is the AI Mentor (`pages/api/answerByAi.ts`). All lesson content is written, reviewed and versioned in this repository.
+
+## 2. Architecture boundaries
+
+- **One Next.js app** (Pages and App Router side by side), with its own Supabase, Stripe and Vercel ([02](docs/slavo-3.0/02-system-architecture.md)). Don't restructure it into a monorepo.
+- **Pure domain code in `lib/learning/`**: no React, Next.js or React Native imports. It is shared by the web app now and a future mobile app.
+
+  | Area | Path |
+  |---|---|
+  | Catalog | `catalog/` |
+  | Onboarding | `onboarding/` |
+  | Assessment | `assessment/` |
+  | Curriculum engine | `curriculum/` |
+  | Lesson content model and library | `content/` |
+  | Session formats, assembly and player scripts | `microlearning/` |
+  | PDF roadmap | `roadmap/` |
+- **Server-only code** is marked `import "server-only"` or named `*.server.ts`:
+  - assessment banks and keys;
+  - handoff signing;
+  - the plan, session and roadmap services.
+- **Client components** (`"use client"`) never import:
+  - the lesson library (`content/lessons`, `content/library/*`);
+  - the engine;
+  - assembly;
+  - the roadmap;
+  - any `*.server.ts` module.
+
+  They receive public scripts from the server. A unit test enforces this.
+- **Route Handlers** in `app/api/*` follow the same pattern:
+  - `readGuardedJson` (rate limit, JSON content type, size limit);
+  - strict parsing with exact keys;
+  - `no-store` responses;
+  - no logging of learner data.
+- **One curriculum engine.** Web and mobile call the same server APIs ([15](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)). Never add a second engine or a mobile-specific database.
+
+## 3. Design tokens
+
+Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, never raw hex values ([10](docs/slavo-3.0/10-design-system.md)).
+
+- **Colours:**
+  - `primary` (midnight `#0F1E3D`);
+  - `accent` (electric blue `#2563EB`, used sparingly);
+  - `page` (cool white `#F7F9FC`);
+  - `secondary`, `muted`, `border`, `subtle`, `tint`, `danger`, `success`.
+- **Fonts:** Geist (UI), DM Serif Display (`font-serif` headings), Geist Mono.
+- **Not allowed:** gradients, blur, decorative animation, or legacy palettes.
+- **Layout:** mobile first. Check every new screen at 390 px and 1440 px with no horizontal overflow.
+- **Accessibility:**
+  - one `h1` per page;
+  - labelled controls;
+  - named buttons and links;
+  - visible focus;
+  - focus moves to the new heading on step changes.
+
+## 4. Security requirements
+
+- **Secrets stay server-only:**
+  - `SUPABASE_SERVICE_ROLE_KEY`;
+  - Stripe, OpenAI, Mailchimp and Resend keys;
+  - `ASSESSMENT_HANDOFF_SECRET`;
+  - `RATE_LIMIT_REDIS_REST_*`.
+
+  Never print or commit `.env` values. No `NEXT_PUBLIC_` prefix on any of them.
+- **Identity** comes from the verified session, never from a request body.
+- **Placements** reach plan, session and roadmap routes only as the server-signed, 2-hour handoff token. Client-sent scores are never trusted.
+- **Knowledge-check answers, option feedback and explanations stay on the server.** Clients use `POST /api/lessons/check`.
+- **The database readiness gate is mandatory** ([14 §10](docs/slavo-3.0/14-phase-01c-implementation-report.md#10-security-status)). Until it passes:
+  - no persistent placements, plans, sessions, progress, reflections or journals;
+  - no production migrations;
+  - nothing that reads private production rows.
+- **The subscription expiry job stays off** until Stripe renewal handling (`invoice.paid`) and existing subscription dates are verified.
+- **No production deployment** and no commit or push unless the owner asks.
+
+## 5. Web and mobile content-sharing rules
+
+- **One content model:** `lib/learning/content/model.ts` (`LessonContent`). Lessons are plain data: text, worked examples, code (technical lessons only), callouts, exercises, knowledge checks, flashcards, reflection, summary and completion criteria.
+- **Clients render public shapes only:**
+  - `toPublicLesson` and `PlayerScript` (`lib/learning/microlearning/player.ts`);
+  - no client-specific fields in content;
+  - no HTML or Markdown in lesson strings.
+- **Completion rules** (`blockStatus`, `stepDone`) are shared pure functions, so web and mobile agree on what "done" means.
+- **No external links** in lessons until a curator approves resources (the validator rejects URLs).
+- **No invented facts:** no invented studies, statistics, laws, products, prices or real people. Use invented names and companies.
+
+## 6. Curriculum and lesson versioning
+
+Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment }`.
+
+| Changing… | Bump |
+|---|---|
+| Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`) |
+| A template | its `version` (`templates.ts`) |
+| The skill graph (minutes, prerequisites, resources) | `SKILL_GRAPH_VERSION` |
+| A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` |
+| Session assembly | `ASSEMBLY_VERSION` |
+| The PDF | `ROADMAP_VERSION` |
+| The catalog | `CATALOG_VERSION` |
+
+- A lesson's learn and practice section minutes must equal its skill's `minutes.learn` and `minutes.practice`; `validateLesson` enforces this.
+- Every new or changed lesson is `status: "preview"` until the content owner reviews it.
+- Legacy minutes-per-day plans (Phases 01B–01C) must keep their exact schedules. `tests/unit/fixtures/legacy-plan-fingerprints.json` pins them. Don't regenerate the fixture to make a test pass.
+- When persistence arrives, regenerating a plan must keep completed learning history unchanged ([15 §6](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)).
+
+## 7. Required testing
+
+Run all five before handing work back, and report the real results:
+
+```bash
+yarn typecheck
+yarn lint          # 0 errors; don't add warnings
+yarn test          # Vitest unit tests
+yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites it)
+yarn test:smoke    # Playwright against the production build on port 3100
+```
+
+- Smoke tests clear `test-results/` on each run. Copy screenshots into `docs/slavo-3.0/screenshots/<phase>/` before re-running.
+- New engine behaviour needs unit or property tests:
+  - capacity;
+  - ordering;
+  - determinism;
+  - time zones;
+  - safety;
+  - honest unavailable states.
+- New screens need smoke coverage at 390 px and 1440 px with the accessibility helper.
+
+## 8. Documentation after each phase
+
+- Write `docs/slavo-3.0/NN-<phase>-implementation-report.md`. Include:
+  - what was built;
+  - decisions applied;
+  - files;
+  - screenshots;
+  - test results;
+  - content readiness;
+  - limitations;
+  - security status;
+  - owner actions;
+  - the exact next phase.
+- Update the affected docs: vision (01), architecture (02), onboarding (03), curriculum (04), data model (06), QA (08), delivery plan (09), the `docs/slavo-3.0/README.md` index, and `docs/FEATURES.md`.
+- Stop for review at the end of each phase. Don't start the next phase until the owner approves.

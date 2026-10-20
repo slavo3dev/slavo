@@ -8,7 +8,6 @@ import {
   aiExperiences,
   careerObjectives,
   codingPreferences,
-  dailyMinuteOptions,
   isOneOf,
   labelOf,
   roleLevels,
@@ -19,10 +18,10 @@ import {
   CODING_PREFERENCES,
   ROLE_LEVELS,
   TECHNICAL_EXPERIENCES,
-  type DailyMinutes,
   type Weekday,
 } from "lib/learning/onboarding/options";
 import { codingConflict, MAX_OUTCOMES, stepTitles, type OnboardingAnswers, type StepErrors, type StepId } from "lib/learning/onboarding/answers";
+import { isSessionMinutes, SESSION_FORMATS, SESSION_MINUTES } from "lib/learning/microlearning/sessions";
 import { estimateSchedule, formatHours, type ScheduleEstimate } from "lib/learning/onboarding/schedule";
 import { Button, Card, Checkbox, Input, RadioGroup, Select } from "@/components/ui";
 import { codingLabel } from "lib/learning/catalog";
@@ -217,8 +216,8 @@ export function ScheduleStep({ answers, errors, update, bounds }: StepProps & { 
     update({ studyDays: weekdays.map((option) => option.value).filter((value) => set.has(value)) });
   };
   const estimate =
-    answers.durationMonths && answers.dailyMinutes
-      ? estimateSchedule({ durationMonths: answers.durationMonths, dailyMinutes: answers.dailyMinutes, studyDays: answers.studyDays, startDate: answers.startDate })
+    answers.durationMonths && answers.sessionMinutes
+      ? estimateSchedule({ durationMonths: answers.durationMonths, dailyMinutes: answers.sessionMinutes, studyDays: answers.studyDays, startDate: answers.startDate })
       : null;
 
   return (
@@ -240,17 +239,21 @@ export function ScheduleStep({ answers, errors, update, bounds }: StepProps & { 
         {errors.studyDays ? <p className="text-sm font-medium text-danger">{errors.studyDays}</p> : null}
       </fieldset>
       <RadioGroup
-        name="dailyMinutes"
-        legend="How much time can you give each study day?"
+        name="sessionMinutes"
+        legend="How long is each study session?"
+        hint="One session per study day: learn, practise, recall and reflect. Longer topics continue the next day."
         required
-        inline
-        value={answers.dailyMinutes ? String(answers.dailyMinutes) : undefined}
-        error={errors.dailyMinutes}
+        value={answers.sessionMinutes ? String(answers.sessionMinutes) : undefined}
+        error={errors.sessionMinutes}
         onChange={(value) => {
           const minutes = Number(value);
-          if ((dailyMinuteOptions as readonly number[]).includes(minutes)) update({ dailyMinutes: minutes as DailyMinutes });
+          if (isSessionMinutes(minutes)) update({ sessionMinutes: minutes });
         }}
-        options={dailyMinuteOptions.map((minutes) => ({ value: String(minutes), label: minutes < 60 ? `${minutes} minutes` : minutes === 60 ? "1 hour" : `${minutes / 60} hours` }))}
+        options={SESSION_MINUTES.map((minutes) => {
+          const format = SESSION_FORMATS[minutes];
+          const { learn, practice, recall, reflect } = format.allocation;
+          return { value: String(minutes), label: `${minutes} minutes · ${format.name}`, description: `${format.description} About ${learn} learn, ${practice} practice, ${recall} recall, ${reflect} reflect.` };
+        })}
       />
       <Select
         id="timeZone"
@@ -318,8 +321,8 @@ export function formatDate(iso: string): string {
 
 export function ReviewStep({ answers, track, onEdit }: { answers: OnboardingAnswers; track: Track; onEdit: (step: StepId) => void }) {
   const estimate =
-    answers.durationMonths && answers.dailyMinutes
-      ? estimateSchedule({ durationMonths: answers.durationMonths, dailyMinutes: answers.dailyMinutes, studyDays: answers.studyDays, startDate: answers.startDate })
+    answers.durationMonths && answers.sessionMinutes
+      ? estimateSchedule({ durationMonths: answers.durationMonths, dailyMinutes: answers.sessionMinutes, studyDays: answers.studyDays, startDate: answers.startDate })
       : null;
   const rows: { step: StepId; items: [string, string][] }[] = [
     { step: "track", items: [["Track", track.name]] },
@@ -350,7 +353,7 @@ export function ReviewStep({ answers, track, onEdit }: { answers: OnboardingAnsw
       step: "schedule",
       items: [
         ["Study days", weekdays.filter((day) => answers.studyDays.includes(day.value)).map((day) => day.label).join(", ") || "Not answered"],
-        ["Time per day", answers.dailyMinutes ? `${answers.dailyMinutes} minutes` : "Not answered"],
+        ["Session", answers.sessionMinutes ? `${answers.sessionMinutes} minutes · ${SESSION_FORMATS[answers.sessionMinutes].name}` : "Not answered"],
         ["Start date", answers.startDate ? formatDate(answers.startDate) : "Not answered"],
         ["Time zone", answers.timeZone.replace(/_/g, " ")],
       ],

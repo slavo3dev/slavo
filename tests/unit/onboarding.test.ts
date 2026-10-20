@@ -28,7 +28,7 @@ function complete(track: Track): OnboardingAnswers {
     codingPreference: "no_code",
     durationMonths: track.durationsMonths[0],
     studyDays: ["mon", "wed", "fri"],
-    dailyMinutes: 30,
+    sessionMinutes: 24,
   };
 }
 

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, Flag, Info, Lightbulb, RefreshCw, ShieldCheck } from "lucide-react";
+import { sessionForLegacyMinutes } from "lib/learning/microlearning/sessions";
 import type { Track } from "lib/learning/catalog";
 import type { FitOption, NoFit, Plan, PlanDay, PlanMonth, PlanTask, PlannedSkill, TaskKind } from "lib/learning/curriculum/types";
 import { stepErrors, type OnboardingAnswers, type StepErrors } from "lib/learning/onboarding/answers";
@@ -34,7 +35,7 @@ const hours = (minutes: number) => formatHours(Math.round((minutes / 60) * 2) / 
 const shortDate = (iso: string) => formatDate(iso).replace(/, \d{4}$/, "");
 
 /** The schedule fields the learner can revise from the plan. */
-export type SchedulePatch = Pick<OnboardingAnswers, "durationMonths" | "dailyMinutes" | "studyDays" | "startDate" | "timeZone">;
+export type SchedulePatch = Pick<OnboardingAnswers, "durationMonths" | "sessionMinutes" | "studyDays" | "startDate" | "timeZone">;
 
 interface PlanViewProps {
   track: Track;
@@ -42,6 +43,10 @@ interface PlanViewProps {
   bounds: (timeZone: string) => { min: string; max: string };
   state: { status: "loading" } | { status: "error"; message: string } | { status: "plan"; plan: Plan } | { status: "no_fit"; noFit: NoFit };
   onRegenerate: (patch: Partial<SchedulePatch>, scope: "full" | "core") => void;
+  /** Opens the Today workspace for this plan. */
+  onOpenToday: () => void;
+  /** Downloads the PDF roadmap; resolves to an error message or null. */
+  onDownloadPdf: () => Promise<string | null>;
   onBackToPlacement: () => void;
   onRetake: () => void;
   onStartOver: () => void;
@@ -235,7 +240,7 @@ function optionPatch(option: FitOption): { patch: Partial<SchedulePatch>; scope?
     case "reduce_scope":
       return { patch: {}, scope: "core" };
     case "more_minutes":
-      return { patch: { dailyMinutes: option.dailyMinutes } };
+      return { patch: { sessionMinutes: option.sessionMinutes ?? sessionForLegacyMinutes(option.dailyMinutes ?? 30) } };
     case "more_days":
       return { patch: { studyDays: option.studyDays } };
     case "longer_duration":
@@ -301,6 +306,35 @@ function Footer({ props }: { props: PlanViewProps }) {
   );
 }
 
+function TodayAndPdf({ props }: { props: PlanViewProps }) {
+  const [pdf, setPdf] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const download = async () => {
+    setPdf({ busy: true, error: null });
+    setPdf({ busy: false, error: await props.onDownloadPdf() });
+  };
+  return (
+    <Card as="section" aria-labelledby="start-learning">
+      <h2 id="start-learning" className="text-base font-semibold text-primary">
+        Start learning
+      </h2>
+      <p className="mt-2 text-sm text-secondary">Open today&rsquo;s session in the lesson player, or download this plan as a PDF roadmap. Both are previews: nothing is saved.</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button variant="accent" onClick={props.onOpenToday}>
+          Open Today
+        </Button>
+        <Button variant="secondary" onClick={download} disabled={pdf.busy}>
+          {pdf.busy ? "Preparing the PDF…" : "Download PDF roadmap"}
+        </Button>
+      </div>
+      {pdf.error ? (
+        <p role="alert" className="mt-3 text-sm font-medium text-danger">
+          {pdf.error}
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
 function PlanBody({ plan, props }: { plan: Plan; props: PlanViewProps }) {
   const authored = plan.skills.filter((skill) => skill.content.status === "authored");
 
@@ -319,13 +353,21 @@ function PlanBody({ plan, props }: { plan: Plan; props: PlanViewProps }) {
         <h2 id="plan-heading" className="mt-2 text-2xl font-semibold text-white">
           Your {plan.durationMonths}-month plan
         </h2>
-        <dl className="m-0 mt-4 grid gap-4 text-sm sm:grid-cols-3">
+        <dl className="m-0 mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-border">Dates</dt>
             <dd className="m-0 mt-1 font-semibold text-white">
               {formatDate(plan.startDate)} to {formatDate(plan.endDate)}
             </dd>
           </div>
+          {plan.session ? (
+            <div>
+              <dt className="text-border">Each study day</dt>
+              <dd className="m-0 mt-1 font-semibold text-white">
+                {plan.session.minutes}-minute {plan.session.name}
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-border">Each week</dt>
             <dd className="m-0 mt-1 font-semibold text-white">{hours(plan.time.weeklyMinutes)} available</dd>
@@ -340,6 +382,8 @@ function PlanBody({ plan, props }: { plan: Plan; props: PlanViewProps }) {
         <p className="mt-4 text-sm leading-6 text-border">{plan.statusMessage}</p>
         <p className="mt-2 text-xs text-border">Dates follow your time zone ({plan.timeZone.replace(/_/g, " ")}).</p>
       </Card>
+
+      <TodayAndPdf props={props} />
 
       <div role="note" className="flex gap-3 rounded-xl border border-border bg-white px-4 py-3 text-sm text-secondary">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
@@ -386,7 +430,7 @@ function PlanBody({ plan, props }: { plan: Plan; props: PlanViewProps }) {
         <h2 id="months-heading" className="text-base font-semibold text-primary">
           Month by month
         </h2>
-        <p className="text-sm text-secondary">Open a month, then a week, to see each day&rsquo;s tasks. Every study day ends with a five-minute reflection.</p>
+        <p className="text-sm text-secondary">Open a month, then a week, to see each day&rsquo;s tasks. {plan.session ? `Each study day is one ${plan.session.minutes}-minute session: learn, practise, recall and reflect. Longer topics and projects continue over several days.` : "Every study day ends with a five-minute reflection."}</p>
         {plan.months.map((month) => (
           <MonthBlock key={month.index} month={month} plan={plan} defaultOpen={month.index === 0} />
         ))}

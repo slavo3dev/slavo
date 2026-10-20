@@ -57,7 +57,24 @@ Delivered (see [14](./14-phase-01c-implementation-report.md)):
 
 Still a session preview; nothing is stored.
 
-**Next:** Phase 2 once the database gate passes ([14 §13](./14-phase-01c-implementation-report.md#13-exact-next-phase-phase-2--database-gate-cookie-sessions-and-saved-plans)). Otherwise Phase 01D: the remaining no-database Phase 1 items (lessons, PDF roadmap, session-only `/app/today`).
+**Next:** Phase 01D (done, below).
+
+## Phase 01D — Microlearning engine and mobile-ready learning ✅ (in review)
+
+Delivered (see [16](./16-phase-01d-implementation-report.md)):
+
+- 12/24/45-minute sessions (Learn → Practice → Recall → Reflect) in onboarding and the engine, with legacy plans unchanged;
+- a platform-independent content model;
+- 18 lessons, all in preview: AI From Zero's whole 3-month path and AI for Marketing month one;
+- deterministic session assembly and the universal player;
+- server-marked knowledge checks;
+- the session-only Today preview;
+- the PDF roadmap;
+- the mobile architecture ([15](./15-mobile-and-microlearning-architecture.md)) and the root `AGENTS.md`.
+
+Still a session preview; nothing is stored. This completes the no-database items of Phase 1 below.
+
+**Next:** Phase 2 once the database gate passes ([16 §13](./16-phase-01d-implementation-report.md#13-exact-next-phase-phase-2--database-gate-cookie-sessions-and-saved-progress)).
 
 ## Phase 1 — End-to-end slice (session preview)
 

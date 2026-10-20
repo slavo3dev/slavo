@@ -1,5 +1,5 @@
 import type { DurationMonths } from "../catalog/types";
-import type { DailyMinutes, Weekday } from "./options";
+import type { Weekday } from "./options";
 import { WEEKDAYS } from "./options";
 
 /** Average weeks per month (52 weeks / 12 months). */
@@ -7,7 +7,8 @@ export const WEEKS_PER_MONTH = 52 / 12;
 
 export interface ScheduleInput {
   durationMonths: DurationMonths;
-  dailyMinutes: DailyMinutes;
+  /** Minutes per study day: the session length (or a legacy daily setting). */
+  dailyMinutes: number;
   studyDays: Weekday[];
   /** ISO date (yyyy-mm-dd). */
   startDate: string;

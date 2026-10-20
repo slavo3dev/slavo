@@ -53,6 +53,21 @@ Automated in Phase 01B (`tests/unit/assessment.test.ts`, `assessment-routes.test
 - [ ] Durations of 3, 6, 9 and 12 months produce plans whose end date = start + duration − 1.
 - [ ] Regenerating keeps completed tasks and their evidence unchanged.
 
+### Microlearning (Phase 01D, `tests/unit/microlearning.test.ts`, `tests/unit/content.test.ts`)
+
+- [x] 12/24/45 formats and their allocations; legacy minutes map to a session.
+- [x] Legacy `dailyMinutes` plans match pinned Phase 01C fingerprints.
+- [x] No study day's required work exceeds the session (or 45 minutes), across many schedules.
+- [x] Split topics and projects conserve every required minute; prerequisites come first; safety topics stay in.
+- [x] No-fit offers a longer session where one would fit.
+- [x] Sessions assemble as Learn → Practice → Recall → Reflect; each lesson section plays once across a split lesson's parts.
+- [x] Outlines are never playable or counted as learned; due reviews appear as recall.
+- [x] Completion comes from activities, never from time; the answer is revealed only after two attempts.
+- [x] "Today" follows the learner's time zone; rest, before-start and after-end states are honest.
+- [x] The PDF's text matches the plan (milestones, sessions, versions, unsaved notice).
+- [x] Every lesson validates; public shapes carry no answers; client components can't import the library.
+- [ ] Every day uses most of its session (light days exist; see [16 §9](./16-phase-01d-implementation-report.md#9-known-limitations)).
+
 ### Scheduling (ported Challenge Engine rules)
 
 - [ ] Port the LearningWar Challenge Engine's existing date, lifecycle and adherence tests, and keep them passing unchanged.
@@ -89,7 +104,8 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - [ ] `assessment_item_keys` aren't readable by `anon` or `authenticated`.
 - [ ] Composite owner FKs reject cross-owner child rows.
 - [ ] Attempt + feedback + progress writes are transactional.
-- [ ] Rate limits on assessment start, plan generation and PDF export.
+- [x] Rate limits on assessment start, plan generation and PDF export (01C/01D, shared limiter).
+- [ ] `/api/me/*` completion and sync routes are idempotent by `clientEventId` and recompute completion from evidence ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-designed-for-phase-2-after-the-database-gate)).
 - [ ] Migrations apply and roll back cleanly on disposable Postgres and local Supabase.
 - [ ] Backfill of `user_id` on `porch` and comments matches every row where `email` maps to a user; unmapped rows are reported, not guessed.
 
@@ -99,7 +115,7 @@ Each journey runs on desktop and mobile viewports.
 
 | ID | Persona | Journey | Must verify |
 |---|---|---|---|
-| E1 | Maya, marketer, `no_code`, 6 months, 30×5 | Start free → onboarding → assessment → plan → activate → complete Today → reflect → share to Porch | 7 items, **no code**; plan has marketing projects; reflection private until shared; Porch shows display name, not email |
+| E1 | Maya, marketer, `no_code`, 6 months, 24-minute sessions × 5 (01D) | Start free → onboarding → assessment → plan → activate → complete Today → reflect → share to Porch | 7 items, **no code**; plan has marketing projects; reflection private until shared; Porch shows display name, not email |
 | E2 | Daniel, accountant, `open_to_low_code`, 3 months, 45×4 | Same, plus download PDF | No code items (track `none`); finance confidentiality module present; PDF matches plan; no email or free text in PDF |
 | E3 | Ana, career changer, `want_to_learn_code`, 12 months, 90×6 | Same in Coding & Technology | Code items present; technical modules; capstone in final weeks |
 | E4 | Sam, ops lead, Automate Your Workflow, `no_code` | Onboarding → plan → automation module | All 10 automation outcomes present at the no-code level; approval step in project template |

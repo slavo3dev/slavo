@@ -6,6 +6,7 @@
 import type { CodingLevel, DurationMonths, ProfessionId } from "../catalog/types";
 import type { Placement, StartingLevel } from "../assessment/types";
 import type { CareerObjective, CodingPreference, DailyMinutes, RoleLevel, Weekday } from "../onboarding/options";
+import type { SessionMinutes, SessionStage } from "../microlearning/sessions";
 
 /** Knowledge a learner needs before starting the skill. */
 export type SkillLevel = "foundation" | "intermediate" | "advanced";
@@ -194,7 +195,10 @@ export interface PlanInput {
   outcomes: string[];
   codingPreference: CodingPreference;
   durationMonths: DurationMonths;
-  dailyMinutes: DailyMinutes;
+  /** Legacy (Phases 01B–01C): minutes per study day. Give this or `sessionMinutes`, not both. */
+  dailyMinutes?: DailyMinutes;
+  /** Microlearning (Phase 01D): one 12-, 24- or 45-minute session per study day. */
+  sessionMinutes?: SessionMinutes;
   studyDays: Weekday[];
   startDate: string;
   timeZone: string;
@@ -231,6 +235,8 @@ export interface Plan {
   statusMessage: string;
   objectives: PlanObjective[];
   time: PlanTime;
+  /** Microlearning plans: the daily session format. Absent on legacy plans. */
+  session?: { minutes: SessionMinutes; name: string; allocation: Record<SessionStage, number> };
   skills: PlannedSkill[];
   deferred: DeferredSkill[];
   projects: PlannedProject[];
@@ -240,7 +246,7 @@ export interface Plan {
 
 export type FitOption =
   | { kind: "reduce_scope"; label: string; detail: string; leftOut: DeferredSkill[] }
-  | { kind: "more_minutes"; label: string; detail: string; dailyMinutes: DailyMinutes }
+  | { kind: "more_minutes"; label: string; detail: string; dailyMinutes?: DailyMinutes; sessionMinutes?: SessionMinutes }
   | { kind: "more_days"; label: string; detail: string; studyDays: Weekday[] }
   | { kind: "longer_duration"; label: string; detail: string; durationMonths: DurationMonths };
 

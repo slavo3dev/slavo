@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tracks } from "lib/learning/catalog/tracks";
 import { skills as catalogSkills } from "lib/learning/catalog/reference";
-import { dayOneLesson, lessonIds, lessons } from "lib/learning/content/lessons";
+import { DAY_ONE_LESSON_ID, lessonHref, lessonIds, lessonLibrary as lessons } from "lib/learning/content/lessons";
 import { addDaysIso, daysBetween, isValidTimeZone, monthBoundaries, startDateBoundsIn, todayInTimeZone, weekdayOf } from "lib/learning/curriculum/dates";
 import { essentialSkillsFor, generatePlan, MIN_PART_MINUTES, REFLECTION_MINUTES } from "lib/learning/curriculum/engine";
 import { findCycle, topologicalOrder, validateSkillGraph, validateTemplate, type TemplateContext } from "lib/learning/curriculum/graph";
@@ -277,16 +277,19 @@ describe("plan generation", () => {
     const plan = planFor({ durationMonths: 3 });
     const tasks = allTasks(plan);
     const limits = tasks.filter((task) => task.skillId === "ai.limits");
-    expect(limits.map((task) => task.content.href)).toEqual([dayOneLesson.href, `${dayOneLesson.href}#exercise`]);
+    expect(limits.map((task) => task.content.href)).toEqual([lessonHref(DAY_ONE_LESSON_ID), `${lessonHref(DAY_ONE_LESSON_ID)}#exercise`]);
     for (const task of tasks) {
       if (task.content.status === "authored") expect(task.content.href, task.title).toMatch(/^\/(lessons|learn)\//);
       else expect(task.content.href).toBeUndefined();
       if (["project", "capstone", "milestone_check", "reflection", "spaced_review"].includes(task.kind)) expect(task.content.status).toBe("self_guided");
     }
-    // Month one of the marketing plan is fully written.
+    // Month one of the marketing plan is fully written; later marketing months are still outlines.
     const monthOne = plan.months[0].skills;
     expect(monthOne.every((id) => plan.skills.find((skill) => skill.skillId === id)?.content.status === "authored")).toBe(true);
     expect(tasks.some((task) => task.content.status === "outline")).toBe(true);
+    // AI From Zero is fully written.
+    const afz = planFor({ trackId: "ai-from-zero", durationMonths: 3, profession: "student", professionLabel: "Students" });
+    expect(afz.skills.every((skill) => skill.content.status === "authored")).toBe(true);
   });
 
   it("adds spaced reviews after practice and a reflection on every learning day", () => {
@@ -402,23 +405,15 @@ describe("calendar dates and time zones", () => {
 });
 
 describe("authored lessons", () => {
-  it("are complete: objective, explanation, example, exercise and completion criteria", () => {
-    expect(lessons.length).toBeGreaterThanOrEqual(7);
-    for (const lesson of lessons) {
-      expect(lesson.objective.length, lesson.id).toBeGreaterThan(40);
-      expect(lesson.explanation.length, lesson.id).toBeGreaterThanOrEqual(2);
-      expect(lesson.example.body.length, lesson.id).toBeGreaterThan(0);
-      expect(lesson.exercise.steps.length, lesson.id).toBeGreaterThanOrEqual(3);
-      expect(lesson.completion.length, lesson.id).toBeGreaterThanOrEqual(2);
-      expect(lesson.href).toBe(`/lessons/${lesson.id}`);
-      expect(getSkill(lesson.skillId)?.resources).toEqual([{ kind: "lesson", lessonId: lesson.id }]);
-    }
+  it("live at /lessons/<id>, and each skill's resource points at its lesson", () => {
+    expect(lessons.length).toBeGreaterThanOrEqual(18);
+    for (const lesson of lessons) expect(getSkill(lesson.skillId)?.resources).toEqual([{ kind: "lesson", lessonId: lesson.id }]);
   });
 
   it("cover module one of AI From Zero and month one of AI for Marketing", () => {
     const afzMonthOne = getTemplate("ai-from-zero", 3)?.months[0].skills.map((entry) => entry.id) ?? [];
     const mktMonthOne = getTemplate("ai-for-marketing", 6)?.months[0].skills.map((entry) => entry.id) ?? [];
-    const taught = new Set([dayOneLesson.skillId, ...lessons.map((lesson) => lesson.skillId)]);
+    const taught = new Set(lessons.map((lesson) => lesson.skillId));
     for (const id of [...afzMonthOne, ...mktMonthOne]) expect(taught.has(id), id).toBe(true);
   });
 

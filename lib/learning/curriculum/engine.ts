@@ -17,6 +17,7 @@ import type { Placement } from "../assessment/types";
 import { careerObjectives, dailyMinuteOptions, labelOf, WEEKDAYS, type CareerObjective, type DailyMinutes, type Weekday } from "../onboarding/options";
 import { addMonthsIso } from "../onboarding/schedule";
 import { LESSONS_VERSION, lessonForSkill } from "../content/lessons";
+import { SESSION_FORMATS, SESSION_MINUTES, type SessionMinutes } from "../microlearning/sessions";
 import { addDaysIso, monthBoundaries, weekdayOf } from "./dates";
 import { prerequisiteClosure, topologicalOrder } from "./graph";
 import { SKILL_GRAPH_VERSION, skillGraph } from "./skills";
@@ -44,7 +45,7 @@ import type {
   Treatment,
 } from "./types";
 
-export const ENGINE_VERSION = "engine.2026-12-19.1";
+export const ENGINE_VERSION = "engine.2026-12-20.1";
 
 export const REFLECTION_MINUTES = 5;
 export const SPACED_REVIEW_MINUTES = 5;
@@ -58,6 +59,8 @@ export const REVIEW_SLACK_DAYS = 3;
 export const MILESTONE_CHECK_MINUTES = 10;
 /** Long tasks are split into parts; no part is shorter than this unless it's the remainder. */
 export const MIN_PART_MINUTES = 10;
+/** Microlearning: parts may be this short (the legacy 10-minute minimum doesn't apply). */
+export const MICRO_MIN_PART_MINUTES = 3;
 /** At or below this share of capacity a plan "fits"; above it the plan is "full" (04 §6). */
 export const FULL_THRESHOLD = 0.9;
 /** Pacing gives way once the remaining work needs more than this share of the remaining days' capacity. */
@@ -82,6 +85,35 @@ const OBJECTIVE_SKILLS: Partial<Record<CareerObjective, string[]>> = {
   start_or_grow_business: ["mkt.audience-research", "mkt.customer-insights", "mkt.competitor-research", "mkt.campaign-brief", "ai.choose-tools"],
   personal_interest: ["ai.how-llms-work", "ai.limits", "ai.everyday-tasks"],
 };
+
+/**
+ * Timing rules. Legacy plans (a `dailyMinutes` setting, Phases 01B–01C) keep
+ * the original constants, so their schedules are unchanged. Microlearning
+ * plans (a `sessionMinutes` setting) size every day to one 12-, 24- or
+ * 45-minute session: the reflection is the session's Reflect stage, a
+ * spaced-review slot is its Recall stage, and tasks split into short parts.
+ */
+export interface ScheduleRules {
+  mode: "legacy" | "micro";
+  /** The most required work any study day may hold. */
+  dayMinutes: number;
+  reflection: number;
+  reviewSlot: number;
+  refresher: number;
+  milestone: number;
+  minPart: number;
+  session?: SessionMinutes;
+}
+
+export function rulesFor(input: Pick<PlanInput, "dailyMinutes" | "sessionMinutes">): ScheduleRules {
+  if (input.sessionMinutes) {
+    const { allocation } = SESSION_FORMATS[input.sessionMinutes];
+    const short = Math.min(10, allocation.learn);
+    return { mode: "micro", dayMinutes: input.sessionMinutes, reflection: allocation.reflect, reviewSlot: allocation.recall, refresher: short, milestone: short, minPart: MICRO_MIN_PART_MINUTES, session: input.sessionMinutes };
+  }
+  if (!input.dailyMinutes) throw new Error("A plan needs sessionMinutes or dailyMinutes");
+  return { mode: "legacy", dayMinutes: input.dailyMinutes, reflection: REFLECTION_MINUTES, reviewSlot: SPACED_REVIEW_MINUTES, refresher: REFRESHER_MINUTES, milestone: MILESTONE_CHECK_MINUTES, minPart: MIN_PART_MINUTES };
+}
 
 export function essentialSkillsFor(trackId: string): string[] {
   return [...new Set([...UNIVERSAL_ESSENTIALS, ...(getBlueprint(trackId)?.safetySkills ?? [])])];
@@ -160,7 +192,7 @@ function select(input: PlanInput, template: CurriculumTemplate) {
   return { kept: entries.filter((entry) => !removed.has(entry.skill.id)), deferred, essentials };
 }
 
-function treat(input: PlanInput, kept: { skill: SkillNode; month: number; priority: "core" | "elective" }[], essentials: Set<string>, template: CurriculumTemplate): Selected[] {
+function treat(input: PlanInput, kept: { skill: SkillNode; month: number; priority: "core" | "elective" }[], essentials: Set<string>, template: CurriculumTemplate, rules: ScheduleRules): Selected[] {
   const placements = input.placement.skills;
   const keptIds = new Set(kept.map((entry) => entry.skill.id));
   const goalOutcomes = input.outcomes.filter((outcome) => template.outcomeSkills[outcome]);
@@ -183,7 +215,7 @@ function treat(input: PlanInput, kept: { skill: SkillNode; month: number; priori
     let treatment: Treatment;
     if (measured === "skip" && !essential) {
       treatment = "refresher";
-      reasons.push(`Your placement showed you know this, so it's a ${REFRESHER_MINUTES}-minute refresher instead of a full lesson.`);
+      reasons.push(`Your placement showed you know this, so it's a ${rules.refresher}-minute refresher instead of a full lesson.`);
     } else if (measured === "skip" || (measured === "review" && essential)) {
       treatment = "review";
       reasons.push("You answered well, but safety topics are always reviewed, never skipped.");
@@ -236,7 +268,7 @@ function contentFor(skillId: string, anchor = ""): TaskContent {
 
 const SELF_GUIDED: TaskContent = { status: "self_guided" };
 
-function unitsForSkill(entry: Selected): Unit[] {
+function unitsForSkill(entry: Selected, rules: ScheduleRules): Unit[] {
   const { skill, treatment } = entry;
   const make = (kind: TaskKind, title: string, minutes: number, content: TaskContent, triggersReviews = false): Unit => ({
     kind,
@@ -248,7 +280,7 @@ function unitsForSkill(entry: Selected): Unit[] {
     triggersReviews,
     placed: [],
   });
-  if (treatment === "refresher") return [make("refresher", `Refresher: ${skill.title}`, REFRESHER_MINUTES, contentFor(skill.id))];
+  if (treatment === "refresher") return [make("refresher", `Refresher: ${skill.title}`, rules.refresher, contentFor(skill.id))];
   const first = treatment === "full" ? make("lesson", `Learn: ${skill.title}`, skill.minutes.learn, contentFor(skill.id)) : make("review_lesson", `Review: ${skill.title}`, skill.minutes.review, contentFor(skill.id));
   return [first, make("practice", `Practice: ${skill.title}`, skill.minutes.practice, contentFor(skill.id, "#exercise"), true)];
 }
@@ -274,7 +306,7 @@ interface ReviewState {
  * spreads evenly across the month. With `eager` off, a unit that fits in a day waits
  * for a day with room; with it on, any unit may be split to use leftover time.
  */
-function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, capacity: number, endDate: string, eager: boolean): { days: PlanDay[]; ok: boolean } {
+function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, capacity: number, endDate: string, eager: boolean, rules: ScheduleRules): { days: PlanDay[]; ok: boolean } {
   const queue = [...units];
   const days: PlanDay[] = [];
   const monthMinutes = units.reduce((sum, unit) => sum + unit.remaining, 0);
@@ -292,9 +324,9 @@ function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, cap
       for (const item of due) {
         if (!recalled.includes(item.skillId)) {
           const newSlot = recalled.length % SKILLS_PER_REVIEW_SLOT === 0;
-          if (newSlot && available < SPACED_REVIEW_MINUTES) break;
+          if (newSlot && available < rules.reviewSlot) break;
           recalled.push(item.skillId);
-          if (newSlot) available -= SPACED_REVIEW_MINUTES;
+          if (newSlot) available -= rules.reviewSlot;
         }
         reviews.pending.splice(reviews.pending.indexOf(item), 1);
       }
@@ -314,7 +346,7 @@ function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, cap
       const splittable = eager || unit.minutes > capacity || unit.remaining < unit.minutes;
       let minutes: number;
       if (unit.remaining <= available) minutes = unit.remaining;
-      else if (splittable && available >= MIN_PART_MINUTES) minutes = available;
+      else if (splittable && available >= rules.minPart) minutes = available;
       else break;
       const task: PlanTask = { id: `${date}-${tasks.length + 1}`, kind: unit.kind, title: unit.title, minutes, content: unit.content };
       if (unit.skillId) task.skillId = unit.skillId;
@@ -340,7 +372,7 @@ function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, cap
       add({
         kind: "spaced_review",
         title: `Spaced review: ${recalled.map((id) => GRAPH.get(id)?.title ?? id).join("; ")}`,
-        minutes: Math.ceil(recalled.length / SKILLS_PER_REVIEW_SLOT) * SPACED_REVIEW_MINUTES,
+        minutes: Math.ceil(recalled.length / SKILLS_PER_REVIEW_SLOT) * rules.reviewSlot,
         skillIds: recalled,
         content: SELF_GUIDED,
       });
@@ -348,15 +380,15 @@ function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, cap
 
     // Every learning day ends with a reflection. A day with nothing else is a buffer day.
     const buffer = tasks.length === 0;
-    if (!buffer) add({ kind: "reflection", title: "Reflection: what did you learn, and where will you use it?", minutes: REFLECTION_MINUTES, content: SELF_GUIDED });
+    if (!buffer) add({ kind: "reflection", title: "Reflection: what did you learn, and where will you use it?", minutes: rules.reflection, content: SELF_GUIDED });
     days.push({ date, weekday: weekdayOf(date), minutes: tasks.reduce((sum, task) => sum + task.minutes, 0), tasks, buffer });
   });
   return { days, ok: queue.length === 0 };
 }
 
-function schedule(input: PlanInput, monthUnits: Unit[][], endDate: string): ScheduleResult {
+function schedule(input: PlanInput, monthUnits: Unit[][], endDate: string, rules: ScheduleRules): ScheduleResult {
   const studyDays = new Set(input.studyDays);
-  const capacity = input.dailyMinutes - REFLECTION_MINUTES;
+  const capacity = rules.dayMinutes - rules.reflection;
   const months = monthBoundaries(input.startDate, input.durationMonths);
   const reviews: ReviewState = { pending: [], order: 0 };
   const days: PlanDay[] = [];
@@ -370,7 +402,7 @@ function schedule(input: PlanInput, monthUnits: Unit[][], endDate: string): Sche
     if (dates.length) lastStudyDate = dates[dates.length - 1];
 
     const snapshot: ReviewState = { pending: reviews.pending.map((item) => ({ ...item })), order: reviews.order };
-    let result = scheduleMonth(dates, monthUnits[monthIndex], reviews, capacity, endDate, false);
+    let result = scheduleMonth(dates, monthUnits[monthIndex], reviews, capacity, endDate, false, rules);
     if (!result.ok) {
       // Retry the month, splitting tasks to use leftover time, from the same starting state.
       reviews.pending = snapshot.pending;
@@ -379,7 +411,7 @@ function schedule(input: PlanInput, monthUnits: Unit[][], endDate: string): Sche
         unit.remaining = unit.minutes;
         unit.placed = [];
       }
-      result = scheduleMonth(dates, monthUnits[monthIndex], reviews, capacity, endDate, true);
+      result = scheduleMonth(dates, monthUnits[monthIndex], reviews, capacity, endDate, true, rules);
     }
     days.push(...result.days);
     if (!result.ok) return { ok: false, days, overflowMonth: monthIndex, unitMinutes };
@@ -436,8 +468,9 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
   const endDate = addMonthsIso(input.startDate, input.durationMonths);
   if (!endDate) throw new Error("Invalid start date");
 
+  const rules = rulesFor(input);
   const { kept, deferred, essentials } = select(input, template);
-  const selected = treat(input, kept, essentials, template);
+  const selected = treat(input, kept, essentials, template, rules);
   const goalSkills = new Set(input.outcomes.flatMap((outcome) => template.outcomeSkills[outcome] ?? []));
   for (const id of input.objective ? OBJECTIVE_SKILLS[input.objective] ?? [] : []) goalSkills.add(id);
   const keptIds = new Set(selected.map((entry) => entry.skill.id));
@@ -455,7 +488,7 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
 
   const projects: PlannedProject[] = [];
   const monthUnits: Unit[][] = template.months.map((month, index) => {
-    const units = ordered[index].flatMap(unitsForSkill);
+    const units = ordered[index].flatMap((entry) => unitsForSkill(entry, rules));
     for (const [project, kind] of [
       [month.project, "project"],
       [month.capstone, "capstone"],
@@ -465,24 +498,24 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
       units.push(projectUnit(project, kind));
       projects.push({ id: project.id, kind, title: project.title, brief: project.brief, requirements: project.requirements, completion: project.completion, month: index, minutes: project.minutes, tailoring: tailoring(input.professionLabel) });
     }
-    units.push({ kind: "milestone_check", title: `Month ${index + 1} check-in: ${month.milestone}`, minutes: MILESTONE_CHECK_MINUTES, remaining: MILESTONE_CHECK_MINUTES, content: SELF_GUIDED, placed: [] });
+    units.push({ kind: "milestone_check", title: `Month ${index + 1} check-in: ${month.milestone}`, minutes: rules.milestone, remaining: rules.milestone, content: SELF_GUIDED, placed: [] });
     return units;
   });
 
-  const result = schedule(input, monthUnits, endDate);
+  const result = schedule(input, monthUnits, endDate, rules);
   const boundaries = monthBoundaries(input.startDate, input.durationMonths);
   const studyDayCount = boundaries.reduce((sum, { start, end }) => {
     let count = 0;
     for (let date = start; date < end; date = addDaysIso(date, 1)) if (input.studyDays.includes(weekdayOf(date))) count += 1;
     return sum + count;
   }, 0);
-  const availableMinutes = studyDayCount * input.dailyMinutes;
+  const availableMinutes = studyDayCount * rules.dayMinutes;
 
   if (!result.ok) {
     const reviewing = selected.filter((entry) => entry.treatment !== "refresher").length;
-    const estimatedReviews = Math.ceil((reviewing * SPACED_REVIEW_OFFSETS.filter((offset) => offset < input.durationMonths * 30).length) / SKILLS_PER_REVIEW_SLOT) * SPACED_REVIEW_MINUTES;
+    const estimatedReviews = Math.ceil((reviewing * SPACED_REVIEW_OFFSETS.filter((offset) => offset < input.durationMonths * 30).length) / SKILLS_PER_REVIEW_SLOT) * rules.reviewSlot;
     const learningDays = Math.min(studyDayCount, monthUnits.flat().length);
-    return { ok: false, neededMinutes: result.unitMinutes + estimatedReviews + learningDays * REFLECTION_MINUTES, availableMinutes, studyDays: studyDayCount, deferred };
+    return { ok: false, neededMinutes: result.unitMinutes + estimatedReviews + learningDays * rules.reflection, availableMinutes, studyDays: studyDayCount, deferred };
   }
 
   const requiredMinutes = result.days.reduce((sum, day) => sum + day.minutes, 0);
@@ -572,7 +605,8 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
       status,
       statusMessage,
       objectives,
-      time: { availableMinutes, requiredMinutes, weeklyMinutes: input.dailyMinutes * new Set(input.studyDays).size, studyDays: studyDayCount },
+      time: { availableMinutes, requiredMinutes, weeklyMinutes: rules.dayMinutes * new Set(input.studyDays).size, studyDays: studyDayCount },
+      ...(rules.session ? { session: { minutes: rules.session, name: SESSION_FORMATS[rules.session].name, allocation: SESSION_FORMATS[rules.session].allocation } } : {}),
       skills,
       deferred,
       projects,
@@ -607,14 +641,22 @@ export function generatePlan(input: PlanInput): PlanOutcome {
       });
     }
   }
-  const minutes = dailyMinuteOptions.find((value) => value > input.dailyMinutes && attempt({ ...input, dailyMinutes: value as DailyMinutes }).ok);
-  if (minutes) options.push({ kind: "more_minutes", label: `Study ${minutes} minutes a day`, detail: `Same days, ${minutes - input.dailyMinutes} more minutes each day.`, dailyMinutes: minutes });
+  const rules = rulesFor(input);
+  if (rules.session) {
+    const current = rules.session;
+    const session = SESSION_MINUTES.find((value) => value > current && attempt({ ...input, sessionMinutes: value }).ok);
+    if (session) options.push({ kind: "more_minutes", label: `Use ${session}-minute ${SESSION_FORMATS[session].name} sessions`, detail: `Same days, ${session - current} more minutes each session.`, sessionMinutes: session });
+  } else {
+    const current = rules.dayMinutes;
+    const minutes = dailyMinuteOptions.find((value) => value > current && attempt({ ...input, dailyMinutes: value as DailyMinutes }).ok);
+    if (minutes) options.push({ kind: "more_minutes", label: `Study ${minutes} minutes a day`, detail: `Same days, ${minutes - current} more minutes each day.`, dailyMinutes: minutes });
+  }
   const extra: Weekday[] = [];
   for (const day of DAY_SUGGESTION_ORDER.filter((value) => !input.studyDays.includes(value))) {
     extra.push(day);
     const studyDays = WEEKDAYS.filter((value) => input.studyDays.includes(value) || extra.includes(value));
     if (attempt({ ...input, studyDays }).ok) {
-      options.push({ kind: "more_days", label: `Add ${extra.map((value) => DAY_LABEL[value]).join(", ")}`, detail: `Study ${studyDays.length} days a week at ${input.dailyMinutes} minutes.`, studyDays });
+      options.push({ kind: "more_days", label: `Add ${extra.map((value) => DAY_LABEL[value]).join(", ")}`, detail: `Study ${studyDays.length} days a week at ${rules.dayMinutes} minutes${rules.session ? " a session" : ""}.`, studyDays });
       break;
     }
   }
@@ -634,7 +676,7 @@ export function generatePlan(input: PlanInput): PlanOutcome {
       first.neededMinutes > first.availableMinutes
         ? `This plan needs about ${hoursText(first.neededMinutes)} of study, and your schedule has about ${hoursText(first.availableMinutes)}. We won't squeeze it in; choose one of these instead.`
         : `This plan needs about ${hoursText(first.neededMinutes)} of study. Your schedule has about ${hoursText(first.availableMinutes)} in total, but lessons build on each other and reviews need spacing, so some days would be overloaded. We won't squeeze it in; choose one of these instead.`,
-    time: { availableMinutes: first.availableMinutes, requiredMinutes: 0, weeklyMinutes: input.dailyMinutes * new Set(input.studyDays).size, studyDays: first.studyDays, neededMinutes: first.neededMinutes },
+    time: { availableMinutes: first.availableMinutes, requiredMinutes: 0, weeklyMinutes: rules.dayMinutes * new Set(input.studyDays).size, studyDays: first.studyDays, neededMinutes: first.neededMinutes },
     options,
   };
   return { fits: false, noFit };

@@ -137,7 +137,9 @@ describe("plan preview Route Handler", () => {
     expect(data.plan.versions.assessment).toEqual({ blueprint: issued.blueprintVersion, bank: issued.bankVersion });
     // Same token, new schedule: regenerated without retaking the check.
     const regenerated = (await (await preview(request({ handoff: scored.handoff.token, profile, plan: settings({ dailyMinutes: 60, studyDays: ["sat", "sun"] }) }))).json()).data;
-    expect(regenerated.plan.time.weeklyMinutes).toBe(120);
+    // Legacy requests send minutes per day; 60 maps to a 45-minute session (no microlearning day exceeds 45).
+    expect(regenerated.plan.time.weeklyMinutes).toBe(90);
+    expect(regenerated.plan.session.minutes).toBe(45);
   });
 
   it("rejects tampered, expired, mismatched and client-made placements", async () => {

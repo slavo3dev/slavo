@@ -2,8 +2,13 @@ import "server-only";
 import { getTrackById } from "../catalog";
 import { verifyPlacement, type HandoffError } from "../assessment/handoff.server";
 import { generatePlan } from "./engine";
-import type { PlanOutcome } from "./types";
-import { professionLabel, type PlanRequest } from "./validate";
+import type { Plan, PlanOutcome } from "./types";
+import { professionLabel, type PlanRequest, type SessionRequest } from "./validate";
+import { todayInTimeZone } from "./dates";
+import { lessonContentForSkill } from "../content/lessons";
+import { buildSessionScript, buildToday, type LessonSource } from "../microlearning/assemble";
+import type { SessionPreview } from "./service.types";
+import { roadmapPdf } from "../roadmap/roadmap";
 
 /**
  * Plan preview: verify the signed placement, then run the pure engine.
@@ -50,7 +55,7 @@ export function previewPlan(request: PlanRequest, nowSeconds?: number): { ok: tr
     outcomes: plan.outcomes,
     codingPreference: claims.profile.codingPreference,
     durationMonths: plan.durationMonths,
-    dailyMinutes: plan.dailyMinutes,
+    sessionMinutes: plan.sessionMinutes,
     studyDays: plan.studyDays,
     startDate: plan.startDate,
     timeZone: plan.timeZone,
@@ -58,4 +63,42 @@ export function previewPlan(request: PlanRequest, nowSeconds?: number): { ok: tr
     placement: { blueprintVersion: claims.blueprintVersion, bankVersion: claims.bankVersion, startingLevel: claims.startingLevel, skills: claims.skills },
   });
   return { ok: true, data: outcome };
+}
+
+// ── Phase 01D: Today's session and the PDF roadmap ──────────────────────
+
+/** Lessons come from the server-side library only; clients get public scripts. */
+export const serverLessons: LessonSource = { forSkill: lessonContentForSkill };
+
+export type PlanPreviewError = PlanError | "PLAN_NO_FIT";
+
+function fittedPlan(request: PlanRequest, nowSeconds?: number): { ok: true; plan: Plan } | { ok: false; code: PlanPreviewError; message: string } {
+  const result = previewPlan(request, nowSeconds);
+  if (!result.ok) return result;
+  if (!result.data.fits) return { ok: false, code: "PLAN_NO_FIT", message: "This schedule doesn't fit the plan. Choose one of the options first." };
+  return { ok: true, plan: result.data.plan };
+}
+
+export const previewErrorStatus: Record<PlanPreviewError, number> = { ...planErrorStatus, PLAN_NO_FIT: 409 };
+
+export type { SessionPreview } from "./service.types";
+
+/**
+ * Today's session (or another date's): regenerates the plan from the signed
+ * placement, then assembles the day. The client never supplies the plan.
+ */
+export function previewSession(request: SessionRequest, now: Date = new Date()): { ok: true; data: SessionPreview } | { ok: false; code: PlanPreviewError; message: string } {
+  const fitted = fittedPlan(request, Math.floor(now.getTime() / 1000));
+  if (!fitted.ok) return fitted;
+  const today = todayInTimeZone(fitted.plan.timeZone, now);
+  const date = request.date ?? today;
+  const session = buildToday(fitted.plan, date, serverLessons);
+  return { ok: true, data: { today, session, script: session.state === "scheduled" ? buildSessionScript(fitted.plan, date, serverLessons) : null } };
+}
+
+/** The PDF roadmap of the plan the same request would show. */
+export function previewRoadmap(request: PlanRequest, nowSeconds?: number): { ok: true; pdf: Uint8Array; fileName: string } | { ok: false; code: PlanPreviewError; message: string } {
+  const fitted = fittedPlan(request, nowSeconds);
+  if (!fitted.ok) return fitted;
+  return { ok: true, pdf: roadmapPdf(fitted.plan, serverLessons), fileName: `slavo-roadmap-${fitted.plan.trackId}-${fitted.plan.startDate}.pdf` };
 }

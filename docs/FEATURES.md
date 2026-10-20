@@ -141,9 +141,9 @@ Learning is currently a **session-only preview** (`learningPersistence.available
 
 A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, module, lesson, exercise and persistence status.
 
-### Onboarding, placement and personal plan (Slavo.io 3.0, Phases 01B–01C)
+### Onboarding, placement, personal plan and daily sessions (Slavo.io 3.0, Phases 01B–01D)
 
-- **`/start`** collects the learner's goals, schedule and time zone, then runs a server-scored placement check for AI From Zero or AI for Marketing.
+- **`/start`** collects the learner's goals, session length (12, 24 or 45 minutes), study days and time zone, then runs a server-scored placement check for AI From Zero or AI for Marketing.
 - **Generate my plan** (`POST /api/plans/preview`) builds a dated plan without AI, using a deterministic engine (`lib/learning/curriculum/`):
   - monthly milestones, weekly objectives and daily tasks;
   - projects and a capstone;
@@ -151,8 +151,21 @@ A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, mod
   - an explanation of why each skill is included.
 - If the plan doesn't fit the learner's time, it offers options instead of cramming. The learner can change the schedule and regenerate.
 - The placement reaches the plan route as a signed, 2-hour token, so browser-sent scores are never trusted.
-- **Written lessons** at `/lessons/*`: 7 preview lessons continue from Day 1 (AI From Zero module one, AI for Marketing month one). Other plan tasks are labelled outlines.
-- Everything is an unsaved preview. Details: [`slavo-3.0/14`](./slavo-3.0/14-phase-01c-implementation-report.md).
+- **Daily microlearning:** each study day is one session: 12 minutes (Daily Focus), 24 (Skill Builder) or 45 (Deep Learning). Each runs Learn → Practice → Recall → Reflect.
+- **Today** (from the plan, `POST /api/sessions/preview`):
+  - the day's session in the learner's time zone;
+  - activities, reviews and upcoming milestones;
+  - honest rest-day, future-start and outline states.
+- **Session and lesson player:**
+  - step-by-step stages with Back and Continue;
+  - knowledge checks marked on the server (`POST /api/lessons/check`; answers never reach the browser);
+  - exercises with criteria, flashcards and a written reflection;
+  - optional time guidance, never a timer.
+
+  A session completes when its activities are done.
+- **Lessons** at `/lessons/<id>`: 18 preview lessons, covering all of AI From Zero's 3-month path (Day 1 is `/lessons/ai-zero-day-1`) and AI for Marketing month one. Later marketing months are labelled outlines.
+- **PDF roadmap** (`POST /api/plans/roadmap`): milestones, weekly objectives, every scheduled session, projects and versions, marked as an unsaved preview.
+- Everything is an unsaved preview. Details: [`slavo-3.0/14`](./slavo-3.0/14-phase-01c-implementation-report.md) and [`slavo-3.0/16`](./slavo-3.0/16-phase-01d-implementation-report.md).
 
 ---
 

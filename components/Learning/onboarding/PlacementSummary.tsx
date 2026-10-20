@@ -40,8 +40,8 @@ export function PlacementSummary({ result, track, answers, onRetake, onStartOver
   const review = result.skills.filter((skill) => skill.placement === "review");
   const learn = result.skills.filter((skill) => skill.placement === "learn");
   const estimate =
-    answers.durationMonths && answers.dailyMinutes
-      ? estimateSchedule({ durationMonths: answers.durationMonths, dailyMinutes: answers.dailyMinutes, studyDays: answers.studyDays, startDate: answers.startDate })
+    answers.durationMonths && answers.sessionMinutes
+      ? estimateSchedule({ durationMonths: answers.durationMonths, dailyMinutes: answers.sessionMinutes, studyDays: answers.studyDays, startDate: answers.startDate })
       : null;
   const matched = result.items.filter((item) => item.matched).length;
 
@@ -189,7 +189,7 @@ export function PlacementSummary({ result, track, answers, onRetake, onStartOver
           What happens next
         </h2>
         <p className="mt-2 text-sm text-secondary">
-          Generate a plan from this placement: monthly milestones, weekly objectives and daily tasks sized to {answers.dailyMinutes} minutes on your study days. It&rsquo;s an
+          Generate a plan from this placement: monthly milestones, weekly objectives and daily tasks sized to one {answers.sessionMinutes}-minute session on each study day. It&rsquo;s an
           unsaved preview, built on our server without AI, and it clears when you reload.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">

@@ -63,6 +63,19 @@ Status: **proposed, not applied.** It extends [`../slavo-2.0/08-learning-engine-
 | `project_submissions` | `id`, `user_id`, `plan_id`, `template_id`, `milestone`, `content` JSONB, `status`, `published_porch_id` nullable | Private unless published |
 | `roadmap_exports` | `id`, `plan_version_id`, `created_at`, `storage_path` | Cached PDFs in private storage |
 
+### 3.1 Microlearning additions (Phase 01D design, not applied)
+
+| Change | Notes |
+|---|---|
+| `learner_profiles.session_minutes` (12/24/45) | Replaces `daily_minutes` for new plans. `daily_minutes` stays for legacy plans, which keep their schedules. |
+| `plan_versions.inputs` | Also records `lessons`, `assembly` and `roadmap` versions with the engine, template, skill graph, catalog and assessment versions |
+| `lesson_completions` | `id`, `user_id`, `plan_id`, `plan_task_id`, `lesson_id`, `lesson_version`, `local_date`, `evidence` JSONB (checks, cards, exercise criteria; no answer keys), `client_event_id`, `completed_at`. Unique `(user_id, client_event_id)` | Completion is recomputed on the server from the evidence; duration is never evidence |
+| `check_attempts` | `user_id`, `lesson_id`, `lesson_version`, `check_id`, `option_id`, `attempt`, `correct`, `created_at` | Optional; formative only, not proficiency |
+| `review_schedules` | Due dates from completion date + lesson `review.offsets` in the learner's time zone | Missed reviews roll forward |
+| `sync_events` | `user_id`, `client_event_id` unique, `kind`, `payload`, `received_at`, `applied` | Idempotent mobile sync ([15 §7](./15-mobile-and-microlearning-architecture.md#7-offline-and-progress-sync-mobile)) |
+
+There is no mobile-specific database. All of this is owner-only under RLS and is blocked by the readiness gate.
+
 ## 4. How the signals map
 
 | Signal | Source tables | Never derived from |

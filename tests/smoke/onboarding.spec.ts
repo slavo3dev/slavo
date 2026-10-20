@@ -1,9 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { playToEnd } from "./player-helpers";
 
 const SHOTS = "test-results/phase-01b";
 const PLAN_SHOTS = "test-results/phase-01c";
+const MICRO_SHOTS = "test-results/phase-01d";
 const continueButton = (page: Page) => page.getByRole("button", { name: "Continue", exact: true });
 
 async function noOverflow(page: Page) {
@@ -30,7 +33,7 @@ async function a11y(page: Page) {
   expect(unnamed).toEqual([]);
 }
 
-/** E1: Maya, marketing manager, no code, 6 months, 30 minutes × 5 days. */
+/** E1: Maya, marketing manager, no code, 6 months, 24-minute sessions × 5 days. */
 async function completeMayaOnboarding(page: Page, shotPrefix?: string) {
   await page.goto("/start?track=ai-for-marketing");
   await expect(page.getByRole("heading", { level: 1, name: "Choose a learning track" })).toBeVisible();
@@ -64,10 +67,11 @@ async function completeMayaOnboarding(page: Page, shotPrefix?: string) {
   await expect(page.getByRole("heading", { level: 1, name: "Your study time" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Tuesday" }).check();
   await page.getByRole("checkbox", { name: "Thursday" }).check();
-  await expect(page.getByRole("radio", { name: "30 minutes" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^24 minutes · Skill Builder/ })).toBeChecked();
+  for (const name of [/^12 minutes · Daily Focus/, /^45 minutes · Deep Learning/]) await expect(page.getByRole("radio", { name })).toBeEnabled();
   const estimate = page.getByRole("region", { name: "Estimated learning time" });
-  await expect(estimate).toContainText("2.5 hours");
-  await expect(estimate).toContainText("about 65 hours");
+  await expect(estimate).toContainText("2 hours");
+  await expect(estimate).toContainText("about 52 hours");
   if (shotPrefix) await page.screenshot({ path: `${SHOTS}/${shotPrefix}-7-schedule.png`, fullPage: true });
 
   // Back keeps earlier answers.
@@ -110,7 +114,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
     await expect(summary).toContainText("Brand safety, claims and disclosure");
     await expect(summary).toContainText("6 months");
-    await expect(summary).toContainText("about 65 hours");
+    await expect(summary).toContainText("about 52 hours");
     await expect(summary).toContainText("unsaved preview, built on our server without AI");
     // Placement is explained in words: no percentages or mastery claims outside the question text itself.
     for (const region of ["Foundations|Building on what you know|Intermediate start", "You already know", "To review", "To learn from the basics", "Recommended curriculum focus"]) {
@@ -134,7 +138,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(plan.getByText("This is a learning outline, not a finished course.")).toBeVisible();
     await expect(plan.getByText("Your goal").first()).toBeVisible();
     // Month one and week one are open: daily tasks link to written lessons, including Day 1.
-    await expect(plan.locator('li a[href="/learn/ai-from-zero/day-1"]').first()).toBeVisible();
+    await expect(plan.locator('li a[href="/lessons/ai-zero-day-1"]').first()).toBeVisible();
+    await expect(plan.getByText("24-minute Skill Builder")).toBeVisible();
     await expect(plan.locator('li a[href^="/lessons/afz-protect-confidential-information"]').first()).toBeVisible();
     await expect(plan.getByText("Required safety topic").first()).toBeVisible();
     // Later months are outlines, opened on demand.
@@ -146,11 +151,51 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await noOverflow(page);
     await page.screenshot({ path: `${PLAN_SHOTS}/maya-${viewport.width}-1-plan.png`, fullPage: true });
 
+    // Phase 01D: the PDF roadmap of the plan on screen.
+    const [download] = await Promise.all([page.waitForEvent("download"), plan.getByRole("button", { name: "Download PDF roadmap" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^slavo-roadmap-ai-for-marketing-\d{4}-\d{2}-\d{2}\.pdf$/);
+    const pdf = await readFile(await download.path());
+    expect(pdf.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
+    expect(pdf.toString("latin1")).toContain("UNSAVED PREVIEW");
+
+    // Phase 01D: Today, from the same signed placement. Today may not be a study day, so preview the next session if needed.
+    await plan.getByRole("button", { name: "Open Today" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeFocused();
+    const todayView = page.getByTestId("today");
+    await expect(todayView.getByText("Unsaved preview")).toBeVisible();
+    if ((await todayView.getAttribute("data-state")) !== "scheduled") {
+      await todayView.getByRole("button", { name: /^Preview the (next|first) session/ }).click();
+      await expect(page.getByTestId("today")).toHaveAttribute("data-state", "scheduled");
+    }
+    await expect(page.getByTestId("today").getByRole("heading", { name: "Month 1: Use AI safely in marketing" })).toBeVisible();
+    await expect(page.getByTestId("today").getByText("Written lesson").first()).toBeVisible();
+    await a11y(page);
+    await noOverflow(page);
+    await page.screenshot({ path: `${MICRO_SHOTS}/maya-${viewport.width}-1-today.png`, fullPage: true });
+    await page.getByRole("button", { name: "Start the session" }).click();
+    await expect(page.getByTestId("player")).toHaveAttribute("data-step", "intro");
+    await page.getByRole("button", { name: "Start the session" }).click();
+    await expect(page.getByTestId("player")).toHaveAttribute("data-stage", "learn");
+    await page.screenshot({ path: `${MICRO_SHOTS}/maya-${viewport.width}-2-session-learn.png`, fullPage: true });
+    // Pause and resume while the preview lasts.
+    await page.getByRole("button", { name: "Pause and back to today" }).click();
+    await page.getByRole("button", { name: "Resume the session" }).click();
+    await expect(page.getByTestId("player")).toHaveAttribute("data-stage", "learn");
+    await playToEnd(page);
+    await expect(page.getByText("Session complete")).toBeVisible();
+    await expect(page.getByText(/isn’t stored and won’t appear in your progress/)).toBeVisible();
+    await a11y(page);
+    await noOverflow(page);
+    await page.screenshot({ path: `${MICRO_SHOTS}/maya-${viewport.width}-3-session-complete.png`, fullPage: true });
+    await page.getByRole("button", { name: "Back to Today" }).click();
+    await expect(page.getByTestId("today").getByText("Session complete (not saved)")).toBeVisible();
+    await page.getByRole("button", { name: "Back to your plan" }).click();
+
     // Revise the schedule and regenerate without retaking the check.
     await plan.getByText("Change your schedule and regenerate").click();
-    await plan.getByRole("radio", { name: "1 hour" }).check();
+    await plan.getByRole("radio", { name: /^45 minutes · Deep Learning/ }).check();
     await plan.getByRole("button", { name: "Regenerate my plan" }).click();
-    await expect(page.getByTestId("plan-preview").getByText("5 hours available")).toBeVisible();
+    await expect(page.getByTestId("plan-preview").getByText("4 hours available")).toBeVisible();
     await page.getByRole("button", { name: "Back to your placement" }).first().click();
     await expect(page.getByTestId("placement-summary")).toBeVisible();
   });
@@ -158,14 +203,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
 test("E1b a schedule that's too small gets options, not a crammed plan", async ({ page }) => {
   await completeMayaOnboarding(page);
-  // Back to plan length: 3 months, then 15 minutes on three days, which can't hold the plan.
+  // Back to plan length: 3 months, then 12-minute sessions on three days, which can't hold the plan.
   await page.getByRole("button", { name: "Edit plan length" }).click();
   await page.getByRole("radio", { name: /^3 months/ }).check();
   await page.getByRole("button", { name: "Save and return to review" }).click();
   await page.getByRole("button", { name: "Edit your study time" }).click();
   await page.getByRole("checkbox", { name: "Tuesday" }).uncheck();
   await page.getByRole("checkbox", { name: "Thursday" }).uncheck();
-  await page.getByRole("radio", { name: "15 minutes" }).check();
+  await page.getByRole("radio", { name: /^12 minutes · Daily Focus/ }).check();
   await page.getByRole("button", { name: "Save and return to review" }).click();
   await answerAll(page, 7);
   await page.getByRole("button", { name: "Generate my plan" }).click();
