@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:smoke": "playwright test",
-    "postbuild": "next-sitemap"
+    "postbuild": "next-sitemap",
+    "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

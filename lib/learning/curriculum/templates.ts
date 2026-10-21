@@ -7,7 +7,7 @@ import type { CurriculumTemplate, ProjectTemplate, TemplateMonth } from "./types
  * leadership), not repetition. AI From Zero offers 3 months only until
  * longer content exists.
  */
-export const TEMPLATES_VERSION = "templates.2026-12-19.1";
+export const TEMPLATES_VERSION = "templates.2026-12-21.1";
 
 const core = (...ids: string[]) => ids.map((id) => ({ id, priority: "core" as const }));
 const elective = (...ids: string[]) => ids.map((id) => ({ id, priority: "elective" as const }));
@@ -41,6 +41,22 @@ const afzCapstone: ProjectTemplate = {
   skills: ["ai.personal-policy", "ai.everyday-tasks", "data.confidentiality", "ai.verify-claims", "ai.human-oversight"],
   minutes: 90,
   completion: ["Policy covers all five areas", "Workflow run three times with notes", "Decision supported by the notes"],
+};
+
+/**
+ * The measure-value lesson sets up the log; the learner logs each run during normal work
+ * (about a minute a run, outside sessions); this project, two weeks later, is the decision.
+ */
+const valueLog: ProjectTemplate = {
+  id: "afz-value-log",
+  title: "Two-week AI value log",
+  brief: "Review the log you kept for two weeks on one recurring task, with and without AI, and decide whether to keep, change or stop using AI for it.",
+  requirements: ["Your log: date, with or without AI, minutes, and any correction or problem for each run", "Average minutes with and without AI, and the count of problems for each", "A keep, change or stop decision that cites those numbers", "If the decision is change: the specific change, written down"],
+  skills: ["ai.measure-value"],
+  minutes: 15,
+  completion: ["The log covers about two weeks of runs", "The decision cites the averages and problem counts", "The log contains no personal data about colleagues or customers"],
+  after: { skillId: "ai.measure-value", days: 14 },
+  sessionsOnly: true,
 };
 
 const campaignBrief: ProjectTemplate = {
@@ -161,7 +177,7 @@ const mktSafeMonth: TemplateMonth = {
 export const templates: CurriculumTemplate[] = [
   {
     id: "ai-from-zero.3m",
-    version: "ai-from-zero.3m.tpl.1",
+    version: "ai-from-zero.3m.tpl.2",
     trackId: "ai-from-zero",
     durationMonths: 3,
     title: "AI From Zero: 3-month foundation",
@@ -185,6 +201,7 @@ export const templates: CurriculumTemplate[] = [
         milestone: "Make AI part of your work",
         objective: "Research with traceable sources, disclose AI use, measure the value, and write your own AI policy.",
         skills: [...core("ai.disclosure", "ai.personal-policy"), ...elective("ai.research-with-sources", "ai.measure-value")],
+        project: valueLog,
         capstone: afzCapstone,
         completion: ["Capstone policy and workflow delivered", "Keep, change or stop decision recorded"],
       },

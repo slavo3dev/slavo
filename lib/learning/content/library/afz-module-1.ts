@@ -12,6 +12,9 @@ const SHARED = {
   review: { offsetsDays: [2, 7, 21, 60] },
 };
 
+/** Lessons changed after 2026-12-20 (fictional and hypothetical labels) carry this version. */
+const CHANGED = "2026-12-21.1";
+
 const REQUIRED_SAFETY = "This is a required safety topic. It stays in every plan, however well you answered the placement check.";
 
 // ── Day 1 knowledge checks, built from the Day 1 exercise scenarios ──────
@@ -337,6 +340,7 @@ export const afzModule1: LessonContent[] = [
   // ── 3. Protect confidential information ────────────────────────────────
   {
     ...SHARED,
+    version: CHANGED,
     id: "afz-protect-confidential-information",
     title: "Protect confidential information",
     description: "Spot passwords, personal data and confidential work data before they reach an AI tool, and rewrite requests so they work without them.",
@@ -380,13 +384,14 @@ export const afzModule1: LessonContent[] = [
             type: "worked_example",
             id: "before-and-after-example",
             title: "Before and after",
-            scenario: "You want help writing a payment reminder, and your first draft of the request contains a client's details.",
+            scenario: "You want help writing a payment reminder, and your first draft of the request contains a client's details. The client, invoice and amount here are invented.",
             steps: [
               "Before: \"Write a polite reminder to Jana Novak (jana.novak@example.com) that invoice 4471 for €12,800 is 30 days overdue.\"",
               "After: \"Write a polite reminder to a client that an invoice is 30 days overdue. Keep it under 100 words and offer a call.\"",
               "You add the name, invoice number and amount yourself when you send it.",
             ],
             takeaway: "The rewritten request gets the same useful draft without sending anything sensitive.",
+            illustration: "fictional",
           },
         ],
       },
@@ -437,6 +442,7 @@ export const afzModule1: LessonContent[] = [
             ],
             answer: "a",
             explanation: "Look for the three kinds of sensitive information: secrets, personal data and confidential work data. A request with none of them is safe to send to a general tool.",
+            illustration: "fictional",
           },
           {
             type: "knowledge_check",
@@ -462,7 +468,7 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "redact-first-three",
             title: "Redact five requests: the first three",
-            instructions: "Rewrite each request so it can be sent to a general AI assistant, keeping the useful part.",
+            instructions: "Rewrite each request so it can be sent to a general AI assistant, keeping the useful part. The people, credentials and product in these requests are invented.",
             steps: [
               "\"Summarize this performance review for Marko Petrovic: [full review text].\"",
               "\"My bank login is mpetro / Spring2024!, why won't it work?\"",
@@ -472,6 +478,7 @@ export const afzModule1: LessonContent[] = [
               "I found every sensitive item: the name, the review, the credentials, the launch date and the price.",
               "Each rewritten request still asks for something useful.",
             ],
+            illustration: "fictional",
           },
         ],
       },
@@ -485,7 +492,7 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "redact-last-two",
             title: "Redact five requests: the last two, then your own tool",
-            instructions: "Rewrite the last two requests the same way, then look up the data settings of the AI tool you use most.",
+            instructions: "Rewrite the last two requests the same way (the customer data and the patient are invented), then look up the data settings of the AI tool you use most.",
             steps: [
               "\"Analyze this customer list [names, emails, purchase history] and find our best customers.\"",
               "\"Explain the side effects of the medication my patient, A. Horvat, born 1961, is taking.\"",
@@ -496,6 +503,7 @@ export const afzModule1: LessonContent[] = [
               "Each rewritten request still asks for something useful.",
               "I know whether my most-used tool stores chats and uses them for training.",
             ],
+            illustration: "fictional",
           },
         ],
       },
@@ -523,6 +531,7 @@ export const afzModule1: LessonContent[] = [
   // ── 4. Verify AI-generated claims ──────────────────────────────────────
   {
     ...SHARED,
+    version: CHANGED,
     id: "afz-verify-ai-claims",
     title: "Verify AI-generated claims",
     description: "Mark every factual claim in an AI draft, check it in an original source, and spot invented citations, numbers and quotes.",
@@ -582,13 +591,14 @@ export const afzModule1: LessonContent[] = [
             type: "worked_example",
             id: "four-claims-example",
             title: "One paragraph, four claims",
-            scenario: "Draft: \"Remote work rose sharply after 2020. According to a 2023 study by a well-known university, remote workers are 13% more productive, and most companies now offer a four-day week.\"",
+            scenario: "Suppose an AI assistant gives you this draft. Its figures and study are invented for practice: \"Remote work rose sharply after 2020. According to a 2023 study by a well-known university, remote workers are 13% more productive, and most companies now offer a four-day week.\"",
             steps: [
               "Mark the claims: (1) remote work rose after 2020; (2) a 2023 university study exists; (3) it found 13% higher productivity; (4) most companies offer a four-day week.",
-              "Check each in an original source. Checking might show that the only study you can find with a 13% figure is older than 2023 and studied call-centre staff at a single company.",
-              "Decide: claims 2 and 3 need correcting and narrowing. Claim 4 has no source and should be removed.",
+              "Check each in an original source. Suppose your check finds that the only study with a similar figure is older than 2023 and looked at one team in one company.",
+              "Decide: in that case claims 2 and 3 need correcting and narrowing. Claim 4 has no source and should be removed.",
             ],
             takeaway: "A paragraph that reads smoothly can hold several claims in different states; mark them all before you check any.",
+            illustration: "hypothetical",
           },
         ],
       },
@@ -621,6 +631,7 @@ export const afzModule1: LessonContent[] = [
             ],
             answer: "b",
             explanation: "Opinions and suggestions aren't claims, but they often hide one. Any statement about how things are, such as what most people do, needs checking.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",
@@ -704,6 +715,7 @@ export const afzModule1: LessonContent[] = [
   // ── 5. Keep a person responsible ───────────────────────────────────────
   {
     ...SHARED,
+    version: CHANGED,
     id: "afz-keep-a-person-responsible",
     title: "Keep a person responsible for AI-assisted decisions",
     description: "Decide when AI may draft, when a person must review, and when AI shouldn't be used, and name who signs off.",
@@ -764,13 +776,14 @@ export const afzModule1: LessonContent[] = [
             type: "worked_example",
             id: "support-team-example",
             title: "A support team's rules",
-            scenario: "A customer support lead sets rules for how agents use AI.",
+            scenario: "A customer support lead at an invented company sets rules for how agents use AI.",
             steps: [
               "Agents may use AI to draft replies to routine questions, and the agent reads every reply before sending.",
               "Refunds above a set amount are approved by a team lead, not suggested by AI.",
               "Complaints that mention injury or legal action go straight to a specialist, without an AI draft.",
             ],
             takeaway: "Each rule matches a level of use: draft and review, a person decides, and no AI at all.",
+            illustration: "fictional",
           },
         ],
       },
@@ -892,6 +905,7 @@ export const afzModule1: LessonContent[] = [
   // ── 6. Structure a clear prompt ────────────────────────────────────────
   {
     ...SHARED,
+    version: CHANGED,
     id: "afz-structure-a-prompt",
     title: "Structure a clear prompt",
     description: "Write prompts with a goal, context, constraints and an output format, and turn vague requests into structured ones.",
@@ -961,11 +975,12 @@ export const afzModule1: LessonContent[] = [
             scenario: "Vague: \"Write about our new opening hours.\"",
             steps: [
               "Goal: tell regular customers about our new opening hours so nobody arrives to a closed shop.",
-              "Context: a small bakery; from 1 May we open 7:00–15:00, closed Mondays; most customers are local families.",
+              "Context: a small bakery (invented for this example); from 1 May we open 7:00–15:00, closed Mondays; most customers are local families.",
               "Constraints: friendly, under 80 words, no exclamation marks, don't invent offers.",
               "Format: a short notice for a shop window and a one-line version for social media.",
             ],
             takeaway: "Each of the four parts removes a guess, so the structured prompt gets an answer you can actually use.",
+            illustration: "fictional",
           },
         ],
       },

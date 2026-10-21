@@ -48,6 +48,10 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - strict parsing with exact keys;
   - `no-store` responses;
   - no logging of learner data.
+- **Request identity and API v1.**
+  - `/api/v1/me/*` routes get the learner from `resolveRequestIdentity` (`lib/auth/requestIdentity.ts`): bearer token first, never a cookie fallback when a supplied bearer token is invalid, conflicting credentials rejected, and an origin check on cookie mutations.
+  - They use `supabaseAsLearner` (`lib/auth/requestIdentity.server.ts`), so RLS enforces ownership. Never use the service role for ordinary learner operations.
+  - Request and response shapes live in `lib/learning/api/contracts.ts`. Change it additively; a breaking change needs a new version.
 - **One curriculum engine.** Web and mobile call the same server APIs ([15](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)). Never add a second engine or a mobile-specific database.
 
 ## 3. Design tokens
@@ -85,6 +89,11 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
   - no persistent placements, plans, sessions, progress, reflections or journals;
   - no production migrations;
   - nothing that reads private production rows.
+- **Database changes** are files in `supabase/migrations/`, each with a rollback in `supabase/rollback/`:
+  - additive and reversible; RLS on, explicit column grants, owner-stamped `user_id`;
+  - completion, scores and check results are decided in the database or on the server, never from client flags;
+  - apply only to the local stack (`supabase start` in this repo, project `slavo-local`) or a staging project. `20261221000100_legacy_baseline.sql` is never run against production;
+  - run `yarn test:db` on a fresh database and `scripts/db/rehearse-local.sh` after a schema change. Say which environment the results come from; a local pass is not a staging pass ([17](docs/slavo-3.0/17-phase-02a-database-readiness-report.md)).
 - **The subscription expiry job stays off** until Stripe renewal handling (`invoice.paid`) and existing subscription dates are verified.
 - **No production deployment** and no commit or push unless the owner asks.
 
@@ -98,6 +107,7 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
 - **Completion rules** (`blockStatus`, `stepDone`) are shared pure functions, so web and mobile agree on what "done" means.
 - **No external links** in lessons until a curator approves resources (the validator rejects URLs).
 - **No invented facts:** no invented studies, statistics, laws, products, prices or real people. Use invented names and companies.
+- **Label illustrations.** A block with an invented scenario or figure carries `illustration: "fictional"` or `"hypothetical"`; the validator rejects an unlabelled percentage, time saving or multiplier.
 
 ## 6. Curriculum and lesson versioning
 
@@ -105,13 +115,15 @@ Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment
 
 | Changing… | Bump |
 |---|---|
-| Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`) |
+| Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`; currently `engine.2026-12-21.1`) |
 | A template | its `version` (`templates.ts`) |
 | The skill graph (minutes, prerequisites, resources) | `SKILL_GRAPH_VERSION` |
 | A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` |
 | Session assembly | `ASSEMBLY_VERSION` |
 | The PDF | `ROADMAP_VERSION` |
 | The catalog | `CATALOG_VERSION` |
+| The content model | `CONTENT_MODEL_VERSION` (`content/model.ts`) |
+| The v1 API shapes | additive only; otherwise a new `API_VERSION` |
 
 - A lesson's learn and practice section minutes must equal its skill's `minutes.learn` and `minutes.practice`; `validateLesson` enforces this.
 - Every new or changed lesson is `status: "preview"` until the content owner reviews it.
@@ -130,6 +142,7 @@ yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites
 yarn test:smoke    # Playwright against the production build on port 3100
 ```
 
+- Database changes also need `yarn test:db` (local stack or staging; see §4).
 - Smoke tests clear `test-results/` on each run. Copy screenshots into `docs/slavo-3.0/screenshots/<phase>/` before re-running.
 - New engine behaviour needs unit or property tests:
   - capacity;

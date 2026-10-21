@@ -524,11 +524,11 @@ Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (
 Things noticed while documenting. Worth reviewing, but none of them were changed.
 
 - **Learning progress isn't saved.** AI From Zero is a session-only preview with one lesson; the other eight days and three paths are planned.
-- **The expiry cron isn't scheduled in this repo.** There is no `vercel.json`, so `/api/cron/expire-subscriptions` only runs if something external calls it. The route also has no secret check, so anyone can trigger it.
+- **The expiry cron isn't scheduled in this repo.** There is no `vercel.json`, so `/api/cron/expire-subscriptions` only runs if something external calls it. It requires `Authorization: Bearer $CRON_SECRET` (at least 16 characters) and refuses to run without it. It stays off until Stripe renewals are verified in test mode.
 - **Several API routes trust client input without auth checks**, e.g. `cancel-subscription` (any `userId`), `notifications?email=` (anyone's notifications), `getUserActivity?email=`, comment PUT/DELETE by `id`, and `updateSources` (writes any column name).
 - **`check-user-email` lists users with the public anon key**, which normally lacks admin rights, so it would likely fail if called.
 - **The `subscribe` error message references a third party's email address** (`ogbonnakell@gmail`), likely copied from a template.
-- **The Stripe webhook keeps `interval` fixed** at the first billing period's end and doesn't extend it on renewals, so the expiry job could mark a renewing subscriber as expired.
+- **Renewals in code, not yet verified live.** The webhook handles `invoice.paid` and moves `interval` to the new period end. That hasn't been verified against Stripe test mode, and existing subscribers' dates haven't been checked, so the expiry job stays off (see [`slavo-3.0/17`](./slavo-3.0/17-phase-02a-database-readiness-report.md)).
 - **`/category/[...category]` passes the post list as the page description** (`description={props.posts}`).
 - **`/api/getSources` always throws** after responding, because of a missing `else` before the error block.
 - **The video player embed uses `origin=http://example.com`.**

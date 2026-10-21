@@ -146,7 +146,9 @@ describe("microlearning sessions", () => {
       expect(outcome.plan.session?.minutes).toBe(session);
       expect(outcome.plan.time.weeklyMinutes).toBe(session * (overrides.studyDays as Weekday[]).length);
     }
-    expect(plans).toBeGreaterThanOrEqual(36);
+    // 35 of 60 combinations fit; the rest offer options that fit (next test). AI From Zero at
+    // 12 × 5 stopped fitting in engine.2026-12-21.1, which splits lessons only between sections.
+    expect(plans).toBeGreaterThanOrEqual(35);
   });
 
   it("splits long topics and projects across days without dropping any required minutes", () => {
@@ -207,8 +209,87 @@ describe("microlearning sessions", () => {
   });
 });
 
+describe("filling light days and fitting lesson sections (engine.2026-12-21.1)", () => {
+  const microPlans = MATRIX.flatMap(({ outcome }) => (outcome.fits ? [outcome.plan] : []));
+
+  it("cuts a split lesson only between sections, so every part's content fits its minutes", () => {
+    let parts = 0;
+    for (const plan of microPlans) {
+      const tasks = allTasks(plan);
+      for (const task of tasks) {
+        if (!task.part || (task.kind !== "lesson" && task.kind !== "practice") || !task.skillId) continue;
+        const lesson = lessonContentForSkill(task.skillId);
+        if (!lesson) continue;
+        const siblings = tasks.filter((other) => other.kind === task.kind && other.skillId === task.skillId);
+        const start = siblings.slice(0, siblings.indexOf(task)).reduce((sum, other) => sum + other.minutes, 0);
+        const total = siblings.reduce((sum, other) => sum + other.minutes, 0);
+        const sections = lesson.sections.filter((section) => section.stage === (task.kind === "lesson" ? "learn" : "practice"));
+        const picked = sectionsForPart(sections, { start, end: start + task.minutes, total });
+        expect(picked.reduce((sum, section) => sum + section.minutes, 0), `${task.id} ${task.title}`).toBe(task.minutes);
+        parts += 1;
+      }
+    }
+    expect(parts).toBeGreaterThan(20);
+  });
+
+  it("leaves a day light only when the next activity of the month can't fit in it", () => {
+    let light = 0;
+    for (const plan of microPlans) {
+      const rules = rulesFor({ sessionMinutes: must(plan.session).minutes as SessionMinutes });
+      const capacity = rules.dayMinutes - rules.reflection;
+      for (const month of plan.months) {
+        const days = month.weeks.flatMap((week) => week.days);
+        days.forEach((day, index) => {
+          const work = day.tasks.filter((task) => task.kind !== "reflection").reduce((sum, task) => sum + task.minutes, 0);
+          if (work >= capacity / 2) return;
+          light += 1;
+          const next = days
+            .slice(index + 1)
+            .flatMap((later) => later.tasks)
+            .find((task) => !["reflection", "spaced_review"].includes(task.kind));
+          if (!next || next.kind === "milestone_check" || next.projectId === "afz-value-log") return;
+          // The next activity was ready (everything before it was already placed), so only size stops it.
+          expect(next.part !== undefined || next.minutes > capacity - work, `${day.date} light (${work} min); next ${next.title} ${next.minutes} min`).toBe(true);
+        });
+      }
+    }
+    expect(light).toBeGreaterThan(0);
+  });
+
+  it("schedules the two-week value log at least two weeks after its lesson, in sessions plans only", () => {
+    const plan = planFor({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 24 });
+    const tasks = allTasks(plan);
+    const lastLesson = must(tasks.filter((task) => task.skillId === "ai.measure-value").at(-1)).date;
+    const log = tasks.filter((task) => task.projectId === "afz-value-log");
+    expect(log.length).toBeGreaterThan(0);
+    const month = must(plan.months.find((entry) => log[0].date >= entry.startDate && log[0].date <= entry.endDate));
+    const studyDays = month.weeks.flatMap((week) => week.days).map((day) => day.date);
+    const fallback = studyDays.indexOf(log[0].date) >= studyDays.length - 5;
+    expect(log[0].date >= addDaysIso(lastLesson, 14) || fallback).toBe(true);
+    // Legacy minutes-per-day plans keep their pinned content.
+    const { sessionMinutes: _session, ...legacy } = input({ trackId: "ai-from-zero", durationMonths: 3 });
+    void _session;
+    const legacyOutcome = generatePlan({ ...legacy, dailyMinutes: 30 });
+    expect(legacyOutcome.fits && allTasks(legacyOutcome.plan).some((task) => task.projectId === "afz-value-log")).toBe(false);
+  });
+
+  it("leaves the value log out instead of making the default AI From Zero schedule not fit", () => {
+    let withLog = 0;
+    for (let offset = 0; offset < 28; offset += 1) {
+      const outcome = generatePlan(input({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 24, studyDays: ["mon", "wed", "fri"], startDate: addDaysIso("2026-12-21", offset) }));
+      expect(outcome.fits).toBe(true);
+      if (!outcome.fits) continue;
+      const planned = outcome.plan.projects.some((project) => project.id === "afz-value-log");
+      expect(allTasks(outcome.plan).some((task) => task.projectId === "afz-value-log")).toBe(planned);
+      if (planned) withLog += 1;
+    }
+    expect(withLog).toBeGreaterThan(0);
+  });
+});
+
 describe("session assembly", () => {
-  const afz = planFor({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 12, studyDays: WEEKDAYS, profession: "student", professionLabel: "Students" });
+  // AI From Zero at 12 minutes × 5 needs the core scope (engine.2026-12-21.1 splits lessons only between sections).
+  const afz = planFor({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 12, studyDays: WEEKDAYS, profession: "student", professionLabel: "Students", scope: "core" });
 
   it("assembles a playable Learn, Practice, Recall, Reflect session for every study day, within the session", () => {
     for (const day of allDays(afz).filter((entry) => !entry.buffer)) {
@@ -287,7 +368,7 @@ describe("session assembly", () => {
   });
 
   it("is deterministic", () => {
-    const again = planFor({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 12, studyDays: WEEKDAYS, profession: "student", professionLabel: "Students" });
+    const again = planFor({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 12, studyDays: WEEKDAYS, profession: "student", professionLabel: "Students", scope: "core" });
     expect(JSON.stringify(buildSessionScript(again, "2027-01-06", lessons))).toBe(JSON.stringify(buildSessionScript(afz, "2027-01-06", lessons)));
   });
 });
@@ -407,7 +488,11 @@ describe("session, roadmap and lesson-check routes", () => {
     expect(data.session.state).toBe("scheduled");
     expect(data.session.date).toBe(data.today);
     expect(data.script.steps.length).toBeGreaterThan(0);
-    expect(text).not.toMatch(/"answer":"|"explanation"/);
+    // Knowledge-check answers, option feedback and explanations stay on the server.
+    // (Flashcard answers are public by design: learners rate their own recall.)
+    expect(text).not.toMatch(/"explanation"|"feedback"/);
+    const checks = (data.script.steps as { blocks: { type: string }[] }[]).flatMap((step) => step.blocks).filter((block) => block.type === "knowledge_check");
+    for (const check of checks) expect(Object.keys(check)).not.toContain("answer");
     // Another day, and bad input.
     const later = (await (await sessionRoute(post({ handoff: token(), profile, plan: settings(), date: addDaysIso(data.today, 3) }))).json()).data;
     expect(later.session.date).toBe(addDaysIso(data.today, 3));

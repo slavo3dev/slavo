@@ -49,6 +49,13 @@ export interface ProjectTemplate {
   skills: string[];
   minutes: number;
   completion: string[];
+  /**
+   * Start no sooner than `days` after the plan's last task for `skillId`: for work that needs
+   * time outside sessions first, like a two-week log kept during normal work.
+   */
+  after?: { skillId: string; days: number };
+  /** Microlearning plans only; legacy minutes-per-day plans keep their pinned content. */
+  sessionsOnly?: boolean;
 }
 
 /** One month of a template: a milestone plus the skills and project that reach it. */

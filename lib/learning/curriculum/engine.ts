@@ -16,7 +16,7 @@ import { getBlueprint } from "../assessment/blueprints";
 import type { Placement } from "../assessment/types";
 import { careerObjectives, dailyMinuteOptions, labelOf, WEEKDAYS, type CareerObjective, type DailyMinutes, type Weekday } from "../onboarding/options";
 import { addMonthsIso } from "../onboarding/schedule";
-import { LESSONS_VERSION, lessonForSkill } from "../content/lessons";
+import { LESSONS_VERSION, lessonContentForSkill, lessonForSkill } from "../content/lessons";
 import { SESSION_FORMATS, SESSION_MINUTES, type SessionMinutes } from "../microlearning/sessions";
 import { addDaysIso, monthBoundaries, weekdayOf } from "./dates";
 import { prerequisiteClosure, topologicalOrder } from "./graph";
@@ -45,7 +45,7 @@ import type {
   Treatment,
 } from "./types";
 
-export const ENGINE_VERSION = "engine.2026-12-20.1";
+export const ENGINE_VERSION = "engine.2026-12-21.1";
 
 export const REFLECTION_MINUTES = 5;
 export const SPACED_REVIEW_MINUTES = 5;
@@ -61,6 +61,13 @@ export const MILESTONE_CHECK_MINUTES = 10;
 export const MIN_PART_MINUTES = 10;
 /** Microlearning: parts may be this short (the legacy 10-minute minimum doesn't apply). */
 export const MICRO_MIN_PART_MINUTES = 3;
+/**
+ * Microlearning plans: a study day whose required work (before the reflection) is below this
+ * share of its capacity takes the next prerequisite-ready activity early. Due reviews come first.
+ */
+export const LIGHT_DAY_SHARE = 0.5;
+/** A project that waits for days after a skill (e.g. a two-week log) may start anyway in a month's last study days. */
+export const WAIT_FALLBACK_DAYS = 5;
 /** At or below this share of capacity a plan "fits"; above it the plan is "full" (04 §6). */
 export const FULL_THRESHOLD = 0.9;
 /** Pacing gives way once the remaining work needs more than this share of the remaining days' capacity. */
@@ -70,6 +77,7 @@ export const PACING_SLACK = 0.6;
 export const UNIVERSAL_ESSENTIALS = ["data.confidentiality", "ai.verify-claims", "ai.human-oversight"] as const;
 
 const GRAPH = new Map(skillGraph.map((skill) => [skill.id, skill]));
+const PREREQUISITES = new Map(skillGraph.map((skill) => [skill.id, prerequisiteClosure(skill.id, GRAPH)]));
 
 /** Order used when suggesting extra study days: spread across the week first. */
 const DAY_SUGGESTION_ORDER: Weekday[] = ["mon", "wed", "fri", "tue", "thu", "sat", "sun"];
@@ -259,6 +267,17 @@ interface Unit {
   /** Spaced reviews start after this unit's last part (practice of `full`/`review` skills). */
   triggersReviews?: boolean;
   placed: PlanTask[];
+  /**
+   * Microlearning plans: minutes of the written lesson's sections for this unit, in order.
+   * A split unit is only cut between sections, so each part's content fits its minutes.
+   */
+  segments?: number[];
+  segmentIndex?: number;
+  /** Start no sooner than `days` after the last task of `skillId` (set once that task is placed). */
+  waitFor?: { skillId: string; days: number };
+  /** Projects: the skills they apply, which must be finished first. */
+  needs?: string[];
+  eligibleFrom?: string;
 }
 
 function contentFor(skillId: string, anchor = ""): TaskContent {
@@ -282,11 +301,42 @@ function unitsForSkill(entry: Selected, rules: ScheduleRules): Unit[] {
   });
   if (treatment === "refresher") return [make("refresher", `Refresher: ${skill.title}`, rules.refresher, contentFor(skill.id))];
   const first = treatment === "full" ? make("lesson", `Learn: ${skill.title}`, skill.minutes.learn, contentFor(skill.id)) : make("review_lesson", `Review: ${skill.title}`, skill.minutes.review, contentFor(skill.id));
-  return [first, make("practice", `Practice: ${skill.title}`, skill.minutes.practice, contentFor(skill.id, "#exercise"), true)];
+  const practice = make("practice", `Practice: ${skill.title}`, skill.minutes.practice, contentFor(skill.id, "#exercise"), true);
+  if (rules.mode === "micro") {
+    const lesson = lessonContentForSkill(skill.id);
+    for (const [unit, stage] of [
+      [first, "learn"],
+      [practice, "practice"],
+    ] as const) {
+      if (!lesson || unit.kind === "review_lesson") continue;
+      const segments = lesson.sections.filter((section) => section.stage === stage).map((section) => section.minutes);
+      if (segments.reduce((sum, minutes) => sum + minutes, 0) === unit.minutes) {
+        unit.segments = segments;
+        unit.segmentIndex = 0;
+      }
+    }
+  }
+  return [first, practice];
 }
 
 function projectUnit(project: ProjectTemplate, kind: "project" | "capstone"): Unit {
-  return { kind, title: kind === "project" ? `Project: ${project.title}` : project.title, minutes: project.minutes, remaining: project.minutes, projectId: project.id, content: SELF_GUIDED, placed: [] };
+  const unit: Unit = { kind, title: kind === "project" ? `Project: ${project.title}` : project.title, minutes: project.minutes, remaining: project.minutes, projectId: project.id, content: SELF_GUIDED, placed: [] };
+  if (project.after) unit.waitFor = project.after;
+  unit.needs = project.skills;
+  return unit;
+}
+
+/** The minutes of a unit's next whole sections that fit in `available` (0 if not even one fits). */
+function wholeSections(unit: Unit, available: number): { minutes: number; count: number } {
+  let minutes = 0;
+  let count = 0;
+  for (let index = unit.segmentIndex ?? 0; index < (unit.segments?.length ?? 0); index += 1) {
+    const next = (unit.segments as number[])[index];
+    if (minutes + next > available) break;
+    minutes += next;
+    count += 1;
+  }
+  return { minutes, count };
 }
 
 interface ScheduleResult {
@@ -338,26 +388,50 @@ function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, cap
     // unless the days left are running out, in which case every free minute is used.
     const target = (monthMinutes * (dayIndex + 1)) / dates.length;
     const daysLeft = dates.length - dayIndex;
-    while (queue.length && available > 0) {
-      const unit = queue[0];
-      const remainingWork = queue.reduce((sum, entry) => sum + entry.remaining, 0);
-      const runningOut = remainingWork > (daysLeft - 1) * capacity * PACING_SLACK;
-      if (!runningOut && placedSoFar + Math.min(unit.remaining, capacity) / 2 > target) break;
-      const splittable = eager || unit.minutes > capacity || unit.remaining < unit.minutes;
+    const micro = rules.mode === "micro";
+    // A unit that waits (a project that needs days of logging first) isn't eligible until then.
+    const eligible = (unit: Unit) => !micro || !unit.waitFor || (unit.eligibleFrom !== undefined && date >= unit.eligibleFrom) || dayIndex >= dates.length - WAIT_FALLBACK_DAYS;
+    /**
+     * Microlearning: a unit is ready when nothing it depends on is still queued: earlier units of
+     * its own skill and every (transitive) prerequisite skill; for a project, the skills it applies;
+     * for the month's check-in, everything except work that is still waiting.
+     */
+    const ready = (unit: Unit): boolean => {
+      if (!eligible(unit)) return false;
+      if (unit.kind === "milestone_check") return queue.every((other) => other === unit || !eligible(other));
+      const before = queue.slice(0, queue.indexOf(unit));
+      if (unit.skillId) {
+        const prerequisites = PREREQUISITES.get(unit.skillId);
+        return !before.some((other) => other.skillId !== undefined && (other.skillId === unit.skillId || prerequisites?.has(other.skillId)));
+      }
+      return !queue.some((other) => other.skillId !== undefined && unit.needs?.includes(other.skillId));
+    };
+    /** Legacy plans: strictly the next unit. Microlearning: every ready unit, in queue order. */
+    const candidates = (): Unit[] => (micro ? queue.filter(ready) : queue.slice(0, 1));
+    /** Places (part of) `unit`; false when nothing of it fits today. */
+    const place = (unit: Unit, splittable: boolean): boolean => {
       let minutes: number;
-      if (unit.remaining <= available) minutes = unit.remaining;
-      else if (splittable && available >= rules.minPart) minutes = available;
-      else break;
+      let sections = 0;
+      if (unit.remaining <= available) {
+        minutes = unit.remaining;
+        sections = (unit.segments?.length ?? 0) - (unit.segmentIndex ?? 0);
+      } else if (splittable && unit.segments) {
+        ({ minutes, count: sections } = wholeSections(unit, available));
+        if (minutes === 0) return false;
+      } else if (splittable && available >= rules.minPart) minutes = available;
+      else return false;
       const task: PlanTask = { id: `${date}-${tasks.length + 1}`, kind: unit.kind, title: unit.title, minutes, content: unit.content };
       if (unit.skillId) task.skillId = unit.skillId;
       if (unit.projectId) task.projectId = unit.projectId;
       tasks.push(task);
       unit.placed.push(task);
       unit.remaining -= minutes;
+      if (unit.segments) unit.segmentIndex = (unit.segmentIndex ?? 0) + sections;
       available -= minutes;
       placedSoFar += minutes;
       if (unit.remaining === 0) {
-        queue.shift();
+        queue.splice(queue.indexOf(unit), 1);
+        if (unit.skillId) for (const waiting of queue) if (waiting.waitFor?.skillId === unit.skillId) waiting.eligibleFrom = addDaysIso(date, waiting.waitFor.days);
         if (unit.triggersReviews && unit.skillId) {
           for (const offset of SPACED_REVIEW_OFFSETS) {
             const dueDate = addDaysIso(date, offset);
@@ -365,9 +439,29 @@ function scheduleMonth(dates: string[], units: Unit[], reviews: ReviewState, cap
           }
         }
       }
+      return true;
+    };
+    while (queue.length && available > 0) {
+      const remainingWork = queue.reduce((sum, entry) => sum + entry.remaining, 0);
+      const runningOut = remainingWork > (daysLeft - 1) * capacity * PACING_SLACK;
+      // Legacy: the next unit or nothing. Microlearning: the first ready unit that paces and fits,
+      // so a gap too small for the next lesson section can take another ready activity.
+      const placed = candidates().some((unit) => (runningOut || placedSoFar + Math.min(unit.remaining, capacity) / 2 <= target) && place(unit, eager || unit.minutes > capacity || unit.remaining < unit.minutes));
+      if (!placed) break;
     }
 
     placeReviews(false);
+
+    // Microlearning: a light day takes the next prerequisite-ready activity early (queue order is
+    // prerequisite order), after due reviews. Never the month's check-in, never past the session,
+    // and a unit that fits in one day is only taken whole, so nothing is padded or repeated.
+    if (micro) {
+      const floor = capacity * LIGHT_DAY_SHARE;
+      while (queue.length && capacity - available < floor) {
+        const placed = candidates().some((unit) => unit.kind !== "milestone_check" && place(unit, unit.minutes > capacity || unit.remaining < unit.minutes));
+        if (!placed) break;
+      }
+    }
     if (recalled.length) {
       add({
         kind: "spaced_review",
@@ -410,6 +504,8 @@ function schedule(input: PlanInput, monthUnits: Unit[][], endDate: string, rules
       for (const unit of monthUnits[monthIndex]) {
         unit.remaining = unit.minutes;
         unit.placed = [];
+        if (unit.segments) unit.segmentIndex = 0;
+        delete unit.eligibleFrom;
       }
       result = scheduleMonth(dates, monthUnits[monthIndex], reviews, capacity, endDate, true, rules);
     }
@@ -486,8 +582,11 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
     return ids.map((id) => inMonth.find((entry) => entry.skill.id === id) as Selected);
   });
 
-  const projects: PlannedProject[] = [];
-  const monthUnits: Unit[][] = template.months.map((month, index) => {
+  // A sessions-only project (such as a two-week log) is added when it fits; if the plan
+  // only fits without it, it is left out rather than making the whole plan not fit.
+  const build = (withOptional: boolean) => {
+    const projects: PlannedProject[] = [];
+    const monthUnits: Unit[][] = template.months.map((month, index) => {
     const units = ordered[index].flatMap((entry) => unitsForSkill(entry, rules));
     for (const [project, kind] of [
       [month.project, "project"],
@@ -495,14 +594,22 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
     ] as const) {
       if (!project) continue;
       if (kind === "project" && project.skills.some((id) => !keptIds.has(id))) continue;
+      if (project.sessionsOnly && (rules.mode !== "micro" || !withOptional)) continue;
       units.push(projectUnit(project, kind));
       projects.push({ id: project.id, kind, title: project.title, brief: project.brief, requirements: project.requirements, completion: project.completion, month: index, minutes: project.minutes, tailoring: tailoring(input.professionLabel) });
     }
     units.push({ kind: "milestone_check", title: `Month ${index + 1} check-in: ${month.milestone}`, minutes: rules.milestone, remaining: rules.milestone, content: SELF_GUIDED, placed: [] });
     return units;
-  });
+    });
+    return { projects, monthUnits };
+  };
 
-  const result = schedule(input, monthUnits, endDate, rules);
+  let { projects, monthUnits } = build(true);
+  let result = schedule(input, monthUnits, endDate, rules);
+  if (!result.ok && template.months.some((month) => month.project?.sessionsOnly || month.capstone?.sessionsOnly)) {
+    ({ projects, monthUnits } = build(false));
+    result = schedule(input, monthUnits, endDate, rules);
+  }
   const boundaries = monthBoundaries(input.startDate, input.durationMonths);
   const studyDayCount = boundaries.reduce((sum, { start, end }) => {
     let count = 0;

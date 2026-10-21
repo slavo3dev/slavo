@@ -105,29 +105,33 @@ Every activity carries an `availability`:
 
 In the preview, the placement reaches these routes only as the server-signed, 2-hour handoff token. Mobile can use these routes unchanged for an anonymous preview.
 
-### 4.2 Designed for Phase 2 (after the database gate)
+### 4.2 Version 1 for saved progress (Phase 02A contract, not built)
 
-These replace the handoff with the signed-in learner's saved placement and plan. They are **not built**, because persistence is blocked by the readiness gate.
+These replace the handoff with the signed-in learner's saved placement and plan. The request and response types are fixed in [`lib/learning/api/contracts.ts`](../../lib/learning/api/contracts.ts) (`API_VERSION = "v1"`). The routes are **not built**: persistence is blocked by the readiness gate ([17](./17-phase-02a-database-readiness-report.md)).
 
 | Route | Purpose | Notes |
 |---|---|---|
-| `GET /api/me/plan` | The active plan (`Plan` + versions + `planId`) | Owner-only; 404 if none |
-| `POST /api/me/plan` | Create or regenerate the plan from the saved placement and new settings | Keeps completed history (§6) |
-| `GET /api/me/today?date=` | `SessionPreview` for the saved plan, with completion state merged in | Same `buildToday` and `buildSessionScript` |
-| `GET /api/lessons/:id` | `PublicLesson` + `PlayerScript` for one lesson | Public content; versioned; `ETag` = lesson version |
-| `POST /api/lessons/check` | As now | Optionally records the attempt for the signed-in learner |
-| `POST /api/me/exercises` | `{ lessonId, version, blockId, text, clientEventId }` | Stores a written exercise answer; max length enforced |
-| `POST /api/me/completions` | `{ planId, taskId, date, scriptId, evidence: { checks, cards, texts }, clientEventId }` | The server recomputes `stepDone` and `scriptDone` from the evidence; it never accepts "done" or a duration as proof |
-| `POST /api/me/reflections` | `{ planId, date, text, clientEventId }` | Owner-only; never sent to AI or analytics |
-| `GET /api/me/reviews?from=&to=` | Due spaced reviews | Derived from completions plus lesson `review.offsets` |
-| `POST /api/me/sync` | Batch of queued events (§7) | Idempotent by `clientEventId`; returns the accepted IDs and the new `today` |
+| `GET /api/v1/me/plan` | The active plan, its revision and pinned versions | `NOT_FOUND` if none |
+| `POST /api/v1/me/plan` | Create or regenerate from the saved placement and new settings | A new append-only revision; completed history is kept (§6) |
+| `GET /api/v1/me/today?date=` | The issued session for the date, with the player script and progress merged in | Issues the session on first request; same `buildToday` and `buildSessionScript` |
+| `GET /api/v1/lessons/:id` | `PublicLesson` + `PlayerScript` for one lesson | Public content; `ETag` = lesson version |
+| `POST /api/v1/me/sessions/:sessionId/checks` | `{ lessonId, lessonVersion, checkId, optionId }` | Graded in the database (`submit_knowledge_check`) against server-only keys. Each answer is a new attempt; explanation and answer only when right or from attempt 2 |
+| `PUT /api/v1/me/sessions/:sessionId/evidence/:blockId` | `{ kind, itemsDone, note?, clientEventId }` | Practice, checklist, flashcard, project and self-recall evidence; self-assessed, never mastery |
+| `PUT /api/v1/me/sessions/:sessionId/reflection` | `{ text, clientEventId }` | 20–1,000 characters; never sent to AI or analytics |
+| `POST /api/v1/me/sessions/:sessionId/complete` | `{ clientEventId }` | **No** done flag, score or duration. `complete_session` verifies the recorded evidence against the issued requirements, then writes the completion and review schedule in one transaction |
+| `POST /api/v1/me/study-time` | `{ sessionId, localDate, activeSeconds, source, clientEventId }` | Informational only; never evidence of learning or completion |
+| `GET /api/v1/me/progress` | Completion, consistency and milestones, kept separate | None of them implies mastery |
+| `GET /api/v1/me/reviews?from=&to=` | Due spaced reviews | Created on verified completion |
+| `POST /api/v1/me/sync` | Up to 50 queued events, applied in order (§7) | Idempotent by `clientEventId`; returns accepted and rejected IDs and the new `today` |
 
-Rules for every `/api/me/*` route:
+Rules for every `/api/v1/me/*` route:
 
-- identity from the verified session (§8);
-- per-request Supabase client, so RLS enforces ownership;
-- strict parsing;
-- no learner text in logs.
+- identity from the verified request (§8), never from the body;
+- a per-request Supabase client carrying the learner's JWT (`supabaseAsLearner`), so RLS enforces ownership; no service role for learner operations;
+- another learner's resource answers `NOT_FOUND`, never `FORBIDDEN`, so IDs can't be probed;
+- every mutation except a check answer (each answer is a new attempt) carries `clientEventId` and is idempotent; in a sync batch every event, checks included, has one;
+- clients send the `Slavo-Api-Version` header, and an unknown version gets 400 `UNSUPPORTED_VERSION`; breaking changes get a new version path;
+- strict parsing, `no-store`, and no learner text in logs.
 
 ## 5. Review scheduling
 
@@ -164,6 +168,13 @@ Each lesson has `review.offsets` (default `[2, 7, 21, 60]` days).
 - Pages Router API routes verify a bearer token (`lib/auth/server.ts`, `getVerifiedUser`).
 - The preview routes need no identity.
 
+**Prepared in Phase 02A:** [`lib/auth/requestIdentity.ts`](../../lib/auth/requestIdentity.ts) (`resolveRequestIdentity`, pure and unit-tested) and [`requestIdentity.server.ts`](../../lib/auth/requestIdentity.server.ts) (token verification, allowed origins, `supabaseAsLearner`). The rules:
+
+- an explicit bearer token is used first; if it is invalid or expired the request is **rejected**, never retried with the cookie session;
+- a bearer token and a cookie session for different users is a conflict and is rejected;
+- cookie-authenticated mutations must pass the origin check;
+- the cookie reader is added in 02B with `@supabase/ssr`.
+
 **Reviewed plan for Phase 2:**
 
 - **Web:** `@supabase/ssr` (approved, not yet installed) with HTTP-only cookies.
@@ -172,7 +183,7 @@ Each lesson has `review.offsets` (default `[2, 7, 21, 60]` days).
   - Cookie-authenticated mutations require a same-origin check (`Origin`/`Sec-Fetch-Site`) or a CSRF token.
 - **Mobile (Expo):** the Supabase client stores the session in `expo-secure-store` and sends `Authorization: Bearer <access token>`. Cookies are not used on mobile.
 - **One server helper**, for example `getRequestUser(request)`:
-  1. accepts a bearer token first, then the cookie session;
+  1. accepts a bearer token first, then the cookie session (with no fallback when a supplied bearer token fails);
   2. verifies it with Supabase Auth;
   3. returns the user and a per-request client scoped to that user's JWT, so RLS applies the same way for both.
 
@@ -197,7 +208,7 @@ Each lesson has `review.offsets` (default `[2, 7, 21, 60]` days).
 
 - No mobile app.
 - No `/api/me/*` routes.
-- No database tables or migrations.
+- No database tables or migrations. (Phase 02A drafted them for staging and the local stack: [06 §3.2](./06-data-model.md#32-learning-records-phase-02a-migration-0300).)
 - No persistent progress.
 
 The web player keeps progress in `sessionStorage` (lesson pages) or in memory (the Today preview). Both are labelled unsaved.

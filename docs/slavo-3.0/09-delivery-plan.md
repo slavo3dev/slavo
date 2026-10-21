@@ -76,6 +76,20 @@ Still a session preview; nothing is stored. This completes the no-database items
 
 **Next:** Phase 2 once the database gate passes ([16 §13](./16-phase-01d-implementation-report.md#13-exact-next-phase-phase-2--database-gate-cookie-sessions-and-saved-progress)).
 
+## Phase 02A — Database readiness and mobile backend foundation ✅ (in review)
+
+Delivered (see [17](./17-phase-02a-database-readiness-report.md)):
+
+- a database audit from the code and the earlier inventory, and a read-only inventory v2 for the owner to run;
+- reviewed, additive, reversible migrations for the **local stack and staging only**: legacy baseline (staging/local), legacy hardening with an owner backfill, and the learning-record foundation; rollback files;
+- a 19-test database security suite and a rollback rehearsal, passed on the local disposable stack (not staging);
+- the request-identity module (bearer first, no fallback, conflict rejection, origin check) and the v1 API contract;
+- engine `engine.2026-12-21.1` (section-aligned splits, light-day fill, waiting projects), the two-week value-log project, labelled fictional and hypothetical examples, and a tagged, more accessible PDF.
+
+Nothing is stored in production; the gate stays blocked until the inventory, staging and restore rehearsal are done.
+
+**Next:** Phase 02B: cookie sessions, hardened routes and saved progress ([17 §12](./17-phase-02a-database-readiness-report.md#12-proposed-scope-for-phase-02b-cookie-sessions-hardened-routes-saved-progress)).
+
 ## Phase 1 — End-to-end slice (session preview)
 
 **Tracks:** AI From Zero (universal foundation, exists) + **AI for Marketing** (proves profession-specific branching with no code). This is decision D2.

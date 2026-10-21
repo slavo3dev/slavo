@@ -78,6 +78,17 @@ The core idea: **academies and tracks are data.** One set of engines reads the c
 
 These are pure TypeScript with no React or Next.js. The library, engine, assembly and roadmap are server-only. Clients receive `PlayerScript`s and mark knowledge checks through `POST /api/lessons/check`. Web and the future React Native app share these through the server APIs; see [15](./15-mobile-and-microlearning-architecture.md).
 
+### 2.2 Request identity, trust model and API v1 (Phase 02A, prepared)
+
+| Piece | Responsibility | Code |
+|---|---|---|
+| **Request identity** | One verified identity per request: bearer token first (mobile), cookie session second (web, 02B). An invalid explicit bearer token is rejected with no cookie fallback; conflicting credentials are rejected; cookie mutations need an allowed origin. | `lib/auth/requestIdentity.ts` (pure), `lib/auth/requestIdentity.server.ts` |
+| **Learner database client** | A per-request Supabase client carrying the learner's JWT, so RLS decides ownership. The service role is never used for learner operations. | `supabaseAsLearner` |
+| **API v1 contract** | Request and response types for `/api/v1/me/*` and `/api/v1/lessons/:id`, shared by web and mobile | `lib/learning/api/contracts.ts` ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built)) |
+| **Database** | Owner-stamped rows, RLS and column grants, append-only history, and verifying functions (`submit_knowledge_check`, `complete_session`, `start_session`) | `supabase/migrations/` ([06 §3.2](./06-data-model.md#32-learning-records-phase-02a-migration-0300)) |
+
+**Trust model.** The client is trusted for nothing that counts: not its user ID, not a score, not "done", not elapsed time. The server issues each session with its requirements; the database grades check answers against keys the API can't read and decides completion from the recorded evidence. None of this is live yet: the readiness gate blocks persistence ([17](./17-phase-02a-database-readiness-report.md)).
+
 ## 3. The engines
 
 There are exactly **three engines**, each shared by every academy:
@@ -178,7 +189,7 @@ All 2.0 rules stand ([`../slavo-2.0/03-system-architecture.md`](../slavo-2.0/03-
 - Professional background is **sensitive context**. Store only the fields needed. Never show them publicly or send them to an AI provider without a per-feature consent flag.
 - Automation and AI lessons teach learners not to paste confidential business data into tools. The product follows the same rule: exercise templates use synthetic data.
 - Answer keys stay server-side. The client never receives correct answers before submission.
-- The service-role key is used only by trusted server code, never as a substitute for user authorization.
+- The service-role key is used only by trusted server code, never as a substitute for user authorization. Learner reads and writes go through `supabaseAsLearner` (§2.2).
 - Fix the existing gaps listed in [`../FEATURES.md` §23](../FEATURES.md#23-known-gaps-and-caveats) before 3.0 persistence ships; they share the same handlers and tables.
 
 ## 8. Performance and scale

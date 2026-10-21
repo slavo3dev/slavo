@@ -5,9 +5,14 @@ import type { LessonContent } from "../model";
  * disclosure, a personal AI use policy and measuring value. The policy and
  * measure-value lessons prepare the learner for the AI From Zero capstone
  * (personal AI use policy and workflow). Status `preview` until reviewed.
+ * Measure-value sets up a two-week log; the keep, change or stop decision on
+ * it happens in the scheduled "Two-week AI value log" project
+ * (`afz-value-log`), so everything in the lesson fits its session. People,
+ * companies and figures in examples are invented and carry an
+ * `illustration` label.
  */
 const MODULE = { id: "afz-module-3", title: "AI From Zero, module 3: Make AI part of your work", trackIds: ["ai-from-zero", "ai-for-marketing"] };
-const VERSION = "2026-12-20.1";
+const VERSION = "2026-12-21.1";
 const REVIEW = { offsetsDays: [2, 7, 21, 60] };
 
 export const afzModule3: LessonContent[] = [
@@ -79,14 +84,15 @@ export const afzModule3: LessonContent[] = [
             type: "worked_example",
             id: "hybrid-work-example",
             title: "Checking a claim before it goes into a proposal",
-            scenario: "Marta, an office manager at an invented company called Brightwell Logistics, wants to propose a hybrid-work pilot. She asks an AI assistant how common hybrid work is in her country. It replies that \"about 40% of office workers work from home at least one day a week\" and names a national labour survey as the source.",
+            scenario: "In this fictional example, Marta, an office manager at an invented company called Brightwell Logistics, wants to propose a hybrid-work pilot. She asks an AI assistant how common hybrid work is in her country. It replies that \"about 40% of office workers work from home at least one day a week\" and names a national labour survey as the source. The figure is invented: it stands for the kind of confident claim you have to check.",
             steps: [
               "Marta logs the claim as a lead, not a finding: \"40% hybrid, attributed to the national labour survey, unconfirmed\".",
               "She asks the assistant which body publishes that survey and what the relevant table would be called, then searches the statistics office's own website herself.",
-              "In the survey she finds the real figure is for all employed people, not office workers, and is from two years ago. The number is close, but the claim the assistant made is not what the source says.",
+              "In the survey she finds that the matching figure covers all employed people, not office workers, and is from two years ago. The number is close, but the claim the assistant made is not what the source says.",
               "She writes the finding as the source states it, with the year and population, and notes in her log that the AI's version overstated it.",
             ],
             takeaway: "The assistant saved Marta time finding where to look. The finding she can defend came from reading the original herself.",
+            illustration: "hypothetical",
           },
         ],
       },
@@ -143,7 +149,7 @@ export const afzModule3: LessonContent[] = [
           {
             type: "knowledge_check",
             id: "check-original-source",
-            question: "You're confirming a lead that \"three in four small businesses plan to raise prices this year\". Which source should go in your log as the original?",
+            question: "You're confirming an invented lead that \"three in four small businesses plan to raise prices this year\". Which source should go in your log as the original?",
             options: [
               { id: "news-article", text: "A news article that quotes the figure and mentions it comes from a chamber of commerce survey.", feedback: "The article is a useful pointer, but it's second-hand. Figures often change when repeated; use it to find the survey itself." },
               { id: "ai-summary", text: "The AI assistant's answer, saved as a screenshot, so you can show where the claim came from.", feedback: "A screenshot records where you got the lead, not where the fact comes from. It can't confirm anything." },
@@ -152,6 +158,7 @@ export const afzModule3: LessonContent[] = [
             ],
             answer: "survey-report",
             explanation: "The original source is where a fact was first published, along with its date, population and method. News stories and blogs help you find it but don't replace it.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",
@@ -314,7 +321,7 @@ export const afzModule3: LessonContent[] = [
             type: "worked_example",
             id: "four-pieces-example",
             title: "Four pieces of work, four decisions",
-            scenario: "Tomas, a project coordinator at an invented firm called Northlane Consulting, used an AI assistant on four things this week. His firm has no specific rule beyond \"be transparent with clients\".",
+            scenario: "In this fictional example, Tomas, a project coordinator at an invented firm called Northlane Consulting, used an AI assistant on four things this week. His firm has no specific rule beyond \"be transparent with clients\".",
             steps: [
               "Internal meeting notes, where AI only fixed grammar: no disclosure. Light editing, routine, and no reader would feel misled.",
               "A client report whose first draft AI wrote from his outline: disclose, because the client's rule asks for transparency and AI did substantial work. \"The first draft was prepared with an AI assistant from our outline. Tomas Varga edited the content and checked all figures against client data.\"",
@@ -322,6 +329,7 @@ export const afzModule3: LessonContent[] = [
               "A personal thank-you note to a retiring colleague: he decides to rewrite it himself, because the note is meant to be personal and a disclosed AI draft would defeat its purpose.",
             ],
             takeaway: "The same tool needed four different decisions. What decided each one was the rules, the reader's expectations and how much the AI actually did.",
+            illustration: "fictional",
           },
         ],
       },
@@ -478,7 +486,7 @@ export const afzModule3: LessonContent[] = [
             type: "worked_example",
             id: "policy-example",
             title: "Priya's first draft, tested and fixed",
-            scenario: "Priya is a coordinator at an invented nonprofit, Riverside Community Trust. Her organization asks staff to use only its approved AI assistant and never to enter information about the people it supports.",
+            scenario: "In this fictional example, Priya is a coordinator at an invented nonprofit, Riverside Community Trust. Her organization asks staff to use only its approved AI assistant and never to enter information about the people it supports.",
             steps: [
               "She writes rules under each heading, for example: \"I use AI for first drafts of newsletters, meeting agendas and grant outlines. I don't use it to decide who receives support.\" and \"No names, contact details or case details of anyone we support, ever.\"",
               "Under checking: \"Every figure, date and quote is confirmed in our own records or an original source. Summaries are re-read against the original.\" Under review: \"Anything sent to a funder is read by my manager.\"",
@@ -486,6 +494,7 @@ export const afzModule3: LessonContent[] = [
               "Under disclosure she writes: \"Funder documents: note that AI helped draft them, as our policy requires. Internal notes: no note unless AI wrote most of it.\" She sets a review date three months out.",
             ],
             takeaway: "The test on a real task found a gap the first draft missed. A policy is finished only when it holds up on your actual work.",
+            illustration: "fictional",
           },
         ],
       },
@@ -623,11 +632,11 @@ export const afzModule3: LessonContent[] = [
     version: VERSION,
     status: "preview",
     title: "Measure whether AI actually helps",
-    description: "Track time and quality for a recurring task with and without AI, then decide with evidence whether to keep, change or stop using AI for it.",
+    description: "Set up a simple log of time and problems for a recurring task, with and without AI, and practise deciding with evidence whether to keep, change or stop using AI for it.",
     skillId: "ai.measure-value",
     module: MODULE,
     order: 4,
-    objectives: ["Measure time saved and quality issues for an AI-assisted task", "Decide to keep, change or stop using AI for it"],
+    objectives: ["Set up a log of time saved and quality issues for an AI-assisted task", "Decide to keep, change or stop using AI for a task, citing the evidence"],
     technical: false,
     sections: [
       {
@@ -652,7 +661,7 @@ export const afzModule3: LessonContent[] = [
             paragraphs: [
               "Time: minutes from starting the task to having a version you'd actually send or use, including prompting, checking and fixing. Note it each time you do the task.",
               "Problems: issues you or a reviewer found before or after it went out, such as a wrong fact, a missed point, the wrong tone, or a request for changes. Count them and write a few words about each. A task that's ten minutes faster but needs two corrections a week may not be a win.",
-              "Pick a recurring task you do at least a few times a week, so two weeks gives you enough runs to compare.",
+              "Pick a recurring task you do at least a few times a week, so two weeks of normal work gives you enough runs to compare. Logging a run takes about a minute and happens while you work, not in a learning session.",
             ],
           },
           {
@@ -691,7 +700,7 @@ export const afzModule3: LessonContent[] = [
             type: "worked_example",
             id: "weekly-report-example",
             title: "Two weeks of a daily summary task",
-            scenario: "Daniel, a team lead at an invented retailer called Harbor & Pine, writes a short daily summary of open customer issues for his team. He thinks AI is saving him a lot of time and decides to measure it.",
+            scenario: "In this fictional example, Daniel, a team lead at an invented retailer called Harbor & Pine, writes a short daily summary of open customer issues for his team. He thinks AI is saving him a lot of time and decides to measure it. His figures are invented to show the method.",
             steps: [
               "Week one without AI: five summaries, averaging 25 minutes each, with one problem found (a missed issue).",
               "Week two with AI, using anonymized issue notes: averaging 14 minutes each, but four problems found, three of them the AI merging two separate issues into one.",
@@ -699,6 +708,7 @@ export const afzModule3: LessonContent[] = [
               "He measures one more week: 16 minutes on average, one problem. Decision: keep, with the new check written into his workflow.",
             ],
             takeaway: "Measuring turned a feeling into a decision, and showed exactly which change would make AI worth keeping.",
+            illustration: "fictional",
           },
         ],
       },
@@ -723,7 +733,7 @@ export const afzModule3: LessonContent[] = [
           {
             type: "knowledge_check",
             id: "check-decision",
-            question: "After two weeks, a task takes 20 minutes with AI versus 30 without, but the AI version has needed a correction after sending three times, always because of an outdated figure. What's the best decision?",
+            question: "Suppose that after two weeks of logging, a task takes 20 minutes with AI versus 30 without, but the AI version has needed a correction after sending three times, always because of an outdated figure. What's the best decision?",
             options: [
               { id: "keep-anyway", text: "Keep, since ten minutes saved each time outweighs a few corrections.", feedback: "Corrections after sending cost time and trust that your timings don't show. A repeated, fixable pattern is a reason to change, not to accept it." },
               { id: "stop-now", text: "Stop, since any errors mean AI isn't safe for this task.", feedback: "Stopping is too hasty when the problem has a clear cause. A targeted change might keep the time saved and remove the errors." },
@@ -732,6 +742,7 @@ export const afzModule3: LessonContent[] = [
             ],
             answer: "change-and-remeasure",
             explanation: "Keep, change or stop depends on time and problems together. A repeated problem with a clear cause usually means change the workflow, then measure again.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",
@@ -750,42 +761,50 @@ export const afzModule3: LessonContent[] = [
       {
         id: "measure-setup",
         stage: "practice",
-        title: "Exercise part 1: set up your tracking",
+        title: "Exercise part 1: set up your log",
         minutes: 5,
         blocks: [
           {
             type: "exercise",
             id: "setup-log",
-            title: "Choose a task and start a log",
-            instructions: "Pick one recurring task you do at least a few times a week and that your personal AI policy allows. You'll track it for two weeks, with and without AI.",
+            title: "Choose a task and set up your log",
+            instructions: "Pick one recurring task you do at least a few times a week and that your personal AI policy allows. Everything in this exercise happens now; the logging itself happens during your normal work over the next two weeks.",
             steps: [
               "Write down the task and what \"finished and usable\" means for it.",
               "Decide how you'll compare, for example the first week without AI and the second with, or alternating days.",
               "Create a log with these columns: date, with or without AI, minutes from start to usable, problems found, short neutral note.",
-              "Record your first run today, and set a reminder to log every run for two weeks.",
+              "Add a first baseline entry: the last time you did the task without AI, with your best estimate of the minutes and any problems, marked \"estimate\".",
+              "Set a reminder for each workday of the next two weeks to log every run of the task as you finish it. It takes about a minute.",
             ],
-            criteria: ["The task recurs often enough for at least four runs each way", "\"Finished and usable\" is defined", "The log records time and problem counts only, with no personal data about colleagues"],
+            criteria: ["The task recurs often enough for at least four runs each way", "\"Finished and usable\" is defined", "The log has its columns and a first baseline entry marked as an estimate", "A reminder to log each run is set", "The log records time and problem counts only, with no personal data about colleagues"],
+          },
+          {
+            type: "callout",
+            id: "value-log-project",
+            tone: "tip",
+            text: "Your plan schedules a project called \"Two-week AI value log\" at least two weeks after this lesson. In that session you review your real log and make your keep, change or stop decision with the evidence. Today you practise that decision on an example log.",
           },
         ],
       },
       {
         id: "measure-decide",
         stage: "practice",
-        title: "Exercise part 2: decide with evidence",
+        title: "Exercise part 2: practise the decision",
         minutes: 5,
         blocks: [
           {
             type: "exercise",
-            id: "decide-with-evidence",
-            title: "Make your keep, change or stop decision",
-            instructions: "Do this after two weeks of logging. If you're still collecting, come back to it when your log is complete.",
+            id: "practise-decision",
+            title: "Decide on a fictional two-week log",
+            instructions: "Ines, a fictional support agent at an invented online shop, logged a weekly task: drafting replies to refund questions from a template. All her figures are invented for practice. Without AI, four runs: 18, 20, 17 and 19 minutes, with one problem (a missing order reference). With AI, six runs: 24 and 21 minutes while she learned the prompt, then 12, 11, 13 and 12 minutes, with three problems, each one a refund deadline copied from an out-of-date policy.",
             steps: [
-              "Work out the average time with AI and without, leaving out the first one or two AI runs if you were still learning.",
+              "Work out the average time with AI and without, leaving out the first two AI runs because she was still learning.",
               "Count the problems each way and look for repeats with the same cause.",
               "Decide keep, change or stop, and write one or two sentences giving the evidence.",
-              "If you chose change, write the exact change to the prompt, step or check, and plan another week of measuring.",
+              "If you chose change, write the exact change to the prompt, step or check that would fix the repeated problem.",
             ],
-            criteria: ["Two weeks of time and quality notes", "A keep, change or stop decision that cites the averages and problem counts", "If the decision is change, the specific change is written down"],
+            criteria: ["I found the averages: about 18.5 minutes without AI and 12 minutes with it, after the learning runs", "I spotted that all three AI problems have the same cause", "My decision cites the averages and problem counts; if it's change, the specific change is written down"],
+            illustration: "fictional",
           },
         ],
       },
@@ -800,11 +819,17 @@ export const afzModule3: LessonContent[] = [
     reflection: { prompt: "Before you start measuring, which task do you expect AI to help with most, and what result would change your mind?", minLength: 40 },
     summary: [
       "Measure the whole task, from start to usable, both with and without AI.",
-      "Track two things: time and problems found.",
+      "Track two things: time and problems found, logged as you work, about a minute per run.",
       "Decide keep, change or stop, and write down the evidence behind it.",
+      "Your real decision comes in the scheduled \"Two-week AI value log\" project, once you have two weeks of entries.",
       "Record times and problem counts only; never personal data about colleagues.",
     ],
-    completion: ["Two weeks of time and quality notes", "A keep, change or stop decision with the evidence", "The log contains no personal data about colleagues"],
+    completion: [
+      "A log set up for one recurring task, with \"finished and usable\" defined and a first baseline entry",
+      "A reminder set to log each run during the next two weeks",
+      "A keep, change or stop decision practised on the fictional log, citing averages and problem counts",
+      "The log contains no personal data about colleagues",
+    ],
     review: REVIEW,
     safetyNote: "Record time and error counts only, with no personal data about colleagues, and keep work details out of AI tools when analyzing your log.",
   },

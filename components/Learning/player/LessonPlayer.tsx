@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, CheckCircle2, Clock, Info, Lightbulb, ShieldCheck } from "lucide-react";
-import type { CheckResult } from "lib/learning/content/model";
+import type { CheckResult, Illustration } from "lib/learning/content/model";
 import { blockStatus, initialPlayerState, stepDone, summarize, type PlayerBlock, type PlayerScript, type PlayerState } from "lib/learning/microlearning/player";
 import { SESSION_STAGES, stageLabels } from "lib/learning/microlearning/sessions";
 import { Badge, Button, Card, Checkbox, ProgressBar } from "@/components/ui";
@@ -269,6 +269,25 @@ function StagePlan({ script }: { script: PlayerScript }) {
 
 type SetState = (patch: Partial<PlayerState>) => void;
 
+const ILLUSTRATION_LABELS: Record<Illustration, { text: string; detail: string }> = {
+  fictional: { text: "Fictional example", detail: "the people, companies and details are invented" },
+  hypothetical: { text: "Hypothetical claim", detail: "the figures and claims are invented for practice, not facts" },
+};
+
+/** Labels invented examples and claims so they're never read as real. */
+function IllustrationLabel({ illustration }: { illustration?: Illustration }) {
+  if (!illustration) return null;
+  const label = ILLUSTRATION_LABELS[illustration];
+  return (
+    <span className="block">
+      <Badge tone="outline" data-testid="illustration-label" data-illustration={illustration}>
+        {label.text}
+        <span className="sr-only">: {label.detail}</span>
+      </Badge>
+    </span>
+  );
+}
+
 function Panel({ title, icon, tone = "plain", children }: { title?: string; icon?: ReactNode; tone?: "plain" | "tint"; children: ReactNode }) {
   return (
     <div className={tone === "tint" ? "rounded-2xl bg-tint p-4 sm:p-5" : "rounded-2xl border border-border bg-white p-4 sm:p-5"}>
@@ -296,6 +315,7 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
     case "text":
       return (
         <div className="space-y-3">
+          <IllustrationLabel illustration={block.illustration} />
           {block.heading ? <h3 className="text-lg font-semibold text-primary">{block.heading}</h3> : null}
           {block.paragraphs.map((paragraph) => (
             <p key={paragraph} className="text-base leading-relaxed text-secondary">
@@ -307,6 +327,7 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
     case "worked_example":
       return (
         <Panel title={`Example: ${block.title}`} icon={<Lightbulb className="h-5 w-5 text-accent" aria-hidden="true" />}>
+          <IllustrationLabel illustration={block.illustration} />
           <p className="text-sm leading-relaxed text-secondary">{block.scenario}</p>
           <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-secondary">
             {block.steps.map((step) => (
@@ -327,8 +348,8 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
           </figcaption>
         </figure>
       );
-    case "callout":
-      return (
+    case "callout": {
+      const callout = (
         <p className="flex gap-2 rounded-xl border border-border bg-white px-4 py-3 text-sm text-primary">
           {block.tone === "safety" ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" /> : <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />}
           <span>
@@ -337,6 +358,15 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
           </span>
         </p>
       );
+      return block.illustration ? (
+        <div className="space-y-2">
+          <IllustrationLabel illustration={block.illustration} />
+          {callout}
+        </div>
+      ) : (
+        callout
+      );
+    }
     case "summary":
       return (
         <Panel title={block.title} icon={<BookOpen className="h-5 w-5 text-accent" aria-hidden="true" />}>
@@ -350,6 +380,7 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
     case "exercise":
       return (
         <Panel title={`Exercise: ${block.title}`}>
+          <IllustrationLabel illustration={block.illustration} />
           <p className="text-sm leading-relaxed text-secondary">{block.instructions}</p>
           <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-secondary">
             {block.steps.map((step) => (
@@ -470,6 +501,11 @@ function KnowledgeCheck({ block, state, set }: { block: Extract<PlayerBlock, { t
   return (
     <fieldset className="rounded-2xl border border-border bg-white p-4 sm:p-5" data-testid="knowledge-check">
       <legend className="sr-only">Knowledge check</legend>
+      {block.illustration ? (
+        <div className="mb-2">
+          <IllustrationLabel illustration={block.illustration} />
+        </div>
+      ) : null}
       <p className="text-base font-semibold text-primary">{block.question}</p>
       <div className="mt-3 space-y-2">
         {block.options.map((option) => {

@@ -76,6 +76,35 @@ Status: **proposed, not applied.** It extends [`../slavo-2.0/08-learning-engine-
 
 There is no mobile-specific database. All of this is owner-only under RLS and is blocked by the readiness gate.
 
+### 3.2 Learning records (Phase 02A migration 0300)
+
+[`supabase/migrations/20261221000300_learning_foundation.sql`](../../supabase/migrations/20261221000300_learning_foundation.sql) turns §3 and §3.1 into a concrete, versioned schema. It is applied to the **local disposable stack only**; staging and production are blocked by the readiness gate ([17](./17-phase-02a-database-readiness-report.md)). The rollback is [`supabase/rollback/20261221000300_learning_foundation.down.sql`](../../supabase/rollback/20261221000300_learning_foundation.down.sql).
+
+| Table | Purpose | Learner can |
+|---|---|---|
+| `learner_profiles` | Onboarding answers (profession, level, objective, outcomes, session minutes, study days, time zone, consent) | read; insert and update listed columns |
+| `placements` | The verified result of a placement check, with its versions | read |
+| `learning_plans` | One active plan per learner (partial unique index); points to its current revision | read |
+| `plan_revisions` | Append-only plan versions: inputs, pinned versions `{ engine, template, skillGraph, lessons, catalog, assessment }`, reason | read |
+| `scheduled_sessions` | The session issued for a local date: required blocks and reviews (`requirements`, `reviews`), status `issued` / `completed` / `superseded` | read |
+| `task_occurrences` | The tasks inside an issued session | read |
+| `private.lesson_check_keys` | Correct options per lesson version and check; not exposed by the API | nothing |
+| `lesson_attempts` | One per session; set by `start_session` | read |
+| `knowledge_check_results` | Append-only; written only by `submit_knowledge_check`, which grades against the keys | read |
+| `exercise_evidence` | Practice and recall evidence per block (`items_done`, note) | read; insert and update listed columns |
+| `reflections` | One per session (20–1,000 characters) | read, insert, update text, delete |
+| `study_time` | Active seconds reported by the client. **Never evidence of completion.** | read; insert |
+| `completion_events` | Append-only; written only by `complete_session`. Unique per session and per `(user_id, client_event_id)` | read |
+| `review_schedules` | Due reviews created on verified completion | read |
+| `sync_events` | Idempotent mobile sync log, unique `(user_id, client_event_id)` | read; insert |
+
+Rules the schema enforces:
+
+- **Owner binding.** `user_id` is stamped from `auth.uid()` by a trigger, never taken from the request. Child rows use composite `(parent_id, user_id)` foreign keys, so a row can't point at another learner's parent.
+- **History is preserved.** Revisions, check results and completion events are append-only (an update trigger refuses changes). Account deletion cascades.
+- **Completion is verified, not claimed.** `complete_session(session_id, client_event_id)` takes no done flag, score or duration. It checks the issued session's requirements against the recorded check results, exercise evidence and reflection, then writes the completion event and review schedule in one transaction. Repeating the same `client_event_id` returns the first result.
+- **Issuance is server-side.** Sessions, revisions and check keys are written by the server issuer (decision pending, [17 §4.3](./17-phase-02a-database-readiness-report.md)); ordinary learner operations never use the service role.
+
 ## 4. How the signals map
 
 | Signal | Source tables | Never derived from |
@@ -94,6 +123,8 @@ There is no mobile-specific database. All of this is owner-only under RLS and is
 | `user_activity` | `weekly_goal` becomes a default for `weekly_days` in onboarding; table kept |
 | `sources` | Imported into `resources` as `candidate`; the original table stays for the existing page until the Library ships |
 | `notifications` | New `type`s: `task_reminder`, `milestone_due`, `plan_behind` (opt-in) |
+
+**Hardening status (Phase 02A).** [`20261221000200_legacy_security_hardening.sql`](../../supabase/migrations/20261221000200_legacy_security_hardening.sql) adds `user_id` alongside email on `porch`, comments, `sources`, `notifications` and `user_activity`; replaces `likes text[]` (emails) with `porch_likes` and `source_likes`; enables RLS on every legacy table, with per-column grants that publish display fields only; and adds `private.backfill_legacy_owners()`, which links a row only when its email matches exactly one account. It is tested against an **inferred** baseline on the local stack; production is not changed until the inventory is reconciled ([17 §2–3](./17-phase-02a-database-readiness-report.md)).
 
 ## 6. Row-level security
 
@@ -120,4 +151,5 @@ Composite owner foreign keys (as in the Challenge Engine) prevent child rows fro
 2. Write migrations as **versioned, additive, reversible** files. Exercise them on a disposable Postgres and a local Supabase stack, as the Challenge Engine migrations were.
 3. Port the Challenge Engine schema by **renaming and adapting**, recording the source LearningWar migration names and commit in the migration header.
 4. Backfill `user_id` on `porch` and comments in a separate migration, verified before any code relies on it.
-5. Until the gate clears, 3.0 can ship as a **session preview**: onboarding, assessment and plan generation run in memory, as Day 1 does today. Nothing is saved, and the UI says so.
+5. **Status (Phase 02A):** steps 2 and 4 are drafted and pass on a local stack (`yarn test:db`, `scripts/db/rehearse-local.sh`). The inventory, staging, the backup and restore rehearsal, and the production review are still open ([17 §10](./17-phase-02a-database-readiness-report.md#10-owner-actions-and-decisions)).
+6. Until the gate clears, 3.0 can ship as a **session preview**: onboarding, assessment and plan generation run in memory, as Day 1 does today. Nothing is saved, and the UI says so.

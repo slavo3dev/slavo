@@ -11,6 +11,13 @@
 > - Legacy `dailyMinutes` plans keep their exact schedules.
 > - Session assembly, the Today preview and the **PDF roadmap** are built. See [16](./16-phase-01d-implementation-report.md) and [15](./15-mobile-and-microlearning-architecture.md).
 >
+> **Phase 02A (2026-12-21), `engine.2026-12-21.1`, microlearning plans only:**
+> - A split lesson is cut only **between sections**, so each part's content equals its minutes.
+> - The next activity is the first **prerequisite-ready** one, not strictly the queue head.
+> - A day below half its capacity takes ready work early, after due reviews (never the month's check-in, never filler or repeats).
+> - Projects can wait (`after: { skillId, days }`), with a fallback to the month's last 5 study days. A **sessions-only** project, such as AI From Zero's two-week value log, is left out when the plan fits only without it.
+> - Legacy `dailyMinutes` plans are unchanged (fingerprints pinned). See [17 §8](./17-phase-02a-database-readiness-report.md#8-independent-improvements).
+>
 > Not yet built: persistence, re-planning after missed days and milestone assessments. See [14](./14-phase-01c-implementation-report.md); differences from this spec are in [14 §3.3](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets) and [14 §9](./14-phase-01c-implementation-report.md#9-known-limitations).
 
 ## 1. Purpose

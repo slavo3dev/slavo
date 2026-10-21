@@ -3,9 +3,11 @@ import type { LessonContent } from "../model";
 /**
  * AI From Zero, module 2: Get useful results. Six no-code lessons, one per
  * skill, in the shared content model. Status `preview` until reviewed.
+ * People, companies, tools and figures in examples are invented and carry an
+ * `illustration` label.
  */
 const MODULE = { id: "afz-module-2", title: "AI From Zero, module 2: Get useful results", trackIds: ["ai-from-zero", "ai-for-marketing"] };
-const VERSION = "2026-12-20.1";
+const VERSION = "2026-12-21.1";
 const REVIEW = { offsetsDays: [2, 7, 21, 60] };
 
 export const afzModule2: LessonContent[] = [
@@ -56,7 +58,7 @@ export const afzModule2: LessonContent[] = [
             type: "worked_example",
             id: "bakery-hours-example",
             title: "An opening-hours email, before and after context",
-            scenario: "Lena runs a small bakery called Hearth & Crumb. From next month it will close on Mondays so the team can bake for wholesale orders. She wants to tell her regular customers by email.",
+            scenario: "Lena runs a small bakery called Hearth & Crumb (both invented for this example). From next month it will close on Mondays so the team can bake for wholesale orders. She wants to tell her regular customers by email.",
             steps: [
               "First request: \"Write an email about our new opening hours.\" The draft is cheerful and vague. It announces \"exciting changes\", never says which day is affected and could be from any shop.",
               "She adds background: \"From 1 March we will close on Mondays so the team can prepare wholesale orders. All other days stay the same.\" The draft now states the change clearly, but it reads like a corporate notice.",
@@ -64,6 +66,7 @@ export const afzModule2: LessonContent[] = [
               "Lena checks the dates and days against her own plan before sending, and adds the shop's sign-off herself.",
             ],
             takeaway: "The wording of the request barely changed. What changed the result was background (what and why), audience (who reads it and how) and purpose (what must happen after they read it).",
+            illustration: "fictional",
           },
         ],
       },
@@ -284,7 +287,7 @@ export const afzModule2: LessonContent[] = [
             type: "worked_example",
             id: "office-coordinator-week",
             title: "One office coordinator's week",
-            scenario: "Marta is an office coordinator at Bluefield Logistics, a mid-sized freight company. She tries AI on a few tasks over one week and notes how long each takes, including checking.",
+            scenario: "Marta is an office coordinator at Bluefield Logistics, an invented mid-sized freight company. She tries AI on a few tasks over one week and notes how long each takes, including checking. Her times are invented to show the method, not typical results.",
             steps: [
               "Monday, planning: she asks for an agenda for a quarterly team meeting, giving the three topics and the 60-minute limit. She adjusts the timings from her own notes. Total 10 minutes, against about 25 by hand.",
               "Tuesday, rewriting: she pastes the building's new visitor-sign-in rules, which are already posted publicly in reception, and asks for a plain-language version for staff. She compares it line by line with the original and restores one condition the rewrite had dropped. Total 15 minutes.",
@@ -292,6 +295,7 @@ export const afzModule2: LessonContent[] = [
               "Thursday, a task she skips: she is asked to summarize emails about a staff complaint. They contain personal details and feed a decision about a person, so she does it herself without AI.",
             ],
             takeaway: "Marta used AI where she could check the result quickly and nothing sensitive was involved, measured the whole time each task took, and left out a task that involved personal data and a decision about a person.",
+            illustration: "fictional",
           },
         ],
       },
@@ -317,7 +321,7 @@ export const afzModule2: LessonContent[] = [
           {
             type: "knowledge_check",
             id: "check-time-saved",
-            question: "AI drafted your monthly newsletter in one minute, but you then spent 25 minutes fixing facts and tone. Writing it yourself usually takes 20 minutes. What is the most useful conclusion?",
+            question: "Suppose AI drafted your monthly newsletter in one minute, but you then spent 25 minutes fixing facts and tone. Writing it yourself usually takes 20 minutes. What is the most useful conclusion?",
             options: [
               { id: "a", text: "Count the whole time: AI didn't save time on this task yet. Try giving it the facts and an example next month, or write it yourself.", feedback: "Right. Prompting, checking and fixing all count. Better context might make the task worthwhile; if not, it's a poor fit." },
               { id: "b", text: "AI saved 19 minutes, because the draft only took one minute.", feedback: "That counts only the generation time. The 25 minutes of fixing are part of the task, so you spent longer, not less." },
@@ -325,6 +329,7 @@ export const afzModule2: LessonContent[] = [
             ],
             answer: "a",
             explanation: "Judge time saved on the total: prompt, review, check and fix. If that total isn't lower, improve the input or do the task by hand.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",
@@ -455,7 +460,7 @@ export const afzModule2: LessonContent[] = [
             type: "worked_example",
             id: "running-club-reminder",
             title: "Three rounds and a hand edit",
-            scenario: "Tomas volunteers for the Riverside Running Club and needs a short reminder asking members to sign up for a charity race.",
+            scenario: "Tomas volunteers for the Riverside Running Club (both invented for this example) and needs a short reminder asking members to sign up for a charity race.",
             steps: [
               "Round 1, too long: the first draft is 250 words. He changes one thing: \"Keep it under 80 words.\" The new draft is short but stiff and formal.",
               "Round 2, wrong tone: he adds \"Write it like a friendly message from one club member to another.\" The tone is now right, but the draft invents a meeting point.",
@@ -463,6 +468,7 @@ export const afzModule2: LessonContent[] = [
               "He dislikes one phrase. Rather than prompting again, he changes those four words by hand and sends the message.",
             ],
             takeaway: "Each round fixed one diagnosed problem. Invented details were fixed by supplying real facts, not by rewording. Once only small edits remained, editing by hand was faster than another prompt.",
+            illustration: "fictional",
           },
           {
             type: "text",
@@ -517,7 +523,7 @@ export const afzModule2: LessonContent[] = [
             question: "After four rounds, an AI list of meeting action items still names an owner who wasn't at the meeting. What is the best next step?",
             options: [
               { id: "a", text: "Keep rephrasing the request until the wrong name disappears.", feedback: "The tool keeps inventing the same detail, which is a sign to stop, not to keep rewording. Another round may introduce a different error." },
-              { id: "b", text: "Add \"Be 100% accurate\" to the prompt.", feedback: "Asking for accuracy doesn't give the assistant the facts it lacks. It can still produce a confident wrong name." },
+              { id: "b", text: "Add \"Be completely accurate\" to the prompt.", feedback: "Asking for accuracy doesn't give the assistant the facts it lacks. It can still produce a confident wrong name." },
               { id: "c", text: "Paste the full meeting transcript, including everyone's names and comments, so it has more to work with.", feedback: "Adding more real data to fix a draft is exactly the trap to avoid, and the transcript may contain personal or confidential details." },
               { id: "d", text: "Stop iterating and fix the list by hand from your own notes.", feedback: "Right. A repeated invented detail is a stop signal. You have the real facts, so a quick hand edit is faster and safer." },
             ],
@@ -641,7 +647,7 @@ export const afzModule2: LessonContent[] = [
             type: "worked_example",
             id: "road-works-summary",
             title: "Checking a summary of a public notice",
-            scenario: "Sam, who manages deliveries for a small florist, asks an AI assistant to summarize a public notice from the Town of Millbrook about road works. The notice says: \"Partial lane closures are expected on Main Street for up to three weeks from 4 May, weather permitting. Access to businesses will be maintained.\"",
+            scenario: "Sam, who manages deliveries for a small florist, asks an AI assistant to summarize a public notice from the Town of Millbrook about road works. Sam, the town and the notice are invented for this example. The notice says: \"Partial lane closures are expected on Main Street for up to three weeks from 4 May, weather permitting. Access to businesses will be maintained.\"",
             steps: [
               "Sam numbers the summary's points. Point 1 reads: \"Main Street will be closed for three weeks from 4 May.\"",
               "He finds the matching sentence in the notice and compares. \"Partial lane closures\" became \"closed\" (changed), \"up to three weeks\" became \"three weeks\" (overstated), and \"weather permitting\" disappeared (dropped).",
@@ -649,6 +655,7 @@ export const afzModule2: LessonContent[] = [
               "He rewrites point 1 to match the notice and deletes point 2, then plans deliveries from the corrected summary.",
             ],
             takeaway: "A summary can look tidy and still be wrong in ways that matter. Matching each point to a sentence in the source catches changed, overstated, dropped and added information.",
+            illustration: "fictional",
           },
           {
             type: "callout",
@@ -667,7 +674,7 @@ export const afzModule2: LessonContent[] = [
           {
             type: "knowledge_check",
             id: "check-faithful-sentence",
-            question: "The source says: \"Early results suggest the new scheduling tool may reduce overtime in some teams.\" Which summary sentence is faithful?",
+            question: "An invented source says: \"Early results suggest the new scheduling tool may reduce overtime in some teams.\" Which summary sentence is faithful?",
             options: [
               { id: "a", text: "\"The new scheduling tool reduces overtime.\"", feedback: "This drops \"early\", \"may\" and \"some teams\". A tentative, partial finding has become a general fact." },
               { id: "b", text: "\"The tool cut overtime across all teams.\"", feedback: "\"All teams\" contradicts \"some teams\", and \"cut\" states as done what the source only suggests might happen." },
@@ -676,6 +683,7 @@ export const afzModule2: LessonContent[] = [
             ],
             answer: "c",
             explanation: "Faithful summaries keep the source's strength of claim. Words like \"early\", \"may\" and \"some\" carry meaning; dropping them overstates the finding.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",
@@ -688,6 +696,7 @@ export const afzModule2: LessonContent[] = [
             ],
             answer: "a",
             explanation: "Every summary point must trace to the source. Anything that doesn't is an addition: remove it or verify it independently before you rely on it.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",
@@ -819,7 +828,7 @@ export const afzModule2: LessonContent[] = [
             type: "worked_example",
             id: "customer-personas-example",
             title: "Reviewing AI-written customer personas",
-            scenario: "Northway Home Goods, an online homeware shop, asks an AI assistant for three customer personas to guide its newsletter. One reads: \"Margaret, 68, retired, finds online shopping confusing and relies on her grandson to place orders.\"",
+            scenario: "Northway Home Goods, an invented online homeware shop, asks an AI assistant for three customer personas to guide its newsletter. One reads: \"Margaret, 68, retired, finds online shopping confusing and relies on her grandson to place orders.\"",
             steps: [
               "Read each description and ask: is this based on something we know about our customers, or on an assumption about a group?",
               "Flag the assumption: the persona links age with being unable to shop online. The shop's own anonymous order statistics show many older customers ordering on their own every month.",
@@ -827,6 +836,7 @@ export const afzModule2: LessonContent[] = [
               "Rewrite from needs and behaviour: \"Margaret, 68, orders garden and kitchen items about once a month and values clear delivery dates and easy returns.\"",
             ],
             takeaway: "Bias often hides in a plausible detail. Checking each trait against real knowledge, and swapping the group to see if the description changes, turns a vague unease into a concrete fix.",
+            illustration: "fictional",
           },
         ],
       },
@@ -1028,14 +1038,15 @@ export const afzModule2: LessonContent[] = [
             type: "worked_example",
             id: "design-studio-comparison",
             title: "Comparing two tools for client proposals",
-            scenario: "Daniel runs a two-person design studio and wants an AI assistant to help draft proposal outlines. He compares two tools he could use, Tool A on a free plan and Tool B on a paid team plan.",
+            scenario: "In this fictional example, Daniel runs a two-person design studio and wants an AI assistant to help draft proposal outlines. He compares two invented tools, Tool A on a free plan and Tool B on a paid team plan. Their settings and terms are made up to show the method; real tools differ, so check your own.",
             steps: [
               "Task fit: he runs the same request in both, describing an invented client and project. Both outlines are usable; Tool B's needs less fixing.",
               "Cost: Tool A's free plan limits how many messages he can send per day; Tool B costs a monthly fee per person. He notes both against how often he'd use them.",
-              "Data handling: in Tool A, an option to use his chats for model improvement is switched on; he switches it off and notes that chat history is kept until he deletes it. Tool B's team terms say content isn't used for training, and an admin setting controls how long history is kept.",
+              "Data handling: in Tool A, an option to use his chats for model improvement is switched on; he switches it off and notes that chat history is kept until he deletes it. Tool B's invented team terms say content isn't used for training, and an admin setting controls how long history is kept.",
               "He records all of this in a short table, chooses Tool B, and still keeps real client names and fees out of his prompts unless his client agreements allow it.",
             ],
             takeaway: "A fair comparison uses the same task in each tool and records fit, cost and data settings side by side. Good settings reduce risk, but they don't replace your own judgment about what goes into a prompt.",
+            illustration: "fictional",
           },
         ],
       },

@@ -13,7 +13,7 @@ import { afzModule2 } from "./library/afz-module-2";
 import { afzModule3 } from "./library/afz-module-3";
 import { mktModule1 } from "./library/mkt-module-1";
 
-export const LESSONS_VERSION = "lessons.2026-12-20.1";
+export const LESSONS_VERSION = "lessons.2026-12-21.1";
 
 /** Day 1 keeps its 2.0 page too; in the library it plays like every other lesson. */
 export const DAY_ONE_LESSON_ID = "ai-zero-day-1";

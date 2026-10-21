@@ -119,7 +119,10 @@ test.describe("plan preview API", () => {
     const session = await request.post("/api/sessions/preview", { data: { handoff: handoff.token, profile, plan, date: null } });
     expect(session.status()).toBe(200);
     const sessionText = await session.text();
-    expect(sessionText).not.toMatch(/"answer":"|"explanation"/);
+    // Knowledge-check keys stay on the server (flashcard answers are public by design).
+    expect(sessionText).not.toMatch(/"explanation"|"feedback"/);
+    const steps = (JSON.parse(sessionText).data.script?.steps ?? []) as { blocks: { type: string }[] }[];
+    for (const block of steps.flatMap((step) => step.blocks).filter((entry) => entry.type === "knowledge_check")) expect(Object.keys(block)).not.toContain("answer");
     expect(JSON.parse(sessionText).data.session.date).toBe(today);
     const roadmap = await request.post("/api/plans/roadmap", { data: { handoff: handoff.token, profile, plan } });
     expect(roadmap.status()).toBe(200);

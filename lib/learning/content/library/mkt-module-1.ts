@@ -3,7 +3,7 @@ import type { LessonContent } from "../model";
 const MODULE = { id: "mkt-module-1", title: "AI for Marketing, module 1: Safe foundations for marketers", trackIds: ["ai-for-marketing"] };
 
 const SHARED = {
-  version: "2026-12-20.1",
+  version: "2026-12-21.1",
   status: "preview" as const,
   module: MODULE,
   technical: false,
@@ -81,7 +81,7 @@ export const mktModule1: LessonContent[] = [
             type: "worked_example",
             id: "invoicing-app-example",
             title: "A snapshot for an invoicing app",
-            scenario: "An invoicing app wants AI help with its marketing, so the team first writes down the four fundamentals.",
+            scenario: "An invented invoicing app wants AI help with its marketing, so the team first writes down the four fundamentals. The app and its claims are made up for this example.",
             steps: [
               "Audience: freelance designers in their first three years who invoice late.",
               "Positioning: for freelance designers who put off admin, our app turns a finished project into a sent invoice in two minutes, unlike spreadsheets that need setting up every time.",
@@ -89,6 +89,7 @@ export const mktModule1: LessonContent[] = [
               "Goal and metric: more trial sign-ups from design communities, measured as weekly trials from those referral sources.",
             ],
             takeaway: "Four short lines give every later prompt the context it needs to avoid generic copy.",
+            illustration: "fictional",
           },
           {
             type: "callout",
@@ -246,10 +247,11 @@ export const mktModule1: LessonContent[] = [
             id: "checklist-claims-rights-text",
             heading: "The five-point checklist, points 1 to 3",
             paragraphs: [
-              "1. Claims: every factual or comparative claim (\"fastest\", \"30% cheaper\", \"loved by 10,000 customers\") has evidence you could show if asked.",
+              "1. Claims: every factual or comparative claim has evidence you could show if asked. Invented examples of claims that need it: \"fastest\", \"30% cheaper\", \"loved by 10,000 customers\".",
               "2. Regulated topics: health, finance, legal, children and environmental claims go to a qualified reviewer before publishing.",
               "3. Rights: no competitor trademarks, real people, quotes or testimonials unless you have permission and they're real.",
             ],
+            illustration: "hypothetical",
           },
         ],
       },
@@ -294,13 +296,14 @@ export const mktModule1: LessonContent[] = [
             type: "worked_example",
             id: "one-ad-example",
             title: "One ad, three problems",
-            scenario: "AI draft: \"The #1 invoicing app trusted by 50,000 designers. Get paid twice as fast, guaranteed!\"",
+            scenario: "An invented AI draft for the fictional invoicing app: \"The #1 invoicing app trusted by 50,000 designers. Get paid twice as fast, guaranteed!\"",
             steps: [
               "Problems: \"#1\" and \"50,000\" need evidence; \"twice as fast, guaranteed\" is an unsupported promise.",
               "Reviewed: \"Send a professional invoice in two minutes, straight from your finished project. Try it free for 14 days.\"",
               "This assumes the two-minute figure and the trial are true, which you would confirm.",
             ],
             takeaway: "Remove what you can't prove, and keep the specific, true benefit.",
+            illustration: "hypothetical",
           },
         ],
       },
@@ -333,6 +336,7 @@ export const mktModule1: LessonContent[] = [
             ],
             answer: "a",
             explanation: "Health, finance, legal, children and environmental claims are regulated topics. They go to a qualified reviewer, whatever the wording.",
+            illustration: "hypothetical",
           },
         ],
       },
@@ -353,6 +357,7 @@ export const mktModule1: LessonContent[] = [
             ],
             answer: "b",
             explanation: "For each problem, fix it with evidence, soften it to what you can show, or remove it. Without comparison data, softening is the honest option.",
+            illustration: "hypothetical",
           },
           {
             type: "knowledge_check",

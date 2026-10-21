@@ -12,16 +12,28 @@
  */
 import type { SessionMinutes } from "../microlearning/sessions";
 
-export const CONTENT_MODEL_VERSION = "content-model.2026-12-20.1";
+export const CONTENT_MODEL_VERSION = "content-model.2026-12-21.1";
 
 /** `preview`: written, awaiting the content owner's review. `reviewed`: approved. */
 export type ContentStatus = "preview" | "reviewed";
+
+/**
+ * Marks invented material so clients can label it. Public: it reaches clients.
+ * `fictional`: invented people, companies, products or scenarios.
+ * `hypothetical`: an invented figure or claim used as something to check,
+ * such as an overstated AI claim. A block holding both uses `hypothetical`
+ * when checking the invented claim is its point. Set it on every block that
+ * contains invented people, companies, figures or claims.
+ */
+export type Illustration = "fictional" | "hypothetical";
+export const ILLUSTRATIONS: readonly Illustration[] = ["fictional", "hypothetical"];
 
 export interface TextBlock {
   type: "text";
   id: string;
   heading?: string;
   paragraphs: string[];
+  illustration?: Illustration;
 }
 
 export interface WorkedExampleBlock {
@@ -31,6 +43,7 @@ export interface WorkedExampleBlock {
   scenario: string;
   steps: string[];
   takeaway: string;
+  illustration?: Illustration;
 }
 
 /** Only in technical lessons (a skill that requires coding). */
@@ -47,6 +60,7 @@ export interface CalloutBlock {
   id: string;
   tone: "safety" | "tip";
   text: string;
+  illustration?: Illustration;
 }
 
 /** A hands-on task. Self-assessed against `criteria`; never auto-graded. */
@@ -57,6 +71,7 @@ export interface ExerciseBlock {
   instructions: string;
   steps: string[];
   criteria: string[];
+  illustration?: Illustration;
 }
 
 export interface KnowledgeCheckOption {
@@ -74,6 +89,8 @@ export interface KnowledgeCheckBlock {
   options: KnowledgeCheckOption[];
   answer: string;
   explanation: string;
+  /** Set when the question's scenario is invented. */
+  illustration?: Illustration;
 }
 
 export type LearnBlock = TextBlock | WorkedExampleBlock | CodeBlock | CalloutBlock;
@@ -134,6 +151,7 @@ export interface PublicKnowledgeCheckBlock {
   lessonVersion: string;
   question: string;
   options: { id: string; text: string }[];
+  illustration?: Illustration;
 }
 
 export type PublicLessonBlock = Exclude<LessonBlock, KnowledgeCheckBlock> | PublicKnowledgeCheckBlock;
@@ -148,10 +166,19 @@ export interface PublicLesson extends Omit<LessonContent, "sections"> {
 
 export function toPublicBlock(block: LessonBlock, lesson: Pick<LessonContent, "id" | "version">): PublicLessonBlock {
   if (block.type !== "knowledge_check") return block;
-  return { type: "knowledge_check", id: block.id, checkId: block.id, lessonId: lesson.id, lessonVersion: lesson.version, question: block.question, options: block.options.map(({ id, text }) => ({ id, text })) };
+  return {
+    type: "knowledge_check",
+    id: block.id,
+    checkId: block.id,
+    lessonId: lesson.id,
+    lessonVersion: lesson.version,
+    question: block.question,
+    options: block.options.map(({ id, text }) => ({ id, text })),
+    ...(block.illustration ? { illustration: block.illustration } : {}),
+  };
 }
 
-/** Strips knowledge-check answers, per-option feedback and explanations. */
+/** Strips knowledge-check answers, per-option feedback and explanations. `illustration` labels pass through. */
 export function toPublicLesson(lesson: LessonContent): PublicLesson {
   return { ...lesson, sections: lesson.sections.map((section) => ({ ...section, blocks: section.blocks.map((block) => toPublicBlock(block, lesson)) })) };
 }
@@ -205,6 +232,33 @@ const ID = /^[a-z0-9][a-z0-9-]*$/;
 const VERSION = /^\d{4}-\d{2}-\d{2}\.\d+$/;
 const LINK = /https?:\/\/|www\.|\]\(/i;
 
+/**
+ * Figures that read as statistics or measured results, so an invented one
+ * must carry `illustration`:
+ * - a percentage: "40%", "13 percent", "13 per cent";
+ * - a time saving: "19 minutes saved", "saved 19 minutes", "3 hours faster";
+ * - a multiplier: "2x faster", "3 times more".
+ * Deliberately narrow: plain counts and ranges ("2–5 items", "under 100
+ * words", "about 25 minutes", "60-minute limit") don't match. Exercises are
+ * exempt because their figures describe the learner's own work; an exercise
+ * built on invented data is labelled by hand.
+ */
+const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
+const STATISTIC = new RegExp(
+  [
+    String.raw`${NUMBER}\s*(?:%|percent\b|per cent\b)`,
+    String.raw`${NUMBER}\s*(?:hours?|hrs?|minutes?|mins?)\s+(?:saved|faster|quicker|less|shorter)\b`,
+    String.raw`\b(?:sav(?:e|es|ed|ing)|cut(?:s|ting)?)\s+(?:about\s+|around\s+|roughly\s+|over\s+)?${NUMBER}\s*(?:hours?|hrs?|minutes?|mins?)\b`,
+    String.raw`${NUMBER}\s*(?:x|times)\s+(?:faster|quicker|more|cheaper|better|as\s+fast)\b`,
+  ].join("|"),
+  "i",
+);
+
+/** True when a string states a figure that reads as a statistic or measured result. */
+export function statesStatistic(text: string): boolean {
+  return STATISTIC.test(text);
+}
+
 function strings(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") out.push(value);
   else if (Array.isArray(value)) value.forEach((entry) => strings(entry, out));
@@ -253,6 +307,10 @@ export function validateLesson(lesson: LessonContent, context: LessonValidationC
     else if (seenPractice) at("learn sections must come before practice sections");
     for (const block of section.blocks) {
       unique(block.id, "block");
+      const illustration = "illustration" in block ? block.illustration : undefined;
+      if (illustration !== undefined && !ILLUSTRATIONS.includes(illustration)) at(`block ${block.id} has an unknown illustration label`);
+      if (block.type === "code" && "illustration" in block) at(`code block ${block.id} can't carry an illustration label`);
+      if (block.type !== "exercise" && block.type !== "code" && !illustration && strings(block).some(statesStatistic)) at(`block ${block.id} states a figure; label it with illustration "fictional" or "hypothetical", or reword it`);
       if (!(section.stage === "learn" ? LEARN_TYPES : PRACTICE_TYPES).has(block.type)) at(`${block.type} isn't allowed in a ${section.stage} section`);
       if (block.type === "worked_example") {
         examples += 1;

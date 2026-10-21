@@ -105,9 +105,23 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - [ ] Composite owner FKs reject cross-owner child rows.
 - [ ] Attempt + feedback + progress writes are transactional.
 - [x] Rate limits on assessment start, plan generation and PDF export (01C/01D, shared limiter).
-- [ ] `/api/me/*` completion and sync routes are idempotent by `clientEventId` and recompute completion from evidence ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-designed-for-phase-2-after-the-database-gate)).
+- [ ] `/api/me/*` completion and sync routes are idempotent by `clientEventId` and recompute completion from evidence ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built)).
 - [ ] Migrations apply and roll back cleanly on disposable Postgres and local Supabase.
 - [ ] Backfill of `user_id` on `porch` and comments matches every row where `email` maps to a user; unmapped rows are reported, not guessed.
+
+### 4.1 Database security suite (Phase 02A)
+
+`yarn test:db` ([`tests/db/security.test.ts`](../../tests/db/security.test.ts), 19 tests) runs against the **local disposable Supabase stack** by default, or a staging project with `SLAVO_DB_TARGET=staging` and its ref. It refuses the production URL and needs a fresh database (`supabase db reset`). It covers:
+
+- anonymous access and the grants catalog;
+- the legacy owner backfill (matched, unmatched and ambiguous emails);
+- cross-account reads and writes on every learner and legacy table;
+- likes, profiles, notifications and activity;
+- check grading, evidence, verified completion, idempotency and review schedules;
+- sync events, invalid and expired tokens;
+- compatibility: what the current app does that hardening refuses.
+
+[`scripts/db/rehearse-local.sh`](../../scripts/db/rehearse-local.sh) rehearses apply, roll back both migrations, re-apply, and re-test. **Report database results only for the environment they ran on**; a local pass is not a staging or production pass.
 
 ## 5. End-to-end persona journeys
 
