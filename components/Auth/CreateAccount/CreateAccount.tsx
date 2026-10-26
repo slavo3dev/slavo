@@ -1,7 +1,7 @@
 import supabase from "lib/supabase";
 import { useState, FC } from "react";
 import { useRouter } from "next/navigation";
-import { absoluteReturnUrl, safeReturnPath } from "@/lib/auth/returnPath";
+import { authCallbackUrl, safeReturnPath } from "@/lib/auth/returnPath";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 
 interface CreateAccountProps {
@@ -26,7 +26,8 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn, returnTo }  ) =
 			const { error } = await supabase.auth.signUp({
 				email: newUserEmail,
 				password: newUserPassword,
-				...(returnTo ? { options: { emailRedirectTo: absoluteReturnUrl(returnTo, window.location.origin) } } : {}),
+				// The confirmation link returns through /auth/callback (PKCE), which signs the learner in.
+				options: { emailRedirectTo: authCallbackUrl(window.location.origin, returnTo) },
 			});
 			if (error) {
 				let customMessage;
@@ -221,7 +222,7 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn, returnTo }  ) =
 									hover:bg-border
 									focus:bg-border focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-functional
 									font-pj"
-													role="button" onClick={() => router.push("/auth/login")}>
+													role="button" onClick={signIn}>
 													Login in with Github
 												</a>
 											</div>

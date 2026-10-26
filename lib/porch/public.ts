@@ -1,13 +1,11 @@
-import { sameEmail } from "lib/auth/email";
-
 /**
- * Public shapes for Porch updates and comments.
+ * Public shapes for Porch updates and comments (Phase 02B.1, hardened schema).
  *
- * Rows in `porch`, `porch-comments` and `comments` still store the author's
- * email, and Porch likes are stored as an array of emails. Until the database
- * moves to user IDs (docs/slavo-3.0/12-phase-01a-implementation-report.md §6),
- * the server reads those columns and returns only these shapes, so no email
- * leaves the server through the app's own pages and API routes.
+ * The database itself now hides authors: anyone may read only the display columns below,
+ * and likes are rows (`porch_likes`) whose count the database keeps on the post. Whether a
+ * post or comment is the viewer's own, and whether they liked it, is answered by the
+ * learner's own database client (`my_porch_posts`, `my_comment_ids`, their own like rows),
+ * never by reading other people's emails or ids.
  */
 
 export interface PublicPorch {
@@ -22,40 +20,27 @@ export interface PublicPorch {
   isMine: boolean;
 }
 
+/** Display columns granted to anon and authenticated by migration 0200. */
+export const PORCH_PUBLIC_COLUMNS = "new_id, created_at, text, source, like_count";
+
 export interface PorchRow {
   new_id: string | number;
   created_at: string;
   text?: string | null;
   source?: string | null;
-  email?: string | null;
-  likes?: unknown;
+  like_count?: number | null;
 }
 
-/** Columns the server reads. Never select these from the browser. */
-export const PORCH_SERVER_COLUMNS = "new_id, created_at, text, source, email, likes";
-
-export function likeList(likes: unknown): string[] {
-  return Array.isArray(likes) ? likes.filter((value): value is string => typeof value === "string") : [];
-}
-
-export function toPublicPorch(row: PorchRow, viewerEmail?: string | null): PublicPorch {
-  const likes = likeList(row.likes);
+export function toPublicPorch(row: PorchRow, viewer: { mine?: boolean; liked?: boolean } = {}): PublicPorch {
   return {
     new_id: String(row.new_id),
     created_at: row.created_at,
     text: row.text ?? "",
     source: row.source ?? "",
-    likesCount: likes.length,
-    likedByMe: !!viewerEmail && likes.some((email) => sameEmail(email, viewerEmail)),
-    isMine: sameEmail(row.email, viewerEmail),
+    likesCount: Math.max(0, Number(row.like_count ?? 0)),
+    likedByMe: Boolean(viewer.liked),
+    isMine: Boolean(viewer.mine),
   };
-}
-
-/** Adds or removes the viewer's like. Returns the new list. */
-export function toggleLike(likes: unknown, viewerEmail: string): string[] {
-  const list = likeList(likes);
-  const liked = list.some((email) => sameEmail(email, viewerEmail));
-  return liked ? list.filter((email) => !sameEmail(email, viewerEmail)) : [...list, viewerEmail];
 }
 
 export interface PublicComment {
@@ -71,18 +56,19 @@ export interface CommentRow {
   message?: string | null;
   sourceId?: string | number | null;
   created_at?: string | null;
-  userInfo?: string | null;
 }
 
-export const COMMENT_SERVER_COLUMNS = "id, message, sourceId, created_at, userInfo";
+/** Display columns granted by migration 0200 (`comments` has no documented `created_at` in production). */
+export const PORCH_COMMENT_COLUMNS = "id, message, sourceId, created_at";
+export const RESOURCE_COMMENT_COLUMNS = "id, message, sourceId";
 
-export function toPublicComment(row: CommentRow, viewerEmail?: string | null): PublicComment {
+export function toPublicComment(row: CommentRow, mine = false): PublicComment {
   return {
     id: String(row.id),
     message: row.message ?? "",
     sourceId: String(row.sourceId ?? ""),
     created_at: row.created_at ?? null,
-    isMine: sameEmail(row.userInfo, viewerEmail),
+    isMine: mine,
   };
 }
 
@@ -103,4 +89,13 @@ export function cleanHttpUrl(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Ids from a JSON body: positive integers as strings or numbers, at most `max`. */
+export function cleanIds(value: unknown, max: number): number[] {
+  if (!Array.isArray(value)) return [];
+  const ids = value
+    .map((id) => (typeof id === "number" ? id : typeof id === "string" && /^\d{1,18}$/.test(id) ? Number(id) : NaN))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  return [...new Set(ids)].slice(0, max);
 }

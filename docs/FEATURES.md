@@ -70,7 +70,9 @@ Slavo.io is a learning and builder community for AI and technology, built around
 | `/success`, `/cancel` | Stripe checkout outcomes | Public (noindex) |
 | `/login` | Sign in, sign up, reset password | Public (noindex) |
 | `/update-password`, `/password-reset-success` | Password recovery flow | Public |
-| `/auth/login`, `/auth/logout` | GitHub OAuth login / sign out | Public |
+| `/auth/login`, `/auth/logout` | Redirect to `/login` / sign out this browser | Public |
+| `/auth/callback`, `/auth/confirm` | Finish OAuth and email-link sign-in, confirmation and recovery (server) | Public |
+| `POST /auth/signout` | Sign out (same-origin requests only) | Signed in |
 | `/about` | Founder story and mission | Public |
 | `/contact` | Contact form | Public |
 
@@ -174,6 +176,8 @@ A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, mod
 **Files:** `pages/porch/*`, `components/PorchElements/*`
 
 The Porch is a public feed where learners post what they learned each day. It is the core accountability feature, and the dashboard streaks are calculated from it.
+
+**Privacy and ownership (Phase 02B.1):** public pages read only the post text, date, link and like count; authors' emails and like lists are never sent to browsers. Editing, deleting, liking and commenting go through the learner's own verified session, so the database enforces that learners change only their own posts and comments. Likes are one row per learner. Comment notifications are created by the database. These need the hardened database migrations, which ship together with this code.
 
 ### Feed (`/porch`)
 
@@ -367,15 +371,15 @@ Finds subscribed users whose `interval` date has passed, marks them unsubscribed
 
 ## 13. Accounts and authentication
 
-**Files:** `pages/login.tsx`, `pages/auth/[authid].tsx`, `components/Auth/*`, `context/UserInfoContext.tsx`
+**Files:** `pages/login.tsx`, `pages/auth/*`, `app/auth/*`, `proxy.ts`, `components/Auth/*`, `context/UserInfoContext.tsx`, `lib/supabase/*`, `lib/auth/*`
 
-Powered by Supabase Auth. The session is restored on load and kept in sync with an auth-state listener, then shared app-wide through `UserInfoContext`.
+Powered by Supabase Auth with `@supabase/ssr` (Phase 02B.1). The session lives in a first-party cookie (`sb-slavo-auth`), so the server can verify it; it is kept in sync with an auth-state listener and shared app-wide through `UserInfoContext`. Learners signed in before 02B.1 are moved to the cookie automatically on their next visit. Sign-in links use PKCE and finish on the server (`/auth/callback`, `/auth/confirm`); an expired or reused link returns to `/login` with a plain notice. The server refreshes the session on page loads. API routes accept the cookie (web) or a bearer token (future mobile app) through one guard, `requireLearner`, and refuse cross-site cookie writes.
 
 - **Email + password sign in** (`LoginForm`).
 - **Create account** (`CreateAccount`).
 - **Sign in with GitHub** (OAuth), from the login form or `/auth/login`.
-- **Sign out** from the user menu (`/auth/logout`).
-- **Forgot password**: sends a reset email; the link leads to `/update-password` to set a new one, then `/password-reset-success`.
+- **Sign out** from the user menu (`/auth/logout`); signs out this browser only.
+- **Forgot password**: sends a reset email; the link (via `/auth/confirm` or `/auth/callback`) signs the learner in and leads to `/update-password` to set a new one, then `/password-reset-success`.
 - **Login modal** (`LoginModal`) reused wherever a feature needs a signed-in user.
 - `/login` redirects already signed-in users to the homepage.
 
@@ -385,7 +389,7 @@ Powered by Supabase Auth. The session is restored on load and kept in sync with 
 
 **Files:** `pages/contact.tsx`, `components/ContactForm`, `pages/api/contact.ts`
 
-Fields: name, email, department, subject and message. Inputs are validated on the server, then stored in the Supabase `contact_messages` table (tagged `website: "slavo.io"`), with on-screen success/error notifications.
+Fields: name, email, department, subject and message. The API accepts POST only, is rate limited (5 per 10 minutes), validates and bounds every field on the server (`lib/contact/parse.ts`), stores the message in the Supabase `contact_messages` table (tagged `website: "slavo.io"`) without reading it back, and never echoes input. On-screen success/error notifications.
 
 ---
 

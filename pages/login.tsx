@@ -21,6 +21,8 @@ const Test: NextPage = () => {
   // `?next=` is validated: only same-site paths, otherwise the homepage.
   const nextPath = safeReturnPath(router.query.next);
   const returnTo = nextPath === "/" ? undefined : nextPath;
+  // Set by /auth/callback and /auth/confirm when a sign-in or email link can't be used.
+  const linkFailed = router.query.error === "link";
 
   useEffect(() => {
     if (isAuth) router.replace(nextPath);
@@ -39,6 +41,11 @@ const Test: NextPage = () => {
         description="Login to your Slavo account to access mentorship and coding resources."
         noIndex
       />
+      {linkFailed && (
+        <p role="alert" className="mx-auto mt-6 max-w-md rounded-md border border-danger bg-white px-4 py-3 text-sm text-danger">
+          That sign-in link has expired or was already used. Sign in, or request a new link.
+        </p>
+      )}
       {!isResetPassword ? (
         isAccountCreated ? (
           <LoginForm

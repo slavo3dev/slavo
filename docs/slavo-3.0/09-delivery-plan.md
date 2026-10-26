@@ -88,7 +88,19 @@ Delivered (see [17](./17-phase-02a-database-readiness-report.md)):
 
 Nothing is stored in production; the gate stays blocked until the inventory, staging and restore rehearsal are done.
 
-**Next:** Phase 02B: cookie sessions, hardened routes and saved progress ([17 §12](./17-phase-02a-database-readiness-report.md#12-proposed-scope-for-phase-02b-cookie-sessions-hardened-routes-saved-progress)).
+## Phase 02B.1 — Authentication, database security and mobile-ready backend integration ✅ (in review)
+
+Delivered (see [18](./18-phase-02b1-implementation-report.md)):
+
+- `@supabase/ssr` cookie sessions with PKCE, `/auth/callback`, `/auth/confirm`, origin-checked sign-out, proxy refresh and a one-time move of existing sessions;
+- `requireLearner` (bearer first, no fallback, conflicts rejected, CSRF) on every learner route, with learner-scoped clients; public column lists; likes as rows; the contact route fixed;
+- migration 0400: viewer functions, the comment-notification trigger, the narrow issuer (`issue_plan`, `issue_session`) and no direct service-role writes on learning tables;
+- 10 two-account integration tests, 26 database tests, a backup and restore rehearsal, all on the local stack only;
+- the plan explains when the optional value log is left out; 24-minute sessions are recommended.
+
+Blocked: the production inventory and staging. The code and migrations 0200–0400 must ship together.
+
+**Next:** Phase 02B.2: `/api/v1/me/*` routes and saved progress, after the gate passes ([18 §14](./18-phase-02b1-implementation-report.md#14-next-phase-02b2-saved-progress-after-approval)).
 
 ## Phase 1 — End-to-end slice (session preview)
 

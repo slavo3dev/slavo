@@ -1,13 +1,15 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import supabase from "lib/supabase";
-import { getVerifiedUser, requireUser } from "lib/auth/server";
-import { sameEmail } from "lib/auth/email";
-import { cleanText, COMMENT_MAX, COMMENT_SERVER_COLUMNS, type CommentRow, toPublicComment } from "lib/porch/public";
+import { supabasePublic } from "lib/supabase/public";
+import { getRequestIdentity, requireLearner } from "lib/auth/server";
+import { supabaseAsLearner } from "lib/auth/requestIdentity.server";
+import { cleanIds, cleanText, COMMENT_MAX, PORCH_COMMENT_COLUMNS, type CommentRow, toPublicComment } from "lib/porch/public";
 
 /**
- * Shared comment API logic for Porch updates (`porch-comments`) and Free
- * Resources (`comments`). Reads are public but never return the author's
- * email; writes need a verified session; edits and deletes need ownership.
+ * Shared comment API logic for Porch updates (`porch-comments`) and Free Resources
+ * (`comments`), Phase 02B.1. Reads are public and carry no author; "is this mine" comes
+ * from the viewer's own database client. Writes run as the learner, so the database stamps
+ * the author and RLS allows edits and deletes only on their own comments (others: 404).
+ * A comment on a Porch update notifies its author through a database trigger.
  */
 
 type Table = "porch-comments" | "comments";
@@ -16,7 +18,6 @@ interface Options {
   table: Table;
   /** `comments.sourceId` is numeric; `porch-comments.sourceId` is a Porch `new_id`. */
   parseSourceId: (value: string) => string | number | null;
-  onCreated?: (args: { sourceId: string | number; actorEmail: string }) => Promise<void>;
   /** Columns to read. `comments` has no documented `created_at`. */
   columns?: string;
   orderBy?: string;
@@ -24,7 +25,7 @@ interface Options {
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
-export function createGetHandler({ table, parseSourceId, columns = COMMENT_SERVER_COLUMNS, orderBy = "created_at" }: Options) {
+export function createGetHandler({ table, parseSourceId, columns = PORCH_COMMENT_COLUMNS, orderBy = "created_at" }: Options) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== "GET") {
       res.setHeader("Allow", "GET");
@@ -33,28 +34,34 @@ export function createGetHandler({ table, parseSourceId, columns = COMMENT_SERVE
     const sourceId = parseSourceId(one(req.query.sourceId));
     if (sourceId === null) return res.status(400).json({ error: "sourceId is required" });
 
-    const [viewer, result] = await Promise.all([
-      getVerifiedUser(req),
-      supabase.from(table).select(columns).eq("sourceId", sourceId).order(orderBy, { ascending: true }),
+    const [identity, result] = await Promise.all([
+      getRequestIdentity(req),
+      supabasePublic.from(table).select(columns).eq("sourceId", sourceId).order(orderBy, { ascending: true }),
     ]);
-
     if (result.error) {
-      console.error(`Failed to fetch ${table}:`, result.error.message);
+      console.error(`Failed to fetch ${table}:`, result.error.code);
       return res.status(500).json({ error: "Failed to fetch comments" });
     }
-    return res.status(200).json(((result.data ?? []) as unknown as CommentRow[]).map((row) => toPublicComment(row, viewer?.email)));
+
+    // A rejected credential reads as a guest: the comments are public either way.
+    let mine = new Set<string>();
+    if (identity.status === "verified") {
+      const own = await supabaseAsLearner(identity.accessToken).rpc("my_comment_ids", { p_table: table, p_source_id: String(sourceId) });
+      if (!own.error) mine = new Set(((own.data ?? []) as (number | string)[]).map(String));
+    }
+    return res.status(200).json(((result.data ?? []) as unknown as CommentRow[]).map((row) => toPublicComment(row, mine.has(String(row.id)))));
   };
 }
 
-export function createWriteHandler({ table, parseSourceId, onCreated, columns = COMMENT_SERVER_COLUMNS }: Options) {
+export function createWriteHandler({ table, parseSourceId, columns = PORCH_COMMENT_COLUMNS }: Options) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!["POST", "PUT", "DELETE"].includes(req.method ?? "")) {
       res.setHeader("Allow", "POST, PUT, DELETE");
       return res.status(405).json({ message: "Method not allowed." });
     }
 
-    const user = await requireUser(req, res);
-    if (!user) return;
+    const learner = await requireLearner(req, res);
+    if (!learner) return;
 
     if (req.method === "POST") {
       const message = cleanText(req.body?.message, COMMENT_MAX);
@@ -62,67 +69,46 @@ export function createWriteHandler({ table, parseSourceId, onCreated, columns = 
       if (!message || sourceId === null) {
         return res.status(422).json({ message: "A comment and a source id are required." });
       }
-      const { data, error } = await supabase
-        .from(table)
-        .insert([{ message, userInfo: user.email, sourceId }])
-        .select(columns);
+      const { data, error } = await learner.db.from(table).insert([{ message, sourceId }]).select(columns);
       if (error || !data?.[0]) {
-        console.error(`Failed to insert into ${table}:`, error?.message);
+        console.error(`Failed to insert into ${table}:`, error?.code);
         return res.status(500).json({ message: "Failed to store the comment." });
       }
-      if (onCreated) {
-        try {
-          await onCreated({ sourceId, actorEmail: user.email });
-        } catch (notifyError) {
-          console.error("Comment saved, notification failed:", notifyError);
-        }
-      }
-      return res.status(202).json({ message: "Success! Comment stored.", payload: toPublicComment(data[0] as unknown as CommentRow, user.email) });
+      return res.status(202).json({ message: "Success! Comment stored.", payload: toPublicComment(data[0] as unknown as CommentRow, true) });
     }
 
-    const id = one(req.query.id);
+    const [id] = cleanIds([one(req.query.id)], 1);
     if (!id) return res.status(422).json({ message: "Comment id is required." });
-
-    const { data: existing, error: readError } = await supabase.from(table).select("id, userInfo").eq("id", id).maybeSingle();
-    if (readError) {
-      console.error(`Failed to read ${table}:`, readError.message);
-      return res.status(500).json({ message: "Failed to change the comment." });
-    }
-    if (!existing) return res.status(404).json({ message: "Comment not found." });
-    if (!sameEmail(existing.userInfo, user.email)) {
-      return res.status(403).json({ message: "You can only change your own comments." });
-    }
 
     if (req.method === "PUT") {
       const message = cleanText(req.body?.message, COMMENT_MAX);
       if (!message) return res.status(422).json({ message: "Message is required." });
-      const { data, error } = await supabase
-        .from(table)
-        .update({ message })
-        .eq("id", id)
-        .eq("userInfo", existing.userInfo)
-        .select(columns);
-      if (error || !data?.[0]) {
-        console.error(`Failed to update ${table}:`, error?.message);
+      const { data, error } = await learner.db.from(table).update({ message }).eq("id", id).select(columns);
+      if (error) {
+        console.error(`Failed to update ${table}:`, error.code);
         return res.status(500).json({ message: "Failed to update the comment." });
       }
-      return res.status(200).json({ message: "Success! Comment updated.", payload: toPublicComment(data[0] as unknown as CommentRow, user.email) });
+      if (!data?.length) return res.status(404).json({ message: "Comment not found." });
+      return res.status(200).json({ message: "Success! Comment updated.", payload: toPublicComment(data[0] as unknown as CommentRow, true) });
     }
 
-    const { error } = await supabase.from(table).delete().eq("id", id).eq("userInfo", existing.userInfo);
+    const { data, error } = await learner.db.from(table).delete().eq("id", id).select("id");
     if (error) {
-      console.error(`Failed to delete from ${table}:`, error.message);
+      console.error(`Failed to delete from ${table}:`, error.code);
       return res.status(500).json({ message: "Failed to delete the comment." });
     }
+    if (!data?.length) return res.status(404).json({ message: "Comment not found." });
     return res.status(200).json({ message: "Success! Comment deleted." });
   };
 }
 
-export const parsePorchSourceId = (value: string) => (value && value.length <= 64 ? value : null);
+export const parsePorchSourceId = (value: string) => {
+  const [id] = cleanIds([value], 1);
+  return id ?? null;
+};
 export const parseResourceSourceId = (value: string) => {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  const [id] = cleanIds([value], 1);
+  return id ?? null;
 };
 
-/** `comments` (Free Resources) columns as documented in docs/FEATURES.md §20. */
-export const RESOURCE_COMMENT_COLUMNS = "id, message, sourceId, userInfo";
+export { RESOURCE_COMMENT_COLUMNS } from "lib/porch/public";

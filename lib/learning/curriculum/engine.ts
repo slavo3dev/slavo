@@ -31,6 +31,7 @@ import type {
   PlanDay,
   PlanInput,
   PlanMonth,
+  OmittedProject,
   PlannedProject,
   PlannedSkill,
   PlanObjective,
@@ -45,7 +46,7 @@ import type {
   Treatment,
 } from "./types";
 
-export const ENGINE_VERSION = "engine.2026-12-21.1";
+export const ENGINE_VERSION = "engine.2026-12-21.2";
 
 export const REFLECTION_MINUTES = 5;
 export const SPACED_REVIEW_MINUTES = 5;
@@ -606,9 +607,21 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
 
   let { projects, monthUnits } = build(true);
   let result = schedule(input, monthUnits, endDate, rules);
+  let omittedProjects: OmittedProject[] = [];
   if (!result.ok && template.months.some((month) => month.project?.sessionsOnly || month.capstone?.sessionsOnly)) {
+    const withOptional = projects;
     ({ projects, monthUnits } = build(false));
     result = schedule(input, monthUnits, endDate, rules);
+    if (result.ok) {
+      omittedProjects = withOptional
+        .filter((project) => !projects.some((kept) => kept.id === project.id))
+        .map((project) => ({
+          id: project.id,
+          title: project.title,
+          month: project.month,
+          reason: `The optional project "${project.title}" is left out because it doesn't fit your study time. Choose longer sessions or more study days to include it.`,
+        }));
+    }
   }
   const boundaries = monthBoundaries(input.startDate, input.durationMonths);
   const studyDayCount = boundaries.reduce((sum, { start, end }) => {
@@ -717,6 +730,7 @@ function attempt(input: PlanInput): AttemptOk | AttemptFail {
       skills,
       deferred,
       projects,
+      ...(omittedProjects.length ? { omittedProjects } : {}),
       months,
       completion,
     },

@@ -98,7 +98,7 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 
 ## 4. API and database tests
 
-- [ ] Every mutation derives identity from the session; requests containing `user_id` or `email` are rejected or ignored.
+- [x] Every mutation derives identity from the session; requests containing `user_id` or `email` are rejected or ignored (02B.1: `requireLearner` on every legacy route; local stack).
 - [ ] User A can't read or write user B's profile, assessments, placements, plans, tasks, reflections, attempts, evidence, projects or exports (tested on disposable identities).
 - [ ] Anonymous users can read only published catalog rows.
 - [ ] `assessment_item_keys` aren't readable by `anon` or `authenticated`.
@@ -106,12 +106,14 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - [ ] Attempt + feedback + progress writes are transactional.
 - [x] Rate limits on assessment start, plan generation and PDF export (01C/01D, shared limiter).
 - [ ] `/api/me/*` completion and sync routes are idempotent by `clientEventId` and recompute completion from evidence ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built)).
-- [ ] Migrations apply and roll back cleanly on disposable Postgres and local Supabase.
+- [x] Migrations apply and roll back cleanly on disposable Postgres and local Supabase (local only; staging pending).
+- [x] Backup and restore reproduce rows, RLS, policies and grants (`scripts/db/backup-restore-local.sh`, local only).
+- [x] Cookie sessions: cross-site mutations refused, invalid or conflicting credentials never downgraded, sign-out isolated per browser (`yarn test:integration`, local only).
 - [ ] Backfill of `user_id` on `porch` and comments matches every row where `email` maps to a user; unmapped rows are reported, not guessed.
 
 ### 4.1 Database security suite (Phase 02A)
 
-`yarn test:db` ([`tests/db/security.test.ts`](../../tests/db/security.test.ts), 19 tests) runs against the **local disposable Supabase stack** by default, or a staging project with `SLAVO_DB_TARGET=staging` and its ref. It refuses the production URL and needs a fresh database (`supabase db reset`). It covers:
+`yarn test:db` ([`tests/db/security.test.ts`](../../tests/db/security.test.ts), 26 tests since 02B.1) runs against the **local disposable Supabase stack** by default, or a staging project with `SLAVO_DB_TARGET=staging` and its ref. It refuses the production URL and needs a fresh database (`supabase db reset`). It covers:
 
 - anonymous access and the grants catalog;
 - the legacy owner backfill (matched, unmatched and ambiguous emails);
@@ -121,7 +123,13 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - sync events, invalid and expired tokens;
 - compatibility: what the current app does that hardening refuses.
 
-[`scripts/db/rehearse-local.sh`](../../scripts/db/rehearse-local.sh) rehearses apply, roll back both migrations, re-apply, and re-test. **Report database results only for the environment they ran on**; a local pass is not a staging or production pass.
+- (02B.1) the issuer: service-role-only access, idempotency, the answer-key guard, dates outside the plan, supersede on a new revision; what the app does under the hardened schema.
+
+[`scripts/db/rehearse-local.sh`](../../scripts/db/rehearse-local.sh) rehearses apply, roll back 0400 and 0300, re-apply, and re-test. [`scripts/db/backup-restore-local.sh`](../../scripts/db/backup-restore-local.sh) dumps a seeded local database, restores it into a fresh one and compares fingerprints.
+
+### 4.2 Integration suite (Phase 02B.1)
+
+`yarn test:integration` ([`tests/integration/auth.spec.ts`](../../tests/integration/auth.spec.ts), 10 tests) and `yarn test:smoke` run a production build against the **local stack** on port 3100 (`scripts/test/local-app.mjs`, which refuses a non-local stack). Run `supabase db reset` first. It covers two accounts in two browsers: cookie sign-in, the legacy session move, isolation of posts, comments, likes, notifications and activity, the direct REST API, CSRF, credential rejection, sign-out isolation, proxy refresh, recovery and sign-up links (single use) and callback errors. **Report database results only for the environment they ran on**; a local pass is not a staging or production pass.
 
 ## 5. End-to-end persona journeys
 

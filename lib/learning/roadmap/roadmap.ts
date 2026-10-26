@@ -7,7 +7,7 @@ import type { Plan, PlanTask } from "../curriculum/types";
 import type { LessonSource } from "../microlearning/assemble";
 import { renderPdf, type PdfLine } from "./pdf";
 
-export const ROADMAP_VERSION = "roadmap.2026-12-21.1";
+export const ROADMAP_VERSION = "roadmap.2026-12-21.2";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAY: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
@@ -71,6 +71,7 @@ export function roadmapLines(plan: Plan, lessons: LessonSource): PdfLine[] {
     for (const requirement of project.requirements) item(`- ${requirement}`, 12);
     body(`Done when: ${project.completion.join("; ")}.`, 0, true);
   }
+  for (const project of plan.omittedProjects ?? []) body(`Left out: ${project.reason}`, 0, true);
 
   heading("Lesson availability");
   const written = plan.skills.filter((skill) => lessons.forSkill(skill.skillId)).length;

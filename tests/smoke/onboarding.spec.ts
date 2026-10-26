@@ -67,7 +67,7 @@ async function completeMayaOnboarding(page: Page, shotPrefix?: string) {
   await expect(page.getByRole("heading", { level: 1, name: "Your study time" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Tuesday" }).check();
   await page.getByRole("checkbox", { name: "Thursday" }).check();
-  await expect(page.getByRole("radio", { name: /^24 minutes · Skill Builder/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^24 minutes · Skill Builder \(recommended\)/ })).toBeChecked();
   for (const name of [/^12 minutes · Daily Focus/, /^45 minutes · Deep Learning/]) await expect(page.getByRole("radio", { name })).toBeEnabled();
   const estimate = page.getByRole("region", { name: "Estimated learning time" });
   await expect(estimate).toContainText("2 hours");

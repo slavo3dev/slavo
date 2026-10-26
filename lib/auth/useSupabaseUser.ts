@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import supabase from "lib/supabase";
+import supabase, { sessionReady } from "lib/supabase";
 
 /**
  * The signed-in Supabase user, kept in sync with auth changes. Shared by
@@ -16,8 +16,8 @@ export function useSupabaseUser() {
   useEffect(() => {
     let isMounted = true;
 
-    supabase.auth
-      .getSession()
+    sessionReady
+      .then(() => supabase.auth.getSession())
       .then(({ data }) => {
         if (!isMounted) return;
         setUserInfo(data.session?.user ?? null);

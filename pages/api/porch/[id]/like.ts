@@ -1,45 +1,23 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import supabase from "lib/supabase";
-import { requireUser } from "lib/auth/server";
-import { toPublicPorch, toggleLike } from "lib/porch/public";
+import { requireLearner } from "lib/auth/server";
+import { cleanIds } from "lib/porch/public";
+import { toggleLike } from "lib/likes/toggle";
 
-/**
- * Toggles the signed-in user's like on a Porch update.
- * Likes are still stored as an email array (schema change pending, see the
- * Phase 01A report); the server changes only the caller's own entry and
- * returns a count, never the list.
- */
+/** Toggles the signed-in learner's own like on a Porch update; returns the count and their state. */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ message: "Method not allowed." });
   }
 
-  const user = await requireUser(req, res);
-  if (!user) return;
+  const learner = await requireLearner(req, res);
+  if (!learner) return;
 
-  const id = typeof req.query.id === "string" ? req.query.id : "";
+  const [id] = cleanIds([req.query.id], 1);
   if (!id) return res.status(422).json({ message: "Update id is required." });
 
-  const { data: existing, error: readError } = await supabase
-    .from("porch")
-    .select("new_id, created_at, text, source, email, likes")
-    .eq("new_id", id)
-    .maybeSingle();
-
-  if (readError) {
-    console.error("Failed to read Porch likes:", readError.message);
-    return res.status(500).json({ message: "Failed to update likes." });
-  }
-  if (!existing) return res.status(404).json({ message: "Update not found." });
-
-  const likes = toggleLike(existing.likes, user.email);
-  const { error } = await supabase.from("porch").update({ likes }).eq("new_id", id);
-  if (error) {
-    console.error("Failed to update Porch likes:", error.message);
-    return res.status(500).json({ message: "Failed to update likes." });
-  }
-
-  const updated = toPublicPorch({ ...existing, likes }, user.email);
-  return res.status(200).json({ likesCount: updated.likesCount, likedByMe: updated.likedByMe });
+  const result = await toggleLike(learner.db, "porch", id);
+  if (result.status === "not_found") return res.status(404).json({ message: "Update not found." });
+  if (result.status === "error") return res.status(500).json({ message: "Failed to update likes." });
+  return res.status(200).json({ likesCount: result.likesCount, likedByMe: result.likedByMe });
 }

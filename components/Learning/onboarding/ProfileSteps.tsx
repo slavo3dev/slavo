@@ -252,7 +252,13 @@ export function ScheduleStep({ answers, errors, update, bounds }: StepProps & { 
         options={SESSION_MINUTES.map((minutes) => {
           const format = SESSION_FORMATS[minutes];
           const { learn, practice, recall, reflect } = format.allocation;
-          return { value: String(minutes), label: `${minutes} minutes · ${format.name}`, description: `${format.description} About ${learn} learn, ${practice} practice, ${recall} recall, ${reflect} reflect.` };
+          const note =
+            minutes === 24
+              ? " Recommended: enough time for full lessons and the projects."
+              : minutes === 12
+                ? " Fits the core curriculum; some tracks leave out optional skills or projects."
+                : "";
+          return { value: String(minutes), label: `${minutes} minutes · ${format.name}${minutes === 24 ? " (recommended)" : ""}`, description: `${format.description} About ${learn} learn, ${practice} practice, ${recall} recall, ${reflect} reflect.${note}` };
         })}
       />
       <Select

@@ -41,14 +41,16 @@ const resetForm = () => {
 
 		setReqStatus("pending");
 
-		const res: any = await saveContactData(data);
-
-		if (res.data.message === "Succesfuly Stored") {
-			setReqStatus("success");
-      resetForm();
-		} else {
+		try {
+			const res: any = await saveContactData(data);
+			if (res.data.message === "Succesfuly Stored") {
+				setReqStatus("success");
+				resetForm();
+			} else {
+				setReqStatus("error");
+			}
+		} catch {
 			setReqStatus("error");
-			// setReqError(null);
 		}
 	};
 

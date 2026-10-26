@@ -162,36 +162,19 @@ Each lesson has `review.offsets` (default `[2, 7, 21, 60]` days).
 
 ## 8. Authentication: cookie sessions and mobile
 
-**Today:**
+**Implemented in Phase 02B.1** ([18 §2–3](./18-phase-02b1-implementation-report.md#2-session-architecture)):
 
-- The browser keeps the Supabase session in local storage (`lib/supabase/index.ts`).
-- Pages Router API routes verify a bearer token (`lib/auth/server.ts`, `getVerifiedUser`).
-- The preview routes need no identity.
-
-**Prepared in Phase 02A:** [`lib/auth/requestIdentity.ts`](../../lib/auth/requestIdentity.ts) (`resolveRequestIdentity`, pure and unit-tested) and [`requestIdentity.server.ts`](../../lib/auth/requestIdentity.server.ts) (token verification, allowed origins, `supabaseAsLearner`). The rules:
-
-- an explicit bearer token is used first; if it is invalid or expired the request is **rejected**, never retried with the cookie session;
-- a bearer token and a cookie session for different users is a conflict and is rejected;
-- cookie-authenticated mutations must pass the origin check;
-- the cookie reader is added in 02B with `@supabase/ssr`.
-
-**Reviewed plan for Phase 2:**
-
-- **Web:** `@supabase/ssr` (approved, not yet installed) with HTTP-only cookies.
-  - Middleware refreshes the session for `/app/*` and `/start`.
-  - Route Handlers create a per-request server client from the cookies.
-  - Cookie-authenticated mutations require a same-origin check (`Origin`/`Sec-Fetch-Site`) or a CSRF token.
-- **Mobile (Expo):** the Supabase client stores the session in `expo-secure-store` and sends `Authorization: Bearer <access token>`. Cookies are not used on mobile.
-- **One server helper**, for example `getRequestUser(request)`:
-  1. accepts a bearer token first, then the cookie session (with no fallback when a supplied bearer token fails);
-  2. verifies it with Supabase Auth;
-  3. returns the user and a per-request client scoped to that user's JWT, so RLS applies the same way for both.
-
-  Bearer requests are not exposed to CSRF, so the origin check applies to cookie requests only.
-- **Compatibility:**
-  - the existing bearer routes keep working during the transition;
-  - none of this needs a second auth system or a mobile database;
-  - the service-role key is never used for learner reads.
+- **Web:** `@supabase/ssr`. The browser client keeps the session in the first-party cookie `sb-slavo-auth` (SameSite=Lax, Secure on HTTPS). It is **not HttpOnly** yet, because the legacy Pages Router screens use the browser client; revisit when they move to the App Router.
+  - PKCE sign-in; `/auth/callback` exchanges codes, `/auth/confirm` verifies email token hashes, `POST /auth/signout` is origin-checked.
+  - `proxy.ts` refreshes the session on page loads. API routes never refresh tokens.
+  - An old local-storage session moves into the cookie once, so existing learners stay signed in.
+- **One server helper:** `requireLearner(req, res)` (`lib/auth/server.ts`) over `resolveRequestIdentity`:
+  1. a bearer token first; if it is invalid or expired the request is **rejected**, never retried with the cookie;
+  2. a bearer token and a cookie for a different user, or a corrupt cookie, is a conflict and is rejected;
+  3. cookie-authenticated mutations need the site's own origin (or `Sec-Fetch-Site: same-origin`); bearer requests are exempt;
+  4. it returns the user and `supabaseAsLearner(token)`, so RLS applies the same way for web and mobile.
+- **Mobile (Expo, not built):** the Supabase client stores the session in `expo-secure-store` and sends `Authorization: Bearer <access token>`. Cookies are not used on mobile.
+- **Compatibility:** no second auth system, no mobile database; the service-role key is never used for learner reads or writes. Only the issuer (`lib/learning/persistence/issuer.server.ts`) holds it, and it can only call `issue_plan` and `issue_session`.
 
 ## 9. React Native and Expo client (not built)
 

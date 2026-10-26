@@ -51,3 +51,17 @@ export function loginHref(path: string): string {
 export function absoluteReturnUrl(path: string, origin: string): string {
   return new URL(safeReturnPath(path), origin).toString();
 }
+
+/**
+ * Where Supabase Auth sends the browser back after GitHub sign-in or an email link (PKCE):
+ * `/auth/callback`, which exchanges the code for the session cookie, then goes to `next`
+ * (validated again on the server). `type=recovery` lands on the new-password form.
+ * The URL must be on the Supabase project's redirect allow-list.
+ */
+export function authCallbackUrl(origin: string, next?: string, type?: "recovery"): string {
+  const url = new URL("/auth/callback", origin);
+  const safe = safeReturnPath(next ?? "", "");
+  if (safe && safe !== DEFAULT_RETURN_PATH) url.searchParams.set("next", safe);
+  if (type) url.searchParams.set("type", type);
+  return url.toString();
+}

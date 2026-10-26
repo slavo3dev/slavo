@@ -247,8 +247,17 @@ export interface Plan {
   skills: PlannedSkill[];
   deferred: DeferredSkill[];
   projects: PlannedProject[];
+  /** Optional projects left out so the plan fits, with a learner-facing reason. Absent when none were left out. */
+  omittedProjects?: OmittedProject[];
   months: PlanMonth[];
   completion: string[];
+}
+
+export interface OmittedProject {
+  id: string;
+  title: string;
+  month: number;
+  reason: string;
 }
 
 export type FitOption =

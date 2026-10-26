@@ -2,8 +2,8 @@
 import type { NextPage, GetStaticProps } from "next";
 import { HeadBasePage, LearningSources } from "../components";
 import { Source } from "@/Types/FreeReSources";
-import supabase from "lib/supabase";
-import { toPublicSource } from "lib/sources/public";
+import { supabasePublic } from "lib/supabase/public";
+import { SOURCE_PUBLIC_COLUMNS, toPublicSource } from "lib/sources/public";
 
 
 type FreeSourceProps = {
@@ -26,9 +26,9 @@ const FreeSource: NextPage<FreeSourceProps> = ( { sources }: any ) => {
 
 export const getStaticProps: GetStaticProps = async () => {
 
-	const { data: sources, error } = await supabase
+	const { data: sources, error } = await supabasePublic
 		.from("sources")
-		.select("*")
+		.select(SOURCE_PUBLIC_COLUMNS)
 		.order("like", { ascending: false });
 
 	if (error) {
@@ -41,9 +41,8 @@ export const getStaticProps: GetStaticProps = async () => {
 		};
 	}
 
-	// Submitter emails and the list of people who liked each entry stay on the
-	// server: the page gets a like count only (signed-in viewers fetch their own
-	// "liked" state from /api/sources/viewer).
+	// Display columns and the like count only: submitters and likers stay in the
+	// database (signed-in viewers fetch their own "liked" state from /api/sources/viewer).
 	return {
 		props: {
 			sources: (sources ?? []).map((row) => toPublicSource(row)),

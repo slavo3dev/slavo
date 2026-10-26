@@ -457,6 +457,12 @@ function PlanBody({ plan, props }: { plan: Plan; props: PlanViewProps }) {
             </li>
           ))}
         </ul>
+        {plan.omittedProjects?.map((project) => (
+          <p key={project.id} className="mt-5 rounded-md border border-border bg-tint p-3 text-sm text-secondary">
+            <span className="font-semibold text-primary">Left out: </span>
+            {project.reason}
+          </p>
+        ))}
       </Section>
 
       <Section id="why-heading" title="Why each skill is in your plan" icon={<Lightbulb className="h-5 w-5 text-accent" aria-hidden="true" />}>

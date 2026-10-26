@@ -2,7 +2,7 @@ import { useState, useRef, FC } from "react";
 import supabase from "lib/supabase";
 import { useRouter } from "next/navigation";
 import { ErrorAlertMsg } from "@/components/Alerts";
-import { absoluteReturnUrl, safeReturnPath } from "@/lib/auth/returnPath";
+import { authCallbackUrl, safeReturnPath } from "@/lib/auth/returnPath";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 
 interface LoginProps {
@@ -38,8 +38,7 @@ export const LoginForm: FC<LoginProps>= ( { signIn, resetPassword, returnTo, onS
 			} else if (returnTo) {
 				router.push(safeReturnPath(returnTo));
 			} else {
-				const redirectUrl = process.env.NEXT_PUBLIC_LOCAL_HOST_URL || '/'
-                router.push(redirectUrl);
+				router.push("/");
 			}
 		} catch (error) {
 			console.log(error);
@@ -48,11 +47,10 @@ export const LoginForm: FC<LoginProps>= ( { signIn, resetPassword, returnTo, onS
 
 	const signInWithGitHub = async () => {
         try {
-            // With a return path, come back to that same-site page. Supabase only
-            // honours redirect URLs on its allow list; otherwise it uses the Site URL.
-            const redirectUrl = returnTo
-                ? absoluteReturnUrl(returnTo, window.location.origin)
-                : process.env.NEXT_PUBLIC_LOCAL_HOST_URL;
+            // PKCE: GitHub returns to /auth/callback, which sets the session cookie and
+            // then opens the same-site return path. The callback URL must be on the
+            // Supabase project's redirect allow-list.
+            const redirectUrl = authCallbackUrl(window.location.origin, returnTo);
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: 'github', 
                 options: {
@@ -78,11 +76,11 @@ export const LoginForm: FC<LoginProps>= ( { signIn, resetPassword, returnTo, onS
 								<form action="#" method="POST" className="mt-12">
 									<div className="space-y-4">
 										<div>
-											<label  className="text-base font-medium text-primary font-pj"> Email </label>
+											<label htmlFor="login-email" className="text-base font-medium text-primary font-pj"> Email </label>
 											<div className="mt-2.5">
 												<input
 													ref={userEmailRef}
-													type="email" name="" id="" placeholder="Email address" className="block w-full px-4 py-4 text-primary placeholder-muted bg-white border border-muted rounded-xl focus:border-primary focus:ring-functional caret-primary" />
+													type="email" name="email" id="login-email" autoComplete="email" placeholder="Email address" className="block w-full px-4 py-4 text-primary placeholder-muted bg-white border border-muted rounded-xl focus:border-primary focus:ring-functional caret-primary" />
 											</div>
 										</div>
 

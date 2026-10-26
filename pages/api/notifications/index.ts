@@ -1,6 +1,5 @@
-import { NextApiRequest, NextApiResponse } from "next";
-import supabaseAdmin from "@/lib/supabase/supabaseAdmin";
-import { requireUser } from "lib/auth/server";
+import type { NextApiRequest, NextApiResponse } from "next";
+import { requireLearner } from "lib/auth/server";
 
 const NOTIFICATION_COLUMNS = "id, type, source_id, message, is_read, created_at";
 
@@ -11,32 +10,23 @@ function publicMessage(type: string | null, message: string | null) {
 }
 
 /**
- * The signed-in user's latest notifications. The recipient comes from the
- * verified session; the old `?email=` parameter is ignored. Actor emails are
- * never returned.
+ * The signed-in learner's latest notifications, read with their own database client: RLS
+ * returns only rows addressed to them. Actor details are never returned.
  */
-const handler = async (req: NextApiRequest, res: NextApiResponse) => {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ message: "Method not allowed." });
   }
 
-  const user = await requireUser(req, res);
-  if (!user) return;
+  const learner = await requireLearner(req, res);
+  if (!learner) return;
 
-  const { data, error } = await supabaseAdmin
-    .from("notifications")
-    .select(NOTIFICATION_COLUMNS)
-    .eq("recipient_email", user.email)
-    .order("created_at", { ascending: false })
-    .limit(20);
-
+  const { data, error } = await learner.db.from("notifications").select(NOTIFICATION_COLUMNS).order("created_at", { ascending: false }).limit(20);
   if (error) {
-    console.error("Failed to fetch notifications:", error.message);
+    console.error("Failed to fetch notifications:", error.code);
     return res.status(500).json({ message: "Failed to fetch notifications." });
   }
 
   return res.status(200).json((data ?? []).map((row) => ({ ...row, message: publicMessage(row.type, row.message) })));
-};
-
-export default handler;
+}

@@ -275,6 +275,7 @@ describe("filling light days and fitting lesson sections (engine.2026-12-21.1)",
 
   it("leaves the value log out instead of making the default AI From Zero schedule not fit", () => {
     let withLog = 0;
+    let omittedSeen = 0;
     for (let offset = 0; offset < 28; offset += 1) {
       const outcome = generatePlan(input({ trackId: "ai-from-zero", durationMonths: 3, sessionMinutes: 24, studyDays: ["mon", "wed", "fri"], startDate: addDaysIso("2026-12-21", offset) }));
       expect(outcome.fits).toBe(true);
@@ -282,8 +283,16 @@ describe("filling light days and fitting lesson sections (engine.2026-12-21.1)",
       const planned = outcome.plan.projects.some((project) => project.id === "afz-value-log");
       expect(allTasks(outcome.plan).some((task) => task.projectId === "afz-value-log")).toBe(planned);
       if (planned) withLog += 1;
+      // When the log is left out, the plan says so and why; when it is in, there is no note.
+      const omitted = outcome.plan.omittedProjects ?? [];
+      expect(omitted.map((project) => project.id)).toEqual(planned ? [] : ["afz-value-log"]);
+      if (!planned) {
+        omittedSeen += 1;
+        expect(omitted[0].reason).toMatch(/optional project .* left out because it doesn't fit your study time/);
+      }
     }
     expect(withLog).toBeGreaterThan(0);
+    expect(omittedSeen).toBeGreaterThan(0);
   });
 });
 

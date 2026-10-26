@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import supabase from "lib/supabase";
-import { PORCH_SERVER_COLUMNS, toPublicPorch } from "lib/porch/public";
+import { supabasePublic } from "lib/supabase/public";
+import { PORCH_PUBLIC_COLUMNS, toPublicPorch } from "lib/porch/public";
 
 const MAX_LIMIT = 100;
 
@@ -9,7 +9,7 @@ function intParam(value: string | string[] | undefined, fallback: number, max: n
   return Number.isInteger(parsed) && parsed >= 0 ? Math.min(parsed, max) : fallback;
 }
 
-/** Public Porch feed: display fields and like counts only, never emails. */
+/** Public Porch feed: display fields and like counts only (the database grants nothing else). */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -19,14 +19,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const offset = intParam(req.query.offset, 0, 100_000);
   const limit = intParam(req.query.limit, MAX_LIMIT, MAX_LIMIT) || MAX_LIMIT;
 
-  const { data, error } = await supabase
+  const { data, error } = await supabasePublic
     .from("porch")
-    .select(PORCH_SERVER_COLUMNS)
+    .select(PORCH_PUBLIC_COLUMNS)
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
   if (error) {
-    console.error("Failed to load Porch feed:", error.message);
+    console.error("Failed to load Porch feed:", error.code);
     return res.status(500).json({ message: "Failed to load updates." });
   }
 

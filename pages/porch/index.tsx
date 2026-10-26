@@ -2,7 +2,7 @@ import { GetStaticProps, NextPage } from "next";
 import { useState, useCallback } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
 
-import supabase from "../../lib/supabase";
+import { supabasePublic } from "lib/supabase/public";
 import { Loader } from "@/components/ui/Loader";
 import {
   HeadBasePage,
@@ -11,7 +11,7 @@ import {
   PorchForm,
 } from "@components";
 import { PorchType } from "@/Types/PorchTypes";
-import { PORCH_SERVER_COLUMNS, toPublicPorch } from "lib/porch/public";
+import { PORCH_PUBLIC_COLUMNS, toPublicPorch } from "lib/porch/public";
 
 const InfiniteScrollComponent = InfiniteScroll as any;
 
@@ -100,11 +100,10 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
 export default PorchPage;
 
 export const getStaticProps: GetStaticProps = async () => {
-  // Read on the server and map to the public shape, so the static page data
-  // (embedded in the HTML) carries no author emails or like lists.
-  const { data: porchs, error } = await supabase
+  // Public display columns only (the database grants nothing else to anon).
+  const { data: porchs, error } = await supabasePublic
     .from("porch")
-    .select(PORCH_SERVER_COLUMNS)
+    .select(PORCH_PUBLIC_COLUMNS)
     .order("created_at", { ascending: false })
     .limit(PAGE_SIZE);
 

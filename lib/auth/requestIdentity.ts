@@ -1,9 +1,10 @@
 /**
- * One verified request identity for web and mobile (Phase 02A foundation; wired into routes
- * in Phase 02B).
+ * One verified request identity for web and mobile (Phase 02A foundation; every API route
+ * uses it from Phase 02B.1, through lib/auth/server.ts).
  *
  * - Mobile (and today's Pages Router routes) send `Authorization: Bearer <access token>`.
- * - The web app, once on @supabase/ssr, sends an HTTP-only cookie session.
+ * - The web app sends its @supabase/ssr cookie session (and, from `authFetch`, the same token
+ *   as a bearer).
  *
  * Rules:
  * 1. An explicit bearer token decides. If it's malformed, invalid or expired, the request is
@@ -30,10 +31,7 @@ export type TokenCheck = { ok: true; user: VerifiedUser } | { ok: false; reason:
 export interface IdentityDeps {
   /** Verifies an access token with Supabase Auth. */
   verifyAccessToken: (token: string) => Promise<TokenCheck>;
-  /**
-   * Reads the access token from the cookie session (Phase 02B: @supabase/ssr). Until then
-   * it's absent, and cookies are never used for identity.
-   */
+  /** Reads the access token from the cookie session (`lib/auth/cookieSession.ts`). */
   readCookieSession?: (cookieHeader: string) => Promise<{ accessToken: string } | null>;
   /** Origins allowed to make cookie-authenticated mutations, such as "https://slavo.io". */
   allowedOrigins: readonly string[];
@@ -71,10 +69,24 @@ function parseBearer(value: string | string[]): string | null {
   return match ? match[1] : null;
 }
 
-function originAllowed(request: IdentityRequest, allowed: readonly string[]): boolean {
-  const origin = request.header("origin");
-  if (typeof origin === "string" && origin) return allowed.includes(origin.replace(/\/$/, ""));
-  // No Origin header: accept only when the browser says the request is same-origin.
+const single = (value: string | string[] | null | undefined): string | null => (typeof value === "string" && value ? value : null);
+
+/**
+ * A cookie mutation is allowed from a listed origin, or from the request's own host (the
+ * browser sets both `Origin` and `Host`, and a cross-site page can't forge either). With no
+ * `Origin`, only `Sec-Fetch-Site: same-origin` is accepted.
+ */
+export function originAllowed(request: IdentityRequest, allowed: readonly string[]): boolean {
+  const origin = single(request.header("origin"));
+  if (origin) {
+    if (allowed.includes(origin.replace(/\/$/, ""))) return true;
+    const host = single(request.header("x-forwarded-host"))?.split(",")[0].trim() ?? single(request.header("host"));
+    try {
+      return Boolean(host) && origin !== "null" && new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  }
   return request.header("sec-fetch-site") === "same-origin";
 }
 
@@ -88,7 +100,8 @@ export async function resolveRequestIdentity(request: IdentityRequest, deps: Ide
     if (!token) return reject("malformed_authorization");
     const bearer = await deps.verifyAccessToken(token);
     if (!bearer.ok) return reject(bearer.reason === "expired" ? "expired_token" : "invalid_token");
-    if (cookieSession) {
+    // The web app sends its cookie session's own token as the bearer: nothing more to check.
+    if (cookieSession && cookieSession.accessToken !== token) {
       const cookie = await deps.verifyAccessToken(cookieSession.accessToken);
       if (!cookie.ok || cookie.user.id !== bearer.user.id) return reject("conflicting_credentials");
     }

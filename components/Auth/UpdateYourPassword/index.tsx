@@ -18,16 +18,25 @@ export const UpdateYourPassword: FC = () =>
 
 	const updateUserPassword = async () => {
 		try {
+			setPasswordError(undefined);
+			const { data: current } = await supabase.auth.getSession();
+			if (!current.session) {
+				// The reset link signs the learner in through /auth/callback; without that session there's nothing to update.
+				setPasswordError("This reset link has expired or was already used. Request a new one from the sign-in page.");
+				return;
+			}
 			const { data, error } = await supabase.auth.updateUser({
 				password: newPassword,
 			} );
-			
+			if (error) {
+				setPasswordError(error.message);
+				return;
+			}
 			if ( data?.user?.email ) {
 				router.push("/");
 			}
-			if (error) throw error;
-		} catch (err) {
-			console.log(err);
+		} catch {
+			setPasswordError("Your password wasn't changed. Please try again.");
 		}
 	};
     

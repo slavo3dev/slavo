@@ -1,5 +1,6 @@
 import { FC } from "react";
 import supabase from "lib/supabase";
+import { authCallbackUrl } from "@/lib/auth/returnPath";
 import { useState } from "react";
 import { useRouter } from "next/router";
 
@@ -33,7 +34,8 @@ export const ResetPassword: FC<ResetPasswordProps> = ( { resetPassword, onClose 
 
 		try {
 			const {error} = await supabase.auth.resetPasswordForEmail( email, {
-				redirectTo: "https://slavo.io/update-password"
+				// The email link returns through /auth/callback, which opens the new-password form signed in.
+				redirectTo: authCallbackUrl(window.location.origin, undefined, "recovery"),
 			});
 			//handlePasswordReset();
 

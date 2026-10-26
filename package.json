@@ -9,14 +9,16 @@
     "lint": "eslint . --ext .js,.ts,.tsx",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:smoke": "playwright test",
+    "test:smoke": "playwright test --project=smoke",
     "postbuild": "next-sitemap",
-    "test:db": "vitest run --config vitest.db.config.ts"
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "test:integration": "playwright test --project=integration"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
     "@next/third-parties": "^14.2.3",
     "@stripe/stripe-js": "^7.0.0",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.1.1",
     "@vercel/speed-insights": "^1.0.12",
     "animate.css": "^4.1.1",

@@ -103,7 +103,17 @@ Rules the schema enforces:
 - **Owner binding.** `user_id` is stamped from `auth.uid()` by a trigger, never taken from the request. Child rows use composite `(parent_id, user_id)` foreign keys, so a row can't point at another learner's parent.
 - **History is preserved.** Revisions, check results and completion events are append-only (an update trigger refuses changes). Account deletion cascades.
 - **Completion is verified, not claimed.** `complete_session(session_id, client_event_id)` takes no done flag, score or duration. It checks the issued session's requirements against the recorded check results, exercise evidence and reflection, then writes the completion event and review schedule in one transaction. Repeating the same `client_event_id` returns the first result.
-- **Issuance is server-side.** Sessions, revisions and check keys are written by the server issuer (decision pending, [17 §4.3](./17-phase-02a-database-readiness-report.md)); ordinary learner operations never use the service role.
+- **Issuance is server-side.** Sessions, revisions and check keys are written only by the server issuer (approved; migration 0400, below); ordinary learner operations never use the service role.
+
+### 3.3 Auth integration and the issuer (Phase 02B.1 migration 0400)
+
+[`supabase/migrations/20261221000400_auth_integration.sql`](../../supabase/migrations/20261221000400_auth_integration.sql) (rollback in [`supabase/rollback/`](../../supabase/rollback/20261221000400_auth_integration.down.sql)), local stack only:
+
+- `my_porch_posts()` and `my_comment_ids(table, source)`: return the caller's own IDs without exposing `user_id`;
+- trigger `porch_comments_notify`: a comment on someone else's post creates their notification;
+- `issue_plan(...)`: a new revision for the same track, or archives the old plan; supersedes sessions from `effective_from`, never completed history;
+- `issue_session(...)`: idempotent per revision and date; only inside an active plan's current revision; stores answer keys and refuses a changed key without a lesson version bump;
+- both functions are executable by `service_role` only, and `service_role` loses insert, update, delete and truncate on all 14 learning tables.
 
 ## 4. How the signals map
 

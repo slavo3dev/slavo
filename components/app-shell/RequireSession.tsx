@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import UserInfoContext from "context/UserInfoContext";
 import { loginHref } from "lib/auth/returnPath";
 import { LoadingStatus, Skeleton } from "@/components/ui";
-import supabase from "lib/supabase";
+import supabase, { sessionReady } from "lib/supabase";
 
 /**
  * Client-side gate for workspace routes. The Supabase session lives in the
@@ -21,7 +21,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    sessionReady.then(() => supabase.auth.getSession()).then(({ data }) => {
       if (!active) return;
       if (!data.session) router.replace(loginHref(pathname));
       else setChecked(true);

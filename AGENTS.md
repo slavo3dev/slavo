@@ -52,6 +52,11 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - `/api/v1/me/*` routes get the learner from `resolveRequestIdentity` (`lib/auth/requestIdentity.ts`): bearer token first, never a cookie fallback when a supplied bearer token is invalid, conflicting credentials rejected, and an origin check on cookie mutations.
   - They use `supabaseAsLearner` (`lib/auth/requestIdentity.server.ts`), so RLS enforces ownership. Never use the service role for ordinary learner operations.
   - Request and response shapes live in `lib/learning/api/contracts.ts`. Change it additively; a breaking change needs a new version.
+- **Sessions and learner routes** ([18](docs/slavo-3.0/18-phase-02b1-implementation-report.md)).
+  - The web session is the `@supabase/ssr` cookie `sb-slavo-auth`. Sign-in links finish on the server: `/auth/callback` and `/auth/confirm`. Sign-out is `POST /auth/signout`, which is origin-checked. Only `proxy.ts` refreshes sessions; API routes never do.
+  - Every Pages Router learner route calls `requireLearner(req, res)` (`lib/auth/server.ts`) and writes with the client it returns. Public reads use `supabasePublic` and the public column lists (`PORCH_PUBLIC_COLUMNS`, `SOURCE_PUBLIC_COLUMNS`); never select emails, `user_id` or like lists for a browser.
+  - **The issuer** (`lib/learning/persistence/issuer.server.ts`) is the only code that may use the service role for learning records. It may only call `issue_plan` and `issue_session`. Nothing else gets learning-table writes.
+  - The route code requires migrations 0200–0400. Code and migrations ship together, never one without the other.
 - **One curriculum engine.** Web and mobile call the same server APIs ([15](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)). Never add a second engine or a mobile-specific database.
 
 ## 3. Design tokens
@@ -115,7 +120,7 @@ Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment
 
 | Changing… | Bump |
 |---|---|
-| Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`; currently `engine.2026-12-21.1`) |
+| Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`; currently `engine.2026-12-21.2`) |
 | A template | its `version` (`templates.ts`) |
 | The skill graph (minutes, prerequisites, resources) | `SKILL_GRAPH_VERSION` |
 | A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` |
@@ -132,17 +137,19 @@ Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment
 
 ## 7. Required testing
 
-Run all five before handing work back, and report the real results:
+Run all of these before handing work back, and report the real results:
 
 ```bash
 yarn typecheck
 yarn lint          # 0 errors; don't add warnings
 yarn test          # Vitest unit tests
 yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites it)
-yarn test:smoke    # Playwright against the production build on port 3100
+yarn test:smoke    # Playwright: production build on port 3100 against the local Supabase stack
+yarn test:integration  # two-account auth, isolation and CSRF tests (local stack)
 ```
 
-- Database changes also need `yarn test:db` (local stack or staging; see §4).
+- Smoke and integration tests need the local stack running (`supabase start`) and a fresh database (`supabase db reset`). `scripts/test/local-app.mjs` builds and serves the app against it and refuses any non-local stack. They overwrite `.next`.
+- Database changes also need `yarn test:db` (local stack or staging; see §4), `scripts/db/rehearse-local.sh` and `scripts/db/backup-restore-local.sh`.
 - Smoke tests clear `test-results/` on each run. Copy screenshots into `docs/slavo-3.0/screenshots/<phase>/` before re-running.
 - New engine behaviour needs unit or property tests:
   - capacity;

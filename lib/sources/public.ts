@@ -1,10 +1,8 @@
-import { sameEmail } from "../auth/email";
-import { likeList } from "../porch/public";
-
 /**
- * What the browser may see about a Free Resources entry. The submitter's
- * email and the list of people who liked it stay on the server; viewers get a
- * count and, when signed in, whether they liked it themselves.
+ * What the browser may see about a Free Resources entry (Phase 02B.1, hardened schema). The
+ * submitter and the people who liked it stay in the database, which grants only these
+ * display columns; the like count (`like`) is kept by the database from `source_likes`.
+ * A signed-in viewer learns only whether they liked it themselves.
  */
 export interface PublicSource {
   id: number;
@@ -15,24 +13,25 @@ export interface PublicSource {
   likedByMe: boolean;
 }
 
+export const SOURCE_PUBLIC_COLUMNS = "id, created_at, text, source, category, like";
+
 interface SourceRow {
   id: number | string;
   text?: string | null;
   source?: string | null;
   category?: string | null;
-  likes?: unknown;
+  like?: number | null;
 }
 
 export const SOURCE_PUBLIC_KEYS = ["id", "text", "source", "category", "likesCount", "likedByMe"] as const;
 
-export function toPublicSource(row: SourceRow, viewerEmail?: string | null): PublicSource {
-  const likes = likeList(row.likes);
+export function toPublicSource(row: SourceRow, likedByMe = false): PublicSource {
   return {
     id: Number(row.id),
     text: row.text ?? "",
     source: row.source ?? "",
     category: row.category ?? null,
-    likesCount: likes.length,
-    likedByMe: !!viewerEmail && likes.some((email) => sameEmail(email, viewerEmail)),
+    likesCount: Math.max(0, Number(row.like ?? 0)),
+    likedByMe,
   };
 }

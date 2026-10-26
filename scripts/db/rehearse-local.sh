@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Phase 02A: migration, rollback and recovery rehearsal on the LOCAL disposable stack only.
+# Phases 02A–02B.1: migration, rollback and recovery rehearsal on the LOCAL disposable stack only.
 # Never points at staging or production: it uses the slavo-local Docker container directly.
 #
-#   1. fresh database: baseline + hardening + learning foundation + synthetic seed
+#   1. fresh database: baseline + hardening + learning foundation + auth integration + synthetic seed
 #   2. security suite (yarn test:db)
-#   3. roll back the learning foundation: learning tables gone, legacy data intact
+#   3. roll back the auth integration and the learning foundation: learning tables gone, legacy data intact
 #   4. roll back the hardening: pre-hardening access restored, backfilled data kept
-#   5. re-apply both migrations (supabase migration up): hardened again, data intact
+#   5. re-apply the three migrations (supabase migration up): hardened again, data intact
 #   6. reset and run the security suite again
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -21,7 +21,7 @@ LEGACY_COUNTS="select (select count(*) from public.porch)||','||(select count(*)
 
 step "1. Fresh database"
 supabase db reset > /dev/null 2>&1
-expect "three Phase 02A migrations recorded" "$(psql_c "select count(*) from supabase_migrations.schema_migrations where version like '20261221%'")" "3"
+expect "four migrations recorded" "$(psql_c "select count(*) from supabase_migrations.schema_migrations where version like '20261221%'")" "4"
 SEEDED=$(psql_c "$LEGACY_COUNTS")
 echo "legacy rows (porch, porch-comments, comments, sources, contact): $SEEDED"
 
@@ -31,7 +31,9 @@ psql_c "select * from private.backfill_legacy_owners()" > /dev/null
 LINKED=$(psql_c "select count(*) from public.porch where user_id is not null")
 AFTER_SUITE=$(psql_c "$LEGACY_COUNTS")
 
-step "3. Roll back the learning foundation"
+step "3. Roll back the auth integration and the learning foundation"
+psql_f supabase/rollback/20261221000400_auth_integration.down.sql
+expect "issuer functions removed" "$(psql_c "select count(*) from pg_proc where proname in ('issue_plan','issue_session','my_porch_posts')")" "0"
 psql_f supabase/rollback/20261221000300_learning_foundation.down.sql
 expect "learning tables removed" "$(psql_c "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('learning_plans','scheduled_sessions','completion_events')")" "0"
 expect "legacy rows untouched" "$(psql_c "$LEGACY_COUNTS")" "$AFTER_SUITE"
@@ -43,9 +45,10 @@ expect "RLS off again on porch" "$(psql_c "select relrowsecurity from pg_class w
 expect "backfilled owners kept" "$(psql_c "select count(*) from public.porch where user_id is not null")" "$LINKED"
 expect "legacy rows untouched" "$(psql_c "$LEGACY_COUNTS")" "$AFTER_SUITE"
 
-step "5. Re-apply both migrations"
+step "5. Re-apply the three migrations"
 supabase migration up --local > /dev/null 2>&1
-expect "three Phase 02A migrations recorded" "$(psql_c "select count(*) from supabase_migrations.schema_migrations where version like '20261221%'")" "3"
+expect "four migrations recorded" "$(psql_c "select count(*) from supabase_migrations.schema_migrations where version like '20261221%'")" "4"
+expect "issuer functions back, service role only" "$(psql_c "select has_function_privilege('authenticated', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')||','||has_function_privilege('service_role', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')")" "false,true"
 expect "email hidden from anon again" "$(psql_c "select has_column_privilege('anon', 'public.porch', 'email', 'SELECT')")" "f"
 expect "RLS on again on porch" "$(psql_c "select relrowsecurity from pg_class where oid = 'public.porch'::regclass")" "t"
 expect "learning tables back" "$(psql_c "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('learning_plans','scheduled_sessions','completion_events')")" "3"

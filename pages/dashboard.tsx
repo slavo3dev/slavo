@@ -6,7 +6,6 @@ import {
   ChangeEvent,
 } from "react";
 import UserInfoContext from "@/context/UserInfoContext";
-import supabase from "@/lib/supabase";
 import { NextPage } from "next";
 import { HeadBasePage, Calendar } from "@components";
 import { LearnerOverview } from "components/Learning/LearnerOverview";
@@ -144,22 +143,13 @@ const Dashboard: NextPage = () => {
     if (!userInfo?.email) return;
 
     try {
-      const response = await authFetch("/api/getUserActivity");
-      const { userActivityData } = await response.json();
-
-      if (userActivityData) {
-        await authFetch("/api/updateUserActivity", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ weekly_goal: selectedGoal }),
-        });
-      } else {
-        await supabase
-          .from("user_activity")
-          .insert([
-            { user_email: userInfo.email, weekly_goal: selectedGoal },
-          ]);
-      }
+      // Creates the learner's activity row on first use; the server stamps the owner.
+      const response = await authFetch("/api/updateUserActivity", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ weekly_goal: selectedGoal }),
+      });
+      if (!response.ok) throw new Error(`Saving the goal failed (${response.status})`);
 
       setWeeklyGoal(selectedGoal);
       setNotification("✅ Weekly goal updated!");

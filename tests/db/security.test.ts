@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { dbEnv } from "./env";
 
 /**
- * Phase 02A database security tests. They run against the local disposable stack or an
+ * Database security tests (Phase 02A, extended in 02B.1). They run against the local disposable stack or an
  * explicitly named staging project (see env.ts), through the real Supabase API (PostgREST
  * and Auth), as anon, as two signed-in learners and as the server's service role.
  * Synthetic accounts only (example.test).
@@ -183,9 +183,10 @@ describe("cross-account access to legacy tables", () => {
     expect((await ana.client.from("profile").select("stripe_customer")).error?.code).toBe("42501");
     expect((await ana.client.from("profile").update({ is_subscribed: false }).eq("id", ana.id)).error?.code).toBe("42501");
     expect((await ben.client.from("profile").select("id").eq("id", ana.id)).data).toHaveLength(0);
-    expect((await ana.client.from("notifications").select("id, message")).data?.length).toBe(1);
+    // The seeded legacy notification, plus any the comment trigger (migration 0400) created for ana's posts.
+    expect((await ana.client.from("notifications").select("id, message")).data?.length).toBeGreaterThanOrEqual(1);
     expect((await ben.client.from("notifications").select("id")).data).toHaveLength(0);
-    const note = must((await ana.client.from("notifications").select("id").single()).data);
+    const note = must((await ana.client.from("notifications").select("id").limit(1).single()).data);
     expect((await ben.client.from("notifications").update({ is_read: true }).eq("id", note.id).select("id")).data ?? []).toHaveLength(0);
     expect((await ana.client.from("user_activity").select("weekly_goal, longest_streak")).data).toEqual([{ weekly_goal: 5, longest_streak: 3 }]);
     expect((await ben.client.from("user_activity").select("weekly_goal")).data).toHaveLength(0);
@@ -195,48 +196,39 @@ describe("cross-account access to legacy tables", () => {
 });
 
 describe("learning records", () => {
-  const sessionId = randomUUID();
+  let sessionId = "";
+  let planId = "";
+  let revisionId = "";
   const lesson = { id: "afz-verify-ai-claims", version: "2026-12-21.1" };
+  const versions = { engine: "engine.2026-12-21.1", template: "t", skillGraph: "s", lessons: "lessons.2026-12-21.1", catalog: "c", assessment: {} };
+  const keys = [
+    { lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a", option_ids: ["a1", "a2", "a3"], answer_option_id: "a2" },
+    { lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-other", option_ids: ["o1", "o2", "o3"], answer_option_id: "o1" },
+  ];
+  const requirements = [
+    { kind: "check", block_id: "b-check-a", lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a" },
+    { kind: "exercise", block_id: "ex-1", count: 2 },
+    { kind: "reflection", block_id: "reflect", min_length: 20 },
+  ];
+  const issueArgs = (date: string, extra: Record<string, unknown> = {}) => ({
+    p_user_id: ana.id, p_revision_id: revisionId, p_local_date: date, p_session_minutes: 24, p_planned_minutes: 22, p_script_id: `session:test:${date}`,
+    p_requirements: requirements, p_reviews: [{ skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, offsets: [2, 7, 21, 60] }],
+    p_tasks: [{ task_key: `${date}-1`, kind: "lesson", skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, minutes: 12 }],
+    p_check_keys: keys, ...extra,
+  });
 
   beforeAll(async () => {
-    // The server issuer's job (Phase 02B): placement, plan, revision, session and keys.
-    env.sql(`insert into private.lesson_check_keys values ('${lesson.id}', '${lesson.version}', 'check-a', array['a1','a2','a3'], 'a2'),
-      ('${lesson.id}', '${lesson.version}', 'check-other', array['o1','o2','o3'], 'o1') on conflict do nothing`);
-    const placement = await admin.from("placements").insert({ user_id: ana.id, track_id: "ai-from-zero", blueprint_version: "bp.test", bank_version: "bank.test", starting_level: "foundations", skills: {} }).select("id").single();
-    const plan = await admin.from("learning_plans").insert({ user_id: ana.id, track_id: "ai-from-zero", start_date: "2027-01-04", end_date: "2027-04-04", time_zone: "Europe/Belgrade" }).select("id").single();
-    const revision = await admin
-      .from("plan_revisions")
-      .insert({
-        plan_id: must(plan.data).id,
-        user_id: ana.id,
-        revision: 1,
-        reason: "initial",
-        placement_id: must(placement.data).id,
-        inputs: { sessionMinutes: 24 },
-        versions: { engine: "engine.2026-12-21.1", template: "t", skillGraph: "s", lessons: "lessons.2026-12-21.1", catalog: "c", assessment: {} },
-        plan: {},
-        effective_from: "2027-01-04",
-      })
-      .select("id")
-      .single();
-    expect(revision.error).toBeNull();
-    const session = await admin.from("scheduled_sessions").insert({
-      id: sessionId,
-      user_id: ana.id,
-      plan_id: must(plan.data).id,
-      revision_id: must(revision.data).id,
-      local_date: "2027-01-04",
-      session_minutes: 24,
-      planned_minutes: 22,
-      script_id: "session:test",
-      requirements: [
-        { kind: "check", lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a" },
-        { kind: "exercise", block_id: "ex-1", count: 2 },
-        { kind: "reflection", block_id: "reflect", min_length: 20 },
-      ],
-      reviews: [{ skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, offsets: [2, 7, 21, 60] }],
+    // The server issuer (lib/learning/persistence/issuer.server.ts) through the service-role-only functions.
+    const plan = await admin.rpc("issue_plan", {
+      p_user_id: ana.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
+      p_placement: { blueprint_version: "bp.test", bank_version: "bank.test", starting_level: "foundations", skills: {}, item_ids: [] },
+      p_reason: "initial", p_inputs: { sessionMinutes: 24 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04",
     });
+    expect(plan.error).toBeNull();
+    ({ planId, revisionId } = plan.data as { planId: string; revisionId: string });
+    const session = await admin.rpc("issue_session", issueArgs("2027-01-04"));
     expect(session.error).toBeNull();
+    sessionId = (session.data as { sessionId: string }).sessionId;
   });
 
   it("hides one learner's plan and sessions from another, and from anon", async () => {
@@ -301,8 +293,10 @@ describe("learning records", () => {
       { offset_days: 60, due_date: "2027-03-05" },
     ]);
     expect((await ben.client.from("review_schedules").select("id")).data).toHaveLength(0);
-    // Completed history can't be rewritten, even by the server.
-    expect((await admin.from("completion_events").update({ requirements_digest: "changed" }).eq("session_id", sessionId)).error?.message).toMatch(/append-only/);
+    // Completed history can't be rewritten, even by the server: the service role has no write
+    // grant (migration 0400), and the table is append-only for its owner too.
+    expect((await admin.from("completion_events").update({ requirements_digest: "changed" }).eq("session_id", sessionId)).error?.code).toBe("42501");
+    expect(() => env.sql(`update public.completion_events set requirements_digest = 'changed' where session_id = '${sessionId}'`)).toThrow(/append-only/);
     expect((await ana.client.rpc("submit_knowledge_check", { p_session_id: sessionId, p_lesson_id: lesson.id, p_lesson_version: lesson.version, p_check_id: "check-a", p_option_id: "a2" })).error?.message).toMatch(/not open/);
   });
 
@@ -313,6 +307,47 @@ describe("learning records", () => {
     expect((await ana.client.from("sync_events").insert(event)).error?.code).toBe("23505");
     expect((await ben.client.from("sync_events").insert(event)).error).toBeNull();
     expect((await ana.client.from("sync_events").select("client_event_id")).data).toHaveLength(1);
+  });
+
+  it("lets only the service role issue, and only through the issuing functions", async () => {
+    for (const client of [anon, ana.client]) {
+      expect((await client.rpc("issue_session", issueArgs("2027-01-05"))).error?.code, "issue_session").toBe("42501");
+      expect((await client.rpc("issue_plan", { p_user_id: ana.id, p_track_id: "x", p_start_date: "2027-01-04", p_end_date: "2027-02-04", p_time_zone: "UTC", p_placement: null, p_reason: "initial", p_inputs: {}, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04" })).error?.code, "issue_plan").toBe("42501");
+    }
+    // Direct writes by the service role are refused: it can't forge a session, a result or a completion.
+    expect((await admin.from("scheduled_sessions").insert({ user_id: ana.id, plan_id: planId, revision_id: revisionId, local_date: "2027-01-06", planned_minutes: 1, script_id: "x", requirements: [] })).error?.code).toBe("42501");
+    expect((await admin.from("knowledge_check_results").insert({ user_id: ana.id, session_id: sessionId, lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a", option_id: "a2", attempt: 9, correct: true, revealed: true })).error?.code).toBe("42501");
+    expect((await admin.from("completion_events").insert({ user_id: ana.id, session_id: sessionId, client_event_id: randomUUID(), requirements_digest: "x" })).error?.code).toBe("42501");
+    // It still reads, for support.
+    expect((await admin.from("scheduled_sessions").select("id").eq("id", sessionId)).data).toHaveLength(1);
+  });
+
+  it("issues idempotently, guards answer keys, and keeps sessions inside the current plan", async () => {
+    const again = await admin.rpc("issue_session", issueArgs("2027-01-04"));
+    expect(again.data).toEqual({ sessionId, replayed: true });
+    const changedKey = await admin.rpc("issue_session", issueArgs("2027-01-06", { p_check_keys: [{ ...keys[0], answer_option_id: "a1" }] }));
+    expect(changedKey.error?.message).toMatch(/changed without a version bump/);
+    const missingKey = await admin.rpc("issue_session", issueArgs("2027-01-06", { p_check_keys: [], p_requirements: [{ kind: "check", block_id: "b", lesson_id: "unknown-lesson", lesson_version: "1", check_id: "c" }] }));
+    expect(missingKey.error?.message).toMatch(/missing answer key/);
+    expect((await admin.rpc("issue_session", issueArgs("2026-12-01"))).error?.message).toMatch(/outside the plan/);
+    expect((await admin.rpc("issue_session", { ...issueArgs("2027-01-06"), p_user_id: ben.id })).error?.message).toMatch(/revision not found/);
+  });
+
+  it("a new revision supersedes open sessions from its date and never touches completed history", async () => {
+    const open = await admin.rpc("issue_session", issueArgs("2027-01-08"));
+    const openId = (open.data as { sessionId: string }).sessionId;
+    const revised = await admin.rpc("issue_plan", {
+      p_user_id: ana.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
+      p_placement: null, p_reason: "schedule_change", p_inputs: { sessionMinutes: 45 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-05",
+    });
+    expect(revised.data).toMatchObject({ planId, revision: 2 });
+    const sessions = await ana.client.from("scheduled_sessions").select("id, status").in("id", [sessionId, openId]);
+    expect(Object.fromEntries((sessions.data ?? []).map((row) => [row.id, row.status]))).toEqual({ [sessionId]: "completed", [openId]: "superseded" });
+    expect((await ana.client.from("task_occurrences").select("status").eq("session_id", openId)).data).toEqual([{ status: "superseded" }]);
+    expect((await ana.client.from("completion_events").select("id").eq("session_id", sessionId)).data).toHaveLength(1);
+    // The old revision can no longer issue sessions.
+    expect((await admin.rpc("issue_session", issueArgs("2027-01-11"))).error?.message).toMatch(/not current/);
+    expect((await ana.client.from("plan_revisions").select("revision").order("revision")).data).toEqual([{ revision: 1 }, { revision: 2 }]);
   });
 });
 
@@ -329,13 +364,56 @@ describe("authentication at the API", () => {
   });
 });
 
-describe("current app compatibility (why Phase 02B must ship with this migration)", () => {
-  it("refuses the column lists the current API routes read with the anon key", async () => {
-    // lib/porch/public.ts PORCH_SERVER_COLUMNS and lib/comments/handlers.ts read emails and like lists.
+describe("Phase 02B.1: what the app does under the hardened schema", () => {
+  it("still refuses the old column lists and anon-key writes (the pre-02B.1 routes)", async () => {
     expect((await anon.from("porch").select("new_id, created_at, text, source, email, likes")).error?.code).toBe("42501");
     expect((await anon.from("porch-comments").select("id, message, sourceId, created_at, userInfo")).error?.code).toBe("42501");
-    // The current routes insert with the anon client and no user token.
     expect((await anon.from("porch").insert({ text: "x", source: null, email: "a@example.test" })).error?.code).toBe("42501");
+  });
+
+  it("serves the app's public column lists to anyone", async () => {
+    expect((await anon.from("porch").select("new_id, created_at, text, source, like_count").limit(1)).error).toBeNull();
+    expect((await anon.from("porch-comments").select("id, message, sourceId, created_at").limit(1)).error).toBeNull();
+    expect((await anon.from("comments").select("id, message, sourceId").limit(1)).error).toBeNull();
+    expect((await anon.from("sources").select("id, created_at, text, source, category, like").limit(1)).error).toBeNull();
+  });
+
+  it("answers 'is this mine' for the caller only, without exposing authors", async () => {
+    const post = await cara.client.from("porch").insert({ text: "cara's update", source: "https://example.test/c" }).select("new_id").single();
+    const postId = must(post.data).new_id as number;
+    const own = await cara.client.rpc("my_porch_posts");
+    expect((own.data as { new_id: number }[]).map((row) => row.new_id)).toContain(postId);
+    expect(((await ben.client.rpc("my_porch_posts")).data as { new_id: number }[]).map((row) => row.new_id)).not.toContain(postId);
+    expect((await anon.rpc("my_porch_posts")).error?.code).toBe("42501");
+
+    const caraComment = await cara.client.from("porch-comments").insert({ message: "my own note", sourceId: postId }).select("id").single();
+    const benComment = await ben.client.from("porch-comments").insert({ message: "nice one", sourceId: postId }).select("id").single();
+    const mine = (await cara.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data as number[];
+    expect(mine).toEqual([must(caraComment.data).id]);
+    expect((await ben.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data).toEqual([must(benComment.data).id]);
+    expect((await ben.client.rpc("my_comment_ids", { p_table: "profile", p_source_id: "1" })).error).not.toBeNull();
+    expect((await anon.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).error?.code).toBe("42501");
+  });
+
+  it("notifies a post's author of someone else's comment, through the database only", async () => {
+    const post = await cara.client.from("porch").insert({ text: "notify me", source: "https://example.test/n" }).select("new_id").single();
+    const postId = must(post.data).new_id as number;
+    const before = (await cara.client.from("notifications").select("id")).data?.length ?? 0;
+    await cara.client.from("porch-comments").insert({ message: "my own comment", sourceId: postId });
+    expect((await cara.client.from("notifications").select("id")).data).toHaveLength(before);
+    await ben.client.from("porch-comments").insert({ message: "a comment from ben", sourceId: postId });
+    const notes = await cara.client.from("notifications").select("type, source_id, message, is_read").order("created_at", { ascending: false }).limit(1);
+    expect(notes.data).toEqual([{ type: "porch_comment", source_id: String(postId), message: "A community member commented on your Porch update.", is_read: false }]);
+    // Clients can't create notifications themselves.
+    expect((await ben.client.from("notifications").insert({ type: "porch_comment", message: "spam" })).error?.code).toBe("42501");
+    expect((await ben.client.from("notifications").select("id").eq("source_id", String(postId))).data).toHaveLength(0);
+  });
+
+  it("creates and updates the learner's own activity row with their token", async () => {
+    const created = await cara.client.from("user_activity").insert({ weekly_goal: 3 }).select("id, weekly_goal").single();
+    expect(created.error).toBeNull();
+    expect(env.sql(`select user_id from public.user_activity where id = ${must(created.data).id}`)).toBe(cara.id);
+    expect((await ben.client.from("user_activity").update({ weekly_goal: 7 }).eq("id", must(created.data).id).select("id")).data).toHaveLength(0);
   });
 });
 

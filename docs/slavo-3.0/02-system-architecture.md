@@ -78,7 +78,7 @@ The core idea: **academies and tracks are data.** One set of engines reads the c
 
 These are pure TypeScript with no React or Next.js. The library, engine, assembly and roadmap are server-only. Clients receive `PlayerScript`s and mark knowledge checks through `POST /api/lessons/check`. Web and the future React Native app share these through the server APIs; see [15](./15-mobile-and-microlearning-architecture.md).
 
-### 2.2 Request identity, trust model and API v1 (Phase 02A, prepared)
+### 2.2 Request identity, trust model and API v1 (prepared in 02A, implemented in 02B.1)
 
 | Piece | Responsibility | Code |
 |---|---|---|
@@ -87,7 +87,11 @@ These are pure TypeScript with no React or Next.js. The library, engine, assembl
 | **API v1 contract** | Request and response types for `/api/v1/me/*` and `/api/v1/lessons/:id`, shared by web and mobile | `lib/learning/api/contracts.ts` ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built)) |
 | **Database** | Owner-stamped rows, RLS and column grants, append-only history, and verifying functions (`submit_knowledge_check`, `complete_session`, `start_session`) | `supabase/migrations/` ([06 §3.2](./06-data-model.md#32-learning-records-phase-02a-migration-0300)) |
 
-**Trust model.** The client is trusted for nothing that counts: not its user ID, not a score, not "done", not elapsed time. The server issues each session with its requirements; the database grades check answers against keys the API can't read and decides completion from the recorded evidence. None of this is live yet: the readiness gate blocks persistence ([17](./17-phase-02a-database-readiness-report.md)).
+| **Web session (02B.1)** | `@supabase/ssr`: the browser client keeps the session in the first-party cookie `sb-slavo-auth` (SameSite=Lax, Secure on HTTPS, not HttpOnly so the legacy browser screens keep working). PKCE sign-in; `/auth/callback` (code exchange), `/auth/confirm` (email token hash), `POST /auth/signout` (origin-checked); `proxy.ts` refreshes the session on page loads only. An old localStorage session moves into the cookie once. | `lib/supabase/*`, `lib/auth/cookieSession.ts`, `lib/auth/ssrServer.ts`, `app/auth/*`, `proxy.ts` ([18 §2](./18-phase-02b1-implementation-report.md#2-session-architecture)) |
+| **Route guard (02B.1)** | `requireLearner(req, res)` returns the verified user and a learner-scoped client, or answers 401/403. Every Pages Router learner route uses it; public reads use the sessionless `supabasePublic` with public column lists. | `lib/auth/server.ts`, `lib/supabase/public.ts` |
+| **Issuer (02B.1, not yet called)** | The only server code allowed to create plans and sessions: two service-role-only database functions (`issue_plan`, `issue_session`). The service role has no direct writes on learning tables. | `lib/learning/persistence/issuer.server.ts`, migration 0400 |
+
+**Trust model.** The client is trusted for nothing that counts: not its user ID, not a score, not "done", not elapsed time. The server issues each session with its requirements; the database grades check answers against keys the API can't read and decides completion from the recorded evidence. Saved progress is not live yet: the readiness gate blocks persistence ([17](./17-phase-02a-database-readiness-report.md), [18](./18-phase-02b1-implementation-report.md)). The 02B.1 route code needs migrations 0200–0400, so code and migrations ship together.
 
 ## 3. The engines
 

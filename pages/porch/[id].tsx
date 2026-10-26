@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useContext } from "react";
 import { PenLine, Sprout } from "lucide-react";
 import UserInfoContext from "@/context/UserInfoContext";
-import supabase from "@/lib/supabase";
+import { supabasePublic } from "lib/supabase/public";
 import { PorchType } from "@/Types/PorchTypes";
 import { loginHref } from "lib/auth/returnPath";
 
@@ -117,7 +117,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   if (typeof id !== "string" || !id) return { props: { update: null } };
 
   // Porch rows are keyed by new_id. Select public fields only (never email or likes).
-  const { data, error } = await supabase
+  const { data, error } = await supabasePublic
     .from("porch")
     .select("new_id, created_at, text")
     .eq("new_id", id)

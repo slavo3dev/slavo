@@ -1,0 +1,140 @@
+import "server-only";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { VerifiedUser } from "lib/auth/requestIdentity";
+import type { Plan, PlanDay } from "../curriculum/types";
+import { getLesson, lessonContentForSkill } from "../content/lessons";
+import { findCheck } from "../content/model";
+import { buildSessionScript, type LessonSource } from "../microlearning/assemble";
+import type { PlayerScript } from "../microlearning/player";
+import { requirementsFor, reviewsFor, tasksFor } from "./requirements";
+
+/**
+ * The curriculum issuer (Phase 02B.1, approved in report 17 §10, decision 2).
+ *
+ * The only code that writes ISSUED learning records: placements, plans, plan revisions,
+ * scheduled sessions, task occurrences and answer keys. It holds the service-role key, and
+ * uses it for exactly two database functions, `issue_plan` and `issue_session`, which only
+ * the service role may execute. The owner is always the verified request identity passed
+ * in by the caller; never a user id from a request body.
+ *
+ * Ordinary learner operations (reading their plan, answering checks, saving evidence,
+ * completing a session) never come here: they use `supabaseAsLearner`, under RLS.
+ *
+ * Learning persistence stays OFF in production until the readiness gate passes and the
+ * owner approves (AGENTS.md §4); no route calls this module yet.
+ */
+
+let client: SupabaseClient | null = null;
+
+/** The issuer's own service-role client, used for nothing but the two issuing functions. */
+function issuerClient(): SupabaseClient {
+  if (client) return client;
+  const url = process.env.NEXT_PUBLIC_SUPPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("The curriculum issuer is not configured.");
+  client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return client;
+}
+
+type Rpc = (fn: "issue_plan" | "issue_session", args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
+const defaultRpc: Rpc = async (fn, args) => {
+  const { data, error } = await issuerClient().rpc(fn, args);
+  return { data, error };
+};
+
+export class IssueError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
+export const serverLessonSource: LessonSource = { forSkill: lessonContentForSkill };
+
+export interface PlacementRecord {
+  blueprint_version: string;
+  bank_version: string;
+  starting_level: "foundations" | "building" | "intermediate";
+  skills: Record<string, "skip" | "review" | "learn">;
+  item_ids: string[];
+}
+
+export interface IssuePlanInput {
+  user: Pick<VerifiedUser, "id">;
+  plan: Plan;
+  /** A verified placement (from the server-signed handoff), recorded with the plan. */
+  placement?: PlacementRecord;
+  reason: "initial" | "schedule_change" | "replan" | "content_update";
+  /** Engine inputs without free text. */
+  inputs: Record<string, unknown>;
+  /** Work before this date stays as history. */
+  effectiveFrom: string;
+}
+
+export async function issuePlan(input: IssuePlanInput, rpc: Rpc = defaultRpc): Promise<{ planId: string; revisionId: string; revision: number }> {
+  const { plan } = input;
+  const { data, error } = await rpc("issue_plan", {
+    p_user_id: input.user.id,
+    p_track_id: plan.trackId,
+    p_start_date: plan.startDate,
+    p_end_date: plan.endDate,
+    p_time_zone: plan.timeZone,
+    p_placement: input.placement ?? null,
+    p_reason: input.reason,
+    p_inputs: input.inputs,
+    p_versions: plan.versions,
+    p_plan: plan,
+    p_effective_from: input.effectiveFrom,
+  });
+  if (error) throw new IssueError("The plan could not be saved.", error.code);
+  return data as { planId: string; revisionId: string; revision: number };
+}
+
+/** Answer keys for the checks in a script, from the reviewed lesson library. Server-only. */
+export function checkKeysFor(script: PlayerScript): { lesson_id: string; lesson_version: string; check_id: string; option_ids: string[]; answer_option_id: string }[] {
+  const keys = new Map<string, { lesson_id: string; lesson_version: string; check_id: string; option_ids: string[]; answer_option_id: string }>();
+  for (const block of script.steps.flatMap((step) => step.blocks)) {
+    if (block.type !== "knowledge_check") continue;
+    const lesson = getLesson(block.lessonId);
+    if (!lesson || lesson.version !== block.lessonVersion) throw new IssueError(`Lesson ${block.lessonId} changed while issuing.`);
+    const check = findCheck(lesson, block.checkId);
+    if (!check) throw new IssueError(`Check ${block.checkId} not found in ${block.lessonId}.`);
+    keys.set(`${lesson.id}|${lesson.version}|${check.id}`, { lesson_id: lesson.id, lesson_version: lesson.version, check_id: check.id, option_ids: check.options.map((option) => option.id), answer_option_id: check.answer });
+  }
+  return [...keys.values()];
+}
+
+export interface IssueSessionInput {
+  user: Pick<VerifiedUser, "id">;
+  revisionId: string;
+  /** The plan exactly as stored in that revision. */
+  plan: Plan;
+  /** Local date in the plan's time zone. */
+  date: string;
+}
+
+export function sessionPayload(plan: Plan, date: string, lessons: LessonSource = serverLessonSource) {
+  const day: PlanDay | undefined = plan.months.flatMap((month) => month.weeks.flatMap((week) => week.days)).find((entry) => entry.date === date);
+  const script = buildSessionScript(plan, date, lessons);
+  if (!day || !script) return null;
+  return { day, script, requirements: requirementsFor(script), reviews: reviewsFor(day, lessons.forSkill), tasks: tasksFor(day, lessons.forSkill), checkKeys: checkKeysFor(script) };
+}
+
+/** Issues the session for `date`. Idempotent: the same revision and date return the same session. */
+export async function issueSession(input: IssueSessionInput, rpc: Rpc = defaultRpc): Promise<{ sessionId: string; replayed: boolean; script: PlayerScript } | null> {
+  const payload = sessionPayload(input.plan, input.date);
+  if (!payload) return null;
+  const { data, error } = await rpc("issue_session", {
+    p_user_id: input.user.id,
+    p_revision_id: input.revisionId,
+    p_local_date: input.date,
+    p_session_minutes: input.plan.session?.minutes ?? null,
+    p_planned_minutes: payload.day.minutes,
+    p_script_id: payload.script.id,
+    p_requirements: payload.requirements,
+    p_reviews: payload.reviews,
+    p_tasks: payload.tasks,
+    p_check_keys: payload.checkKeys,
+  });
+  if (error) throw new IssueError("The session could not be issued.", error.code);
+  return { ...(data as { sessionId: string; replayed: boolean }), script: payload.script };
+}
