@@ -26,8 +26,8 @@ let ana: Account;
 let ben: Account;
 let anaContext: BrowserContext;
 let benContext: BrowserContext;
-let benPost = 0;
-let anaPost = 0;
+let benPost = "";
+let anaPost = "";
 
 async function signedInContext(browser: Browser, account: Account): Promise<BrowserContext> {
   const context = await browser.newContext({ baseURL: BASE });
@@ -87,8 +87,8 @@ test("each learner's writes are theirs alone: posts, comments, likes, notificati
 
   const created = await post(benApi, "/api/createDailyUpdate", { text: "ben learned SQL joins", source: "https://example.test/joins", email: ana.email });
   expect(created.status()).toBe(201);
-  benPost = Number((await created.json()).newUpdate[0].new_id);
-  anaPost = Number((await (await post(anaApi, "/api/createDailyUpdate", { text: "ana's update", source: "https://example.test/a" })).json()).newUpdate[0].new_id);
+  benPost = String((await created.json()).newUpdate[0].new_id);
+  anaPost = String((await (await post(anaApi, "/api/createDailyUpdate", { text: "ana's update", source: "https://example.test/a" })).json()).newUpdate[0].new_id);
 
   // Ownership comes from the session, never the body; the database stamped ben.
   const benView = await (await post(benApi, "/api/porch/viewer", { ids: [benPost, anaPost] })).json();
@@ -124,7 +124,9 @@ test("each learner's writes are theirs alone: posts, comments, likes, notificati
   expect(await (await post(anaApi, `/api/porch/${benPost}/like`, {})).json()).toEqual({ likesCount: 1, likedByMe: true });
   expect(await (await post(benApi, `/api/porch/${benPost}/like`, {})).json()).toEqual({ likesCount: 2, likedByMe: true });
   expect(await (await post(anaApi, `/api/porch/${benPost}/like`, {})).json()).toEqual({ likesCount: 1, likedByMe: false });
-  expect((await post(anaApi, "/api/porch/999999999/like", {})).status()).toBe(404);
+  expect((await post(anaApi, "/api/porch/00000000-0000-4000-8000-00000000ffff/like", {})).status()).toBe(404);
+  // Production keys Porch posts by uuid; anything else is refused before the database.
+  expect((await post(anaApi, "/api/porch/999999999/like", {})).status()).toBe(422);
 
   // Activity: created on first use, per learner.
   expect((await anaApi.patch("/api/updateUserActivity", { data: { weekly_goal: 4, email: ben.email }, headers: SAME_ORIGIN })).status()).toBe(200);

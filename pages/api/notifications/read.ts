@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireLearner } from "lib/auth/server";
-import { cleanIds } from "lib/porch/public";
+import { cleanUuids } from "lib/porch/public";
 
 /** Marks one of the signed-in learner's own notifications as read (RLS: recipients only; others answer 404). */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -12,7 +12,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const learner = await requireLearner(req, res);
   if (!learner) return;
 
-  const [id] = cleanIds([req.body?.id], 1);
+  const [id] = cleanUuids([req.body?.id], 1);
   if (!id) return res.status(400).json({ message: "Notification id is required." });
 
   const { data, error } = await learner.db.from("notifications").update({ is_read: true }).eq("id", id).select("id, is_read");

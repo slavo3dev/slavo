@@ -100,7 +100,16 @@ Delivered (see [18](./18-phase-02b1-implementation-report.md)):
 
 Blocked: the production inventory and staging. The code and migrations 0200–0400 must ship together.
 
-**Next:** Phase 02B.2: `/api/v1/me/*` routes and saved progress, after the gate passes ([18 §14](./18-phase-02b1-implementation-report.md#14-next-phase-02b2-saved-progress-after-approval)).
+## Phase 02B.2 — Persistent learning engine ⛔ (stopped at the readiness gate)
+
+Part A ([19](./19-phase-02b2-implementation-report.md)):
+- the production inventory was reconciled, finding seven migration defects, now fixed;
+- 0200–0400 were validated on a production-faithful Postgres 15 local schema, with no staging by owner decision;
+- the `like_count` regression now fails loudly.
+
+The inventory also showed that **production is exposed today**. An emergency lockdown, tested and safe for the live site, awaits approval. Part B (persistence, `/api/v1/me/*`) has **not** started.
+
+**Next:** run the lockdown, then the approved hardening release (0200–0400 with the `develop` code) and verify the auth flows on production; then Part B.
 
 ## Phase 1 — End-to-end slice (session preview)
 

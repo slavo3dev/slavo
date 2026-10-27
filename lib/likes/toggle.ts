@@ -12,7 +12,7 @@ const TARGETS = {
 
 export type LikeResult = { status: "ok"; likesCount: number; likedByMe: boolean } | { status: "not_found" } | { status: "error" };
 
-export async function toggleLike(db: SupabaseClient, kind: keyof typeof TARGETS, id: number): Promise<LikeResult> {
+export async function toggleLike(db: SupabaseClient, kind: keyof typeof TARGETS, id: string | number): Promise<LikeResult> {
   const t = TARGETS[kind];
   const removed = await db.from(t.likes).delete().eq(t.key, id).select(t.key);
   if (removed.error) return { status: "error" };
@@ -30,7 +30,7 @@ export async function toggleLike(db: SupabaseClient, kind: keyof typeof TARGETS,
 }
 
 /** Which of `ids` the learner liked (RLS shows them only their own like rows). */
-export async function likedIds(db: SupabaseClient, kind: keyof typeof TARGETS, ids: number[]): Promise<Set<string> | null> {
+export async function likedIds(db: SupabaseClient, kind: keyof typeof TARGETS, ids: (string | number)[]): Promise<Set<string> | null> {
   if (!ids.length) return new Set();
   const t = TARGETS[kind];
   const { data, error } = await db.from(t.likes).select(t.key).in(t.key, ids);

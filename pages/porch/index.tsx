@@ -12,6 +12,7 @@ import {
 } from "@components";
 import { PorchType } from "@/Types/PorchTypes";
 import { PORCH_PUBLIC_COLUMNS, toPublicPorch } from "lib/porch/public";
+import { failPublicRead } from "lib/supabase/publicRead";
 
 const InfiniteScrollComponent = InfiniteScroll as any;
 
@@ -28,6 +29,7 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
   const [hasMore, setHasMore] = useState(
     initialPorchs.length === PAGE_SIZE,
   );
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadMorePorchs = useCallback(async () => {
     try {
@@ -35,7 +37,9 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
       const response = await fetch(`/api/porch/feed?offset=${page * PAGE_SIZE}&limit=${PAGE_SIZE}`);
 
       if (!response.ok) {
-        console.error("Error fetching Porch updates:", response.status);
+        // Stop paging and say so, instead of silently showing no more updates.
+        setHasMore(false);
+        setLoadError("More updates are unavailable right now. Please try again later.");
         return;
       }
 
@@ -46,8 +50,9 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
         setPage((prevPage) => prevPage + 1);
         setHasMore(newPorchs.length === PAGE_SIZE);
       }
-    } catch (error) {
-      console.error("Request failed:", error);
+    } catch {
+      setHasMore(false);
+      setLoadError("More updates are unavailable right now. Please try again later.");
     }
   }, [page]);
 
@@ -84,9 +89,15 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
             hasMore={hasMore}
             loader={<Loader title="Loading more updates..." />}
             endMessage={
-              <p className="py-8 text-center text-sm font-medium text-muted">
-                Yay! You have seen it all
-              </p>
+              loadError ? (
+                <p role="status" className="py-8 text-center text-sm font-medium text-danger">
+                  {loadError}
+                </p>
+              ) : (
+                <p className="py-8 text-center text-sm font-medium text-muted">
+                  Yay! You have seen it all
+                </p>
+              )
             }
           >
             <PorchList porchs={porchList} setPorchs={setPorchs} />
@@ -107,16 +118,9 @@ export const getStaticProps: GetStaticProps = async () => {
     .order("created_at", { ascending: false })
     .limit(PAGE_SIZE);
 
-  if (error) {
-    console.error("Error fetching data from Supabase:", error);
-
-    return {
-      props: {
-        initialPorchs: [],
-      },
-      revalidate: 60,
-    };
-  }
+  // Never publish an empty Porch because a read failed: the build stops, and a background
+  // revalidation keeps the last good page.
+  if (error) failPublicRead("Porch feed", error);
 
   return {
     props: {

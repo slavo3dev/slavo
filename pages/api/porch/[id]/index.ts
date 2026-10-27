@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireLearner } from "lib/auth/server";
-import { cleanIds, cleanText, PORCH_PUBLIC_COLUMNS, PORCH_TEXT_MAX, toPublicPorch } from "lib/porch/public";
+import { cleanUuids, cleanText, PORCH_PUBLIC_COLUMNS, PORCH_TEXT_MAX, toPublicPorch } from "lib/porch/public";
 import { likedIds } from "lib/likes/toggle";
 
 /**
@@ -16,7 +16,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const learner = await requireLearner(req, res);
   if (!learner) return;
 
-  const [id] = cleanIds([req.query.id], 1);
+  const [id] = cleanUuids([req.query.id], 1);
   const text = cleanText(req.body?.text, PORCH_TEXT_MAX);
   if (!id || !text) {
     return res.status(422).json({ message: `Write an update of up to ${PORCH_TEXT_MAX} characters.` });

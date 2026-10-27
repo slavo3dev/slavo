@@ -12,5 +12,10 @@ alter table if exists public.learning_plans drop column if exists current_revisi
 drop table if exists public.plan_revisions, public.learning_plans, public.placements, public.learner_profiles cascade;
 drop table if exists private.lesson_check_keys;
 drop function if exists private.forbid_update();
-delete from supabase_migrations.schema_migrations where version = '20261221000300';
+-- Production has no CLI migration history (inventory B9): only delete where it exists.
+do $$ begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261221000300';
+  end if;
+end $$;
 commit;

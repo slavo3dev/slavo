@@ -92,6 +92,19 @@ export function cleanHttpUrl(value: unknown): string | null {
 }
 
 /** Ids from a JSON body: positive integers as strings or numbers, at most `max`. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Uuid ids from a request, lower-cased, unique and bounded. Production keys Porch posts,
+ * comments and notifications by uuid (inventory A3); anything else is dropped.
+ */
+export function cleanUuids(value: unknown, max: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const ids = value.filter((id): id is string => typeof id === "string" && UUID.test(id)).map((id) => id.toLowerCase());
+  return [...new Set(ids)].slice(0, max);
+}
+
+/** Positive integer ids (resources, `sources.id` bigint), unique and bounded. */
 export function cleanIds(value: unknown, max: number): number[] {
   if (!Array.isArray(value)) return [];
   const ids = value

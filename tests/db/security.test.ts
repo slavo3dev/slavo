@@ -38,6 +38,9 @@ let ana: Learner;
 let ben: Learner;
 let cara: Learner;
 
+/** A seeded Porch post (supabase/seed.sql); production Porch ids are uuids. */
+const SEEDED_POST = "00000000-0000-4000-8000-000000000001";
+
 beforeAll(async () => {
   // The suite needs the freshly seeded database: deleting test accounts afterwards correctly
   // cascades their private legacy rows (notifications, activity), so state isn't reusable.
@@ -46,24 +49,31 @@ beforeAll(async () => {
   }
   // Remove synthetic accounts left by an interrupted run.
   const existing = await admin.auth.admin.listUsers({ perPage: 1000 });
-  for (const user of existing.data?.users ?? []) if (user.email?.endsWith("@example.test")) await admin.auth.admin.deleteUser(user.id);
+  for (const user of existing.data?.users ?? []) if (user.email?.endsWith("@example.test")) await deleteAccount(user.id);
   // ana.legacy and ben.legacy match the seeded legacy rows; cara is new.
   ana = await learner("ana.legacy@example.test");
   ben = await learner("ben.legacy@example.test");
   cara = await learner(`cara.${run}@example.test`);
-  await admin.from("profile").insert([
-    { id: ana.id, email: ana.email, is_subscribed: true, interval: "unlimited", stripe_customer: "cus_synthetic_ana", subscription_id: "sub_synthetic_ana" },
-    { id: ben.id, email: ben.email, is_subscribed: false },
-  ]);
+  // Production's create_profile_for_user trigger already created each profile; the server
+  // (service role) records the subscription.
+  await admin.from("profile").update({ is_subscribed: true, interval: "unlimited", stripe_customer: "cus_synthetic_ana", subscription_id: "sub_synthetic_ana" }).eq("id", ana.id);
+  await admin.from("profile").update({ is_subscribed: false }).eq("id", ben.id);
 });
 
 afterAll(async () => {
   // Account deletion must work with learning history present (cascades and set-null links).
-  for (const id of created) {
-    const { error } = await admin.auth.admin.deleteUser(id);
-    if (error) throw new Error(`deleteUser: ${error.message}`);
-  }
+  for (const id of created) await deleteAccount(id);
 });
+
+/**
+ * Production's profile.id references auth.users without ON DELETE CASCADE (inventory B4), so an
+ * account can only be deleted after its profile row. Learning history then cascades.
+ */
+async function deleteAccount(id: string) {
+  env.sql(`delete from public.profile where id = '${id}'`);
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) throw new Error(`deleteUser: ${error.message}`);
+}
 
 describe(`environment (${env.target})`, () => {
   it("is the local stack or a named staging project", () => {
@@ -97,8 +107,8 @@ describe("anonymous access", () => {
       expect(error?.code, table).toBe("42501");
     }
     expect((await anon.from("porch").insert({ text: "anon post" })).error?.code).toBe("42501");
-    expect((await anon.from("porch").update({ text: "defaced" }).eq("new_id", 1)).error?.code).toBe("42501");
-    expect((await anon.from("porch").delete().eq("new_id", 1)).error?.code).toBe("42501");
+    expect((await anon.from("porch").update({ text: "defaced" }).eq("new_id", SEEDED_POST)).error?.code).toBe("42501");
+    expect((await anon.from("porch").delete().eq("new_id", SEEDED_POST)).error?.code).toBe("42501");
     expect((await anon.from("contact_messages").insert({ email: "visitor@example.test", name: "Visitor", message: "Hello from the test suite." })).error).toBeNull();
     expect((await anon.from("contact_messages").insert({ email: "visitor@example.test", message: "x".repeat(5001) })).error?.code).toBe("42501");
   });
@@ -129,7 +139,7 @@ describe("ownership backfill", () => {
     // Unmatched = rows whose email belongs to no account (or to several): counted, never guessed.
     expect(unmatched("porch")).toBe(Number(env.sql("select count(*) from public.porch p where p.email is not null and (select count(*) from auth.users u where lower(u.email) = lower(p.email)) <> 1")));
     expect(env.sql("select count(*) from public.porch where email = 'gone@example.test' and user_id is not null")).toBe("0");
-    expect(env.sql("select count(*) from public.\"porch-comments\" where \"userInfo\" = 'stranger@example.test' and user_id is not null")).toBe("0");
+    expect(env.sql("select count(*) from public.\"porch-comments\" where \"userInfo\" #>> '{}' = 'stranger@example.test' and user_id is not null")).toBe("0");
     expect(env.sql(`select count(*) from public.porch where text = 'Finished the verification lesson today.' and user_id = '${ana.id}'`)).toBe("1");
     expect(env.sql(`select count(*) from public.notifications where recipient_email = '${ana.email}' and recipient_id = '${ana.id}' and actor_id = '${ben.id}'`)).toBe("1");
     // Like arrays become rows for real accounts only, and the count follows.
@@ -380,15 +390,15 @@ describe("Phase 02B.1: what the app does under the hardened schema", () => {
 
   it("answers 'is this mine' for the caller only, without exposing authors", async () => {
     const post = await cara.client.from("porch").insert({ text: "cara's update", source: "https://example.test/c" }).select("new_id").single();
-    const postId = must(post.data).new_id as number;
+    const postId = must(post.data).new_id as string;
     const own = await cara.client.rpc("my_porch_posts");
-    expect((own.data as { new_id: number }[]).map((row) => row.new_id)).toContain(postId);
-    expect(((await ben.client.rpc("my_porch_posts")).data as { new_id: number }[]).map((row) => row.new_id)).not.toContain(postId);
+    expect((own.data as { new_id: string }[]).map((row) => row.new_id)).toContain(postId);
+    expect(((await ben.client.rpc("my_porch_posts")).data as { new_id: string }[]).map((row) => row.new_id)).not.toContain(postId);
     expect((await anon.rpc("my_porch_posts")).error?.code).toBe("42501");
 
     const caraComment = await cara.client.from("porch-comments").insert({ message: "my own note", sourceId: postId }).select("id").single();
     const benComment = await ben.client.from("porch-comments").insert({ message: "nice one", sourceId: postId }).select("id").single();
-    const mine = (await cara.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data as number[];
+    const mine = (await cara.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data as string[];
     expect(mine).toEqual([must(caraComment.data).id]);
     expect((await ben.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data).toEqual([must(benComment.data).id]);
     expect((await ben.client.rpc("my_comment_ids", { p_table: "profile", p_source_id: "1" })).error).not.toBeNull();
@@ -397,7 +407,7 @@ describe("Phase 02B.1: what the app does under the hardened schema", () => {
 
   it("notifies a post's author of someone else's comment, through the database only", async () => {
     const post = await cara.client.from("porch").insert({ text: "notify me", source: "https://example.test/n" }).select("new_id").single();
-    const postId = must(post.data).new_id as number;
+    const postId = must(post.data).new_id as string;
     const before = (await cara.client.from("notifications").select("id")).data?.length ?? 0;
     await cara.client.from("porch-comments").insert({ message: "my own comment", sourceId: postId });
     expect((await cara.client.from("notifications").select("id")).data).toHaveLength(before);
@@ -410,9 +420,12 @@ describe("Phase 02B.1: what the app does under the hardened schema", () => {
   });
 
   it("creates and updates the learner's own activity row with their token", async () => {
+    // One activity row per account (production: unique user_email). Start cara from none.
+    env.sql(`delete from public.user_activity where user_id = '${cara.id}'`);
     const created = await cara.client.from("user_activity").insert({ weekly_goal: 3 }).select("id, weekly_goal").single();
     expect(created.error).toBeNull();
-    expect(env.sql(`select user_id from public.user_activity where id = ${must(created.data).id}`)).toBe(cara.id);
+    expect((await cara.client.from("user_activity").insert({ weekly_goal: 4 })).error?.code).toBe("23505");
+    expect(env.sql(`select user_id from public.user_activity where id = '${must(created.data).id}'`)).toBe(cara.id);
     expect((await ben.client.from("user_activity").update({ weekly_goal: 7 }).eq("id", must(created.data).id).select("id")).data).toHaveLength(0);
   });
 });

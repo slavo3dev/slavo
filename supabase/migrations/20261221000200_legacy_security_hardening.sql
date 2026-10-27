@@ -1,10 +1,10 @@
 -- Slavo.io 3.0, Phase 02A: security hardening of the legacy tables. Additive and reversible.
 --
--- STATUS: reviewed for STAGING and LOCAL rehearsal only. NOT for production until:
---   1. the production inventory (readiness-inventory-v2.sql) has been reconciled with it;
---   2. Phase 02B has moved the API routes and pages to per-request, user-JWT clients and to
---      the public column lists below. The current app reads `email`, `likes` and `userInfo`
---      with the anon key, which this migration (correctly) refuses.
+-- STATUS: reconciled with the production inventory (Phase 02B.2, readiness-inventory-v3.sql)
+-- and rehearsed on a production-faithful local baseline on Postgres 15. NOT applied to
+-- production: that needs the owner's approval and must ship with the Phase 02B code, because
+-- the currently deployed app reads `email`, `likes` and `userInfo` with the anon key and
+-- writes `profile` with it, which this migration (correctly) refuses.
 -- Rollback: supabase/rollback/20261221000200_legacy_security_hardening.down.sql
 --
 -- What it does:
@@ -14,7 +14,13 @@
 --   * RLS on every legacy table; table rights revoked from anon and authenticated, then
 --     granted back per COLUMN, so emails, like lists and Stripe IDs can't be selected;
 --   * owner-only policies for private rows; public reads of display fields only;
---   * no function in `public` executable by anon by default.
+--   * no function in `public` executable by anon by default;
+--   * production's legacy policies that let anyone read, insert or update rows are dropped
+--     (policies combine with OR, so leaving them would undo the owner-only rules);
+--   * tables the app no longer uses (votes, tasks, learning_times, questions, snippet) are
+--     closed to the API; mailcollection keeps insert-only access;
+--   * the get_stripe_customer trigger (an external webhook with a secret in its definition,
+--     posting to a URL that no longer exists) is removed.
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -38,7 +44,7 @@ create index if not exists notifications_recipient_id_idx on public.notification
 
 -- ── 2. Likes as rows ────────────────────────────────────────────────────
 create table if not exists public.porch_likes (
-  porch_id bigint not null references public.porch (new_id) on delete cascade,
+  porch_id uuid not null references public.porch (new_id) on delete cascade,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (porch_id, user_id)
@@ -100,6 +106,28 @@ drop trigger if exists user_activity_stamp_owner on public.user_activity;
 create trigger user_activity_stamp_owner before insert on public.user_activity for each row execute function private.stamp_owner('user_id', 'user_email');
 
 -- ── 4. RLS and least-privilege grants ───────────────────────────────────
+-- Production's legacy policies (inventory A4). Dropped by name so the review is explicit.
+drop policy if exists "Allow public inserts" on public.contact_messages;
+drop policy if exists "Enable Insert access for all users" on public.contact_messages;
+drop policy if exists "Enable read access for all users" on public.contact_messages;
+drop policy if exists "Enable update access for all users" on public.contact_messages;
+drop policy if exists "Users can mark their own notifications as read" on public.notifications;
+drop policy if exists "Users can read their own notifications" on public.notifications;
+drop policy if exists "Enable Insert access for all users" on public.porch;
+drop policy if exists "Enable insert for authenticated users only" on public.porch;
+drop policy if exists "Enable read access for all users" on public.porch;
+drop policy if exists "Enable update access for all users" on public.porch;
+drop policy if exists "Enable to Select access for all users" on public.profile;
+drop policy if exists "Enable insert access for all users" on public.sources;
+drop policy if exists "Enable read access for all users" on public.sources;
+drop policy if exists "Enable update access for all users" on public.sources;
+drop policy if exists "Enable insert for public users only" on public.questions;
+drop policy if exists "Enable read access for all users" on public.questions;
+drop policy if exists "Enable update access for all users" on public.questions;
+drop policy if exists "Enable Insert To all users" on public.snippet;
+drop policy if exists "Enable read access for all users" on public.snippet;
+drop policy if exists "Enable update access for all users" on public.snippet;
+
 alter table public.profile enable row level security;
 alter table public.porch enable row level security;
 alter table public."porch-comments" enable row level security;
@@ -182,6 +210,28 @@ grant select (id, created_at, weekly_goal, longest_streak), insert (weekly_goal,
 drop policy if exists user_activity_owner on public.user_activity;
 create policy user_activity_owner on public.user_activity for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
+-- Tables the app no longer uses: closed to the API (data kept). The service role keeps access.
+alter table public.votes enable row level security;
+alter table public.tasks enable row level security;
+alter table public.learning_times enable row level security;
+alter table public.questions enable row level security;
+alter table public.snippet enable row level security;
+alter table public.mailcollection enable row level security;
+revoke all on public.votes, public.tasks, public.learning_times, public.questions, public.snippet, public.mailcollection
+  from anon, authenticated;
+revoke all on sequence public.votes_id_seq from anon, authenticated;
+-- mailcollection: sign-ups stay possible (its existing insert-only policy), nothing is readable.
+grant insert (email, url, "sourceURL") on public.mailcollection to anon, authenticated;
+
+-- porch-comments: production's created_at default is a fixed 2024 timestamp, so every new
+-- comment got that date. New comments get the insert time.
+alter table public."porch-comments" alter column created_at set default now();
+
+-- profile: production's get_stripe_customer trigger posts every new profile to an external
+-- URL that no longer exists, with a secret embedded in the trigger. Stripe customers are now
+-- created at checkout (lib/createStripeCustomer). Removed; the secret must be rotated.
+drop trigger if exists get_stripe_customer on public.profile;
+
 -- contact_messages: write-only for visitors, bounded; nobody reads through the API.
 grant insert (email, name, department, subject, message, website) on public.contact_messages to anon, authenticated;
 drop policy if exists contact_messages_insert on public.contact_messages;
@@ -214,7 +264,8 @@ begin
     group by lower(u.email) having count(*) = 1;
 
   update public.porch t set user_id = o.id from _owner_by_email o where t.user_id is null and lower(t.email) = o.email;
-  update public."porch-comments" t set user_id = o.id from _owner_by_email o where t.user_id is null and lower(t."userInfo") = o.email;
+  -- porch-comments."userInfo" is jsonb holding the email as a JSON string.
+  update public."porch-comments" t set user_id = o.id from _owner_by_email o where t.user_id is null and lower(t."userInfo" #>> '{}') = o.email;
   update public.comments t set user_id = o.id from _owner_by_email o where t.user_id is null and lower(t."userInfo") = o.email;
   update public.sources t set user_id = o.id from _owner_by_email o where t.user_id is null and lower(t.email) = o.email;
   update public.user_activity t set user_id = o.id from _owner_by_email o where t.user_id is null and lower(t.user_email) = o.email;

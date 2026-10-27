@@ -16,7 +16,7 @@
 
 -- ── 1. Viewer-only ownership ────────────────────────────────────────────
 create or replace function public.my_porch_posts()
-returns table (new_id bigint, created_at timestamptz)
+returns table (new_id uuid, created_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   select p.new_id, p.created_at from public.porch p
   where p.user_id = (select auth.uid())
@@ -24,8 +24,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- The caller's own comment ids on one Porch update or resource. p_table: 'porch-comments' | 'comments'.
+-- Comment ids are uuids in production (inventory A3).
 create or replace function public.my_comment_ids(p_table text, p_source_id text)
-returns setof bigint
+returns setof uuid
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if (select auth.uid()) is null then return; end if;
@@ -49,11 +50,18 @@ create or replace function private.notify_porch_author() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   recipient uuid;
+  recipient_email text;
+  actor_email text;
 begin
   select p.user_id into recipient from public.porch p where p.new_id = new."sourceId";
   if recipient is not null and recipient is distinct from new.user_id then
-    insert into public.notifications (recipient_id, actor_id, type, source_id, message, is_read)
-      values (recipient, new.user_id, 'porch_comment', new."sourceId"::text, 'A community member commented on your Porch update.', false);
+    -- Production requires the legacy email columns (NOT NULL). They are filled from the
+    -- accounts, never from the request, and no API role can select them.
+    select u.email into recipient_email from auth.users u where u.id = recipient;
+    select u.email into actor_email from auth.users u where u.id = new.user_id;
+    insert into public.notifications (recipient_id, actor_id, recipient_email, actor_email, type, source_id, message, is_read)
+      values (recipient, new.user_id, coalesce(recipient_email, ''), coalesce(actor_email, ''), 'porch_comment', new."sourceId"::text,
+              'A community member commented on your Porch update.', false);
   end if;
   return null;
 end

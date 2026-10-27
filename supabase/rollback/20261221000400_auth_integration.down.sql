@@ -13,5 +13,10 @@ drop trigger if exists porch_comments_notify on public."porch-comments";
 drop function if exists private.notify_porch_author();
 drop function if exists public.my_comment_ids(text, text);
 drop function if exists public.my_porch_posts();
-delete from supabase_migrations.schema_migrations where version = '20261221000400';
+-- Production has no CLI migration history (inventory B9): only delete where it exists.
+do $$ begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261221000400';
+  end if;
+end $$;
 commit;

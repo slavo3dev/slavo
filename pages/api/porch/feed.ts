@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { supabasePublic } from "lib/supabase/public";
+import { publicReadFailure, schemaNotReady } from "lib/supabase/publicRead";
 import { PORCH_PUBLIC_COLUMNS, toPublicPorch } from "lib/porch/public";
 
 const MAX_LIMIT = 100;
@@ -25,9 +26,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
+  res.setHeader("Cache-Control", "no-store");
   if (error) {
-    console.error("Failed to load Porch feed:", error.code);
-    return res.status(500).json({ message: "Failed to load updates." });
+    console.error(publicReadFailure("Porch feed API", error));
+    return schemaNotReady(error)
+      ? res.status(503).json({ message: "Updates are unavailable right now.", code: "SCHEMA_NOT_READY" })
+      : res.status(500).json({ message: "Failed to load updates." });
   }
 
   return res.status(200).json((data ?? []).map((row) => toPublicPorch(row)));

@@ -57,6 +57,7 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - Every Pages Router learner route calls `requireLearner(req, res)` (`lib/auth/server.ts`) and writes with the client it returns. Public reads use `supabasePublic` and the public column lists (`PORCH_PUBLIC_COLUMNS`, `SOURCE_PUBLIC_COLUMNS`); never select emails, `user_id` or like lists for a browser.
   - **The issuer** (`lib/learning/persistence/issuer.server.ts`) is the only code that may use the service role for learning records. It may only call `issue_plan` and `issue_session`. Nothing else gets learning-table writes.
   - The route code requires migrations 0200–0400. Code and migrations ship together, never one without the other.
+  - Public reads never turn a failed query into an empty page: static and server-rendered pages call `failPublicRead` (`lib/supabase/publicRead.ts`), and APIs answer 503 `SCHEMA_NOT_READY` or 500 ([19](docs/slavo-3.0/19-phase-02b2-implementation-report.md)).
 - **One curriculum engine.** Web and mobile call the same server APIs ([15](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)). Never add a second engine or a mobile-specific database.
 
 ## 3. Design tokens
@@ -97,7 +98,9 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
 - **Database changes** are files in `supabase/migrations/`, each with a rollback in `supabase/rollback/`:
   - additive and reversible; RLS on, explicit column grants, owner-stamped `user_id`;
   - completion, scores and check results are decided in the database or on the server, never from client flags;
-  - apply only to the local stack (`supabase start` in this repo, project `slavo-local`) or a staging project. `20261221000100_legacy_baseline.sql` is never run against production;
+  - apply only to the local stack (`supabase start` in this repo, project `slavo-local`). The owner decided there's no staging project. `20261221000100_legacy_baseline.sql` reproduces production's schema (reconciled with the owner's inventory, report 19) and is never run against production;
+  - the local stack runs Postgres 15, like production. Production has no CLI migration history, so approved production changes are applied in the SQL editor, after a backup, with the rollbacks ready;
+  - a production change that can't wait for a release goes in `docs/slavo-3.0/sql/` with an undo file and a local rehearsal script (see `emergency-lockdown-1.sql` and `scripts/db/rehearse-lockdown-local.sh`);
   - run `yarn test:db` on a fresh database and `scripts/db/rehearse-local.sh` after a schema change. Say which environment the results come from; a local pass is not a staging pass ([17](docs/slavo-3.0/17-phase-02a-database-readiness-report.md)).
 - **The subscription expiry job stays off** until Stripe renewal handling (`invoice.paid`) and existing subscription dates are verified.
 - **No production deployment** and no commit or push unless the owner asks.
@@ -143,13 +146,14 @@ Run all of these before handing work back, and report the real results:
 yarn typecheck
 yarn lint          # 0 errors; don't add warnings
 yarn test          # Vitest unit tests
-yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites it)
+yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites it). Fails by design while
+                   # the .env database lacks migrations 0200–0400; the smoke run's local-stack build covers it then
 yarn test:smoke    # Playwright: production build on port 3100 against the local Supabase stack
 yarn test:integration  # two-account auth, isolation and CSRF tests (local stack)
 ```
 
 - Smoke and integration tests need the local stack running (`supabase start`) and a fresh database (`supabase db reset`). `scripts/test/local-app.mjs` builds and serves the app against it and refuses any non-local stack. They overwrite `.next`.
-- Database changes also need `yarn test:db` (local stack or staging; see §4), `scripts/db/rehearse-local.sh` and `scripts/db/backup-restore-local.sh`.
+- Database changes also need `yarn test:db` (local stack; see §4), `scripts/db/rehearse-local.sh` and `scripts/db/backup-restore-local.sh`. Test IDs as production types them: Porch posts, comments and notifications are uuids; resources are bigints.
 - Smoke tests clear `test-results/` on each run. Copy screenshots into `docs/slavo-3.0/screenshots/<phase>/` before re-running.
 - New engine behaviour needs unit or property tests:
   - capacity;

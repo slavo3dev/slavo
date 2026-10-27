@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { supabasePublic } from "lib/supabase/public";
 import { getRequestIdentity, requireLearner } from "lib/auth/server";
 import { supabaseAsLearner } from "lib/auth/requestIdentity.server";
-import { cleanIds, cleanText, COMMENT_MAX, PORCH_COMMENT_COLUMNS, type CommentRow, toPublicComment } from "lib/porch/public";
+import { cleanIds, cleanText, cleanUuids, COMMENT_MAX, PORCH_COMMENT_COLUMNS, type CommentRow, toPublicComment } from "lib/porch/public";
 
 /**
  * Shared comment API logic for Porch updates (`porch-comments`) and Free Resources
@@ -77,7 +77,8 @@ export function createWriteHandler({ table, parseSourceId, columns = PORCH_COMME
       return res.status(202).json({ message: "Success! Comment stored.", payload: toPublicComment(data[0] as unknown as CommentRow, true) });
     }
 
-    const [id] = cleanIds([one(req.query.id)], 1);
+    // Comment ids are uuids in both comment tables (production inventory A3).
+    const [id] = cleanUuids([one(req.query.id)], 1);
     if (!id) return res.status(422).json({ message: "Comment id is required." });
 
     if (req.method === "PUT") {
@@ -102,8 +103,9 @@ export function createWriteHandler({ table, parseSourceId, columns = PORCH_COMME
   };
 }
 
+/** Porch comments point at a Porch post (uuid); resource comments at a resource (bigint). */
 export const parsePorchSourceId = (value: string) => {
-  const [id] = cleanIds([value], 1);
+  const [id] = cleanUuids([value], 1);
   return id ?? null;
 };
 export const parseResourceSourceId = (value: string) => {

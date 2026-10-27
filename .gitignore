@@ -49,3 +49,6 @@ public/workbox-*.js
 public/sw.js.map
 public/workbox-*.js.map
 .env*
+
+# Production schema inventory output (Phase 02B.2): never commit
+.inventory/

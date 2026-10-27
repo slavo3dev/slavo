@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireLearner } from "lib/auth/server";
-import { cleanIds } from "lib/porch/public";
+import { cleanUuids } from "lib/porch/public";
 import { toggleLike } from "lib/likes/toggle";
 
 /** Toggles the signed-in learner's own like on a Porch update; returns the count and their state. */
@@ -13,7 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const learner = await requireLearner(req, res);
   if (!learner) return;
 
-  const [id] = cleanIds([req.query.id], 1);
+  const [id] = cleanUuids([req.query.id], 1);
   if (!id) return res.status(422).json({ message: "Update id is required." });
 
   const result = await toggleLike(learner.db, "porch", id);

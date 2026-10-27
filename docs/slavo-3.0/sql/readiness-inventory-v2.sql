@@ -1,5 +1,9 @@
 -- Slavo.io 3.0: database readiness inventory, version 2 (Phase 02A).
 --
+-- SUPERSEDED by readiness-inventory-v3.sql (one query, one result). In the Supabase SQL editor
+-- this script stops at B9 (no supabase_migrations schema in production) and shows only the
+-- last result. Use v3 and v3-counts instead.
+--
 -- READ-ONLY. Parts A–C read catalog metadata only: structure, RLS, policies, grants,
 -- functions, views, defaults, foreign keys and storage bucket settings. They read no row data.
 -- Part D is OPTIONAL. It returns aggregate COUNTS only (no emails, IDs or text), so the

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useContext } from "react";
 import { PenLine, Sprout } from "lucide-react";
 import UserInfoContext from "@/context/UserInfoContext";
+import { failPublicRead } from "lib/supabase/publicRead";
 import { supabasePublic } from "lib/supabase/public";
 import { PorchType } from "@/Types/PorchTypes";
 import { loginHref } from "lib/auth/returnPath";
@@ -123,7 +124,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     .eq("new_id", id)
     .maybeSingle();
 
-  if (error) console.error("Error loading Porch update:", error.message);
+  // A failed read is a server error, not "Update not found".
+  if (error) failPublicRead("Porch update", error);
 
   return { props: { update: (data as PublicPorchUpdate | null) ?? null } };
 };

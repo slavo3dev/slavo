@@ -127,6 +127,11 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 
 [`scripts/db/rehearse-local.sh`](../../scripts/db/rehearse-local.sh) rehearses apply, roll back 0400 and 0300, re-apply, and re-test. [`scripts/db/backup-restore-local.sh`](../../scripts/db/backup-restore-local.sh) dumps a seeded local database, restores it into a fresh one and compares fingerprints.
 
+- [x] Public reads fail loudly: a failed Porch or resources read stops the build or returns 503/500, never an empty page (`tests/unit/public-read.test.ts`, 02B.2).
+- [x] Inventory reconciled; 0200–0400, rollback and backup/restore pass on a production-faithful local schema (Postgres 15). There is no staging, by owner decision ([19](./19-phase-02b2-implementation-report.md)).
+- [x] Emergency lockdown rehearsed against production's current access, with everything the live site uses still working (`scripts/db/rehearse-lockdown-local.sh`).
+- [ ] Real OAuth, confirmation and recovery verified on production right after the approved release (checklist in [19 §6](./19-phase-02b2-implementation-report.md)).
+
 ### 4.2 Integration suite (Phase 02B.1)
 
 `yarn test:integration` ([`tests/integration/auth.spec.ts`](../../tests/integration/auth.spec.ts), 10 tests) and `yarn test:smoke` run a production build against the **local stack** on port 3100 (`scripts/test/local-app.mjs`, which refuses a non-local stack). Run `supabase db reset` first. It covers two accounts in two browsers: cookie sign-in, the legacy session move, isolation of posts, comments, likes, notifications and activity, the direct REST API, CSRF, credential rejection, sign-out isolation, proxy refresh, recovery and sign-up links (single use) and callback errors. **Report database results only for the environment they ran on**; a local pass is not a staging or production pass.

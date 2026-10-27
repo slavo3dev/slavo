@@ -4,6 +4,7 @@ import { HeadBasePage, LearningSources } from "../components";
 import { Source } from "@/Types/FreeReSources";
 import { supabasePublic } from "lib/supabase/public";
 import { SOURCE_PUBLIC_COLUMNS, toPublicSource } from "lib/sources/public";
+import { failPublicRead } from "lib/supabase/publicRead";
 
 
 type FreeSourceProps = {
@@ -31,15 +32,8 @@ export const getStaticProps: GetStaticProps = async () => {
 		.select(SOURCE_PUBLIC_COLUMNS)
 		.order("like", { ascending: false });
 
-	if (error) {
-		return {
-			props: {
-				sources: [],
-				error: "There was a problem getting data",
-			},
-			revalidate: 60,
-		};
-	}
+	// Never publish an empty resources page because a read failed (see lib/supabase/publicRead).
+	if (error) failPublicRead("Free resources", error);
 
 	// Display columns and the like count only: submitters and likers stay in the
 	// database (signed-in viewers fetch their own "liked" state from /api/sources/viewer).
