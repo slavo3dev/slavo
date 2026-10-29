@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Rehearse the production release 02B on the LOCAL disposable stack, in the exact order of the
+# runbook (docs/slavo-3.0/sql/release-02b-runbook.md): production's current state → lockdown
+# part A → pre-flight → 0200, 0300, 0400 (each as one SQL-editor run) → backfill → post-check
+# → rollback → re-apply. Never points at production.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+DB=supabase_db_slavo-local
+psql_c() { docker exec -i "$DB" psql -U postgres -v ON_ERROR_STOP=1 -tA -c "$1"; }
+# The SQL editor runs a pasted script as one transaction; --single-transaction mirrors that.
+psql_f() { docker exec -i "$DB" psql -U postgres -v ON_ERROR_STOP=1 -q --single-transaction < "$1" > /dev/null 2> >(grep -v "transaction in progress" >&2); }
+psql_q() { docker exec -i "$DB" psql -U postgres -v ON_ERROR_STOP=1 -tA < "$1"; }
+step() { printf '\n== %s\n' "$1"; }
+expect() { if [ "$2" != "$3" ]; then echo "FAIL: $1 (expected '$3', got '$2')"; exit 1; fi; echo "ok: $1"; }
+M=supabase/migrations; R=supabase/rollback; S=docs/slavo-3.0/sql
+
+docker ps --format '{{.Names}}' | grep -qx "$DB" || { echo "Start the local stack first: supabase start"; exit 1; }
+
+step "1. Production's current state"
+supabase db reset > /dev/null 2>&1
+psql_f $R/20261221000400_auth_integration.down.sql
+psql_f $R/20261221000300_learning_foundation.down.sql
+psql_f $R/20261221000200_legacy_security_hardening.down.sql
+psql_c "create trigger get_stripe_customer after insert on public.profile for each row execute function public.legacy_stripe_customer_hook_standin()" > /dev/null
+# The rollback keeps the added columns and like tables on purpose (report 19); production has
+# never had them, so remove them here to match production exactly.
+psql_c "drop table public.porch_likes, public.source_likes;
+  alter table public.porch drop column user_id, drop column like_count;
+  alter table public.\"porch-comments\" drop column user_id;
+  alter table public.comments drop column user_id;
+  alter table public.sources drop column user_id;
+  alter table public.user_activity drop column user_id;
+  alter table public.notifications drop column recipient_id, drop column actor_id;
+  drop schema private cascade;" > /dev/null
+# Accounts for the seeded legacy emails (likes and comments are stored by email today).
+for e in ana.legacy@example.test ben.legacy@example.test; do
+  psql_c "insert into auth.users (id, email, instance_id, aud, role) values (gen_random_uuid(), '$e', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated')" > /dev/null
+done
+expect "post-check can't pass before the release" "$(psql_q $S/release-02b-postcheck.sql 2>/dev/null | grep -o '"passed": true' || echo no)" "no"
+
+step "2. Lockdown part A"
+psql_f $S/emergency-lockdown-1.sql
+echo "ok: applied"
+
+step "3. Pre-flight"
+pre=$(psql_q $S/release-02b-preflight.sql)
+expect "pre-flight ready" "$(grep -o '"ready": [a-z]*' <<<"$pre")" '"ready": true'
+
+step "4. Migrations 0200, 0300, 0400 and the backfill"
+psql_f $M/20261221000200_legacy_security_hardening.sql
+psql_f $M/20261221000300_learning_foundation.sql
+psql_f $M/20261221000400_auth_integration.sql
+psql_c "select * from private.backfill_legacy_owners()" > /dev/null
+echo "ok: applied"
+expect "pre-flight now refuses (already migrated)" "$(psql_q $S/release-02b-preflight.sql | grep -o '"ready": [a-z]*')" '"ready": false'
+
+step "5. Post-check"
+post=$(psql_q $S/release-02b-postcheck.sql)
+if ! grep -q '"passed": true' <<<"$post"; then echo "$post"; echo "FAIL: post-check"; exit 1; fi
+echo "ok: post-check passed"
+expect "legacy likes became porch_likes (unknown emails skipped)" "$(psql_c "select string_agg(like_count::text, ',' order by new_id) from public.porch")" "1,1,0"
+expect "legacy posts linked to their accounts" "$(psql_c "select count(*) from public.porch where user_id is not null")" "2"
+
+step "6. Rollback, then re-apply"
+psql_f $R/20261221000400_auth_integration.down.sql
+psql_f $R/20261221000300_learning_foundation.down.sql
+psql_f $R/20261221000200_legacy_security_hardening.down.sql
+expect "rolled back to the legacy policies" "$(psql_c "select count(*) > 0 from pg_policies where schemaname = 'public' and policyname like 'Enable %' and tablename = 'porch'")" "t"
+psql_f $M/20261221000200_legacy_security_hardening.sql
+psql_f $M/20261221000300_learning_foundation.sql
+psql_f $M/20261221000400_auth_integration.sql
+psql_c "select * from private.backfill_legacy_owners()" > /dev/null
+expect "post-check passes after re-apply" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+
+step "7. Clean up"
+supabase db reset > /dev/null 2>&1
+echo
+echo "Release rehearsal complete (local disposable stack with production's schema; not production)."

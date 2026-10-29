@@ -7,7 +7,10 @@
 // and staging have, so browser tests never run against the production project.
 import { execFileSync, spawn } from "node:child_process";
 
-const PORT = process.env.SLAVO_TEST_PORT ?? "3100";
+// `--dev` runs `next dev` instead of build + start (yarn dev:local), for working on code that
+// needs migrations 0200–0400 while production doesn't have them yet.
+const DEV = process.argv.includes("--dev");
+const PORT = process.env.SLAVO_TEST_PORT ?? (DEV ? "3000" : "3100");
 
 function localStack() {
   let text;
@@ -40,7 +43,7 @@ const run = (args) =>
     child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`next ${args[0]} exited with ${code}`))));
   });
 
-await run(["build"]);
-const server = spawn("npx", ["next", "start", "-p", PORT], { env, stdio: ["ignore", "inherit", "inherit"] });
+if (!DEV) await run(["build"]);
+const server = spawn("npx", ["next", DEV ? "dev" : "start", "-p", PORT], { env, stdio: ["ignore", "inherit", "inherit"] });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
 server.on("exit", (code) => process.exit(code ?? 0));

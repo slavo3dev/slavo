@@ -142,6 +142,8 @@ No new screens, so no new screenshots.
 
 ## 6. Proposed release (needs your approval; nothing is applied)
 
+**Update 2026-12-22:** you chose to migrate production so there is one database. The step-by-step runbook is [`sql/release-02b-runbook.md`](sql/release-02b-runbook.md), with read-only checks `sql/release-02b-preflight.sql` and `sql/release-02b-postcheck.sql`. `scripts/db/rehearse-release-local.sh` rehearses the whole order locally (passes; local only). For development before the release, `yarn dev:local` runs the dev server against the local stack.
+
 1. **Now:**
    - run emergency lockdown step 1 (§4) and rotate the exposed secret;
    - decide on part B.
