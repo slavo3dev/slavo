@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Sprout } from "lucide-react";
 import supabase from "lib/supabase";
+import { authorLabel, PORCH_PUBLIC_VIEW } from "lib/porch/public";
 
 type Props = {
   isAuthenticated?: boolean;
@@ -17,6 +18,7 @@ type PorchShowcaseItem = {
   created_at: string;
   text: string | null;
   source: string | null;
+  author_name: string | null;
 };
 
 export default function PorchShowcase({
@@ -34,8 +36,8 @@ export default function PorchShowcase({
       try {
         setLoading(true);
         const { data: result, error } = await supabase
-          .from("porch")
-          .select("new_id, created_at, text, source")
+          .from(PORCH_PUBLIC_VIEW)
+          .select("new_id, created_at, text, source, author_name")
           .order("created_at", { ascending: false })
           .limit(limit);
         if (error) throw error;
@@ -106,10 +108,10 @@ export default function PorchShowcase({
                 >
                 <article className="flex h-full flex-col rounded-2xl border border-border bg-white p-5 shadow-sm transition group-hover:border-accent group-hover:shadow-md">
                   <header className="flex items-center gap-3">
-                  <Avatar name="Community learner" />
+                  <Avatar name={authorLabel(u.author_name)} />
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-primary">
-                      Community learner
+                      {authorLabel(u.author_name)}
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted">
                       <time dateTime={u.created_at}>{timeAgo(new Date(u.created_at))}</time>

@@ -43,12 +43,14 @@ for (const url of ["/api/updateSources", "/api/check-user-email", "/api/getSourc
   });
 }
 
-test("the public Porch feed and page data carry no author emails or like lists", async ({ request }) => {
+test("the public Porch feed and page data carry no author emails (unless shared) or like lists", async ({ request }) => {
   const feed = await request.get("/api/porch/feed?limit=5");
   expect(feed.status()).toBe(200);
   const items = (await feed.json()) as Record<string, unknown>[];
   for (const item of items) {
-    expect(Object.keys(item).sort()).toEqual(["created_at", "isMine", "likedByMe", "likesCount", "new_id", "source", "text"]);
+    expect(Object.keys(item).sort()).toEqual(["authorEmail", "authorName", "created_at", "isMine", "likedByMe", "likesCount", "new_id", "source", "text"]);
+    // Seeded authors haven't chosen to share their email (migration 0500).
+    expect(item.authorEmail).toBeNull();
   }
   const page = await (await request.get("/porch")).text();
   expect(page).not.toContain('"email":');
@@ -59,6 +61,7 @@ test("the public Porch feed and page data carry no author emails or like lists",
     expect(comments.status()).toBe(200);
     for (const comment of (await comments.json()) as Record<string, unknown>[]) {
       expect(comment).not.toHaveProperty("userInfo");
+      expect(comment.authorEmail ?? null).toBeNull();
     }
   }
 });

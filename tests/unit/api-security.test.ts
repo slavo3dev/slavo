@@ -180,15 +180,15 @@ describe("public Porch, comment and resource shapes", () => {
   it("carry display fields, a count and the viewer's own flags only", () => {
     const row = { new_id: 7, created_at: "2026-12-01T10:00:00Z", text: "Learned closures", source: "https://example.com", like_count: 2, email: "author@example.com", likes: ["fan@example.com"] };
     const guest = toPublicPorch(row);
-    expect(guest).toEqual({ new_id: "7", created_at: row.created_at, text: row.text, source: row.source, likesCount: 2, likedByMe: false, isMine: false });
+    expect(guest).toEqual({ new_id: "7", created_at: row.created_at, text: row.text, source: row.source, likesCount: 2, likedByMe: false, isMine: false, authorName: null, authorEmail: null });
     expect(JSON.stringify(guest)).not.toContain("@");
     expect(toPublicPorch(row, { mine: true, liked: true })).toMatchObject({ isMine: true, likedByMe: true });
     expect(toPublicPorch({ ...row, like_count: -1 }).likesCount).toBe(0);
   });
 
-  it("comments carry no author", () => {
+  it("comments carry only the author's display fields, never the raw email column", () => {
     const comment = toPublicComment({ id: 3, message: "Nice", sourceId: 7, created_at: null, userInfo: "author@example.com" } as never, true);
-    expect(comment).toEqual({ id: "3", message: "Nice", sourceId: "7", created_at: null, isMine: true });
+    expect(comment).toEqual({ id: "3", message: "Nice", sourceId: "7", created_at: null, isMine: true, authorName: null, authorEmail: null });
   });
 
   it("resources carry a like count and the viewer's own flag, never emails", () => {

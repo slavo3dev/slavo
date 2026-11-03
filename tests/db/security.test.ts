@@ -430,6 +430,46 @@ describe("Phase 02B.1: what the app does under the hardened schema", () => {
   });
 });
 
+describe("Phase 02B.2: public author names (migration 0500)", () => {
+  it("shows a username, else the email name, and the email only when the author shares it", async () => {
+    const post = await cara.client.from("porch").insert({ text: "named post", source: "https://example.test/named" }).select("new_id").single();
+    const postId = must(post.data).new_id as string;
+    await ben.client.from("porch-comments").insert({ message: "named comment", sourceId: postId });
+    const author = async () => must((await anon.from("porch_public").select("author_name, author_email").eq("new_id", postId).single()).data);
+
+    expect(await author()).toEqual({ author_name: `cara.${run}`, author_email: null });
+    expect((await cara.client.from("profile").update({ username: `cara-${run}` }).eq("id", cara.id).select("username")).data).toEqual([{ username: `cara-${run}` }]);
+    expect(await author()).toEqual({ author_name: `cara-${run}`, author_email: null });
+    await cara.client.from("profile").update({ share_email: true }).eq("id", cara.id);
+    expect(await author()).toEqual({ author_name: `cara-${run}`, author_email: cara.email });
+    await cara.client.from("profile").update({ username: null, share_email: false }).eq("id", cara.id);
+    expect(await author()).toEqual({ author_name: `cara.${run}`, author_email: null });
+
+    const comment = await anon.from("porch_comments_public").select("message, author_name, author_email").eq("sourceId", postId);
+    expect(comment.data).toEqual([{ message: "named comment", author_name: "ben.legacy", author_email: null }]);
+    expect((await anon.from("comments_public").select("id, message, sourceId, author_name, author_email").limit(1)).error).toBeNull();
+  });
+
+  it("publishes no ids or emails through the views, and they are read-only", async () => {
+    expect((await anon.from("porch_public").select("user_id").limit(1)).error).not.toBeNull();
+    expect((await anon.from("porch_public").select("email").limit(1)).error).not.toBeNull();
+    expect((await anon.from("porch_comments_public").select("userInfo").limit(1)).error).not.toBeNull();
+    // Refused either for lack of a grant (42501) or because a joined view isn't updatable (55000).
+    expect(["42501", "55000"]).toContain((await cara.client.from("porch_public").update({ text: "x" }).eq("new_id", SEEDED_POST)).error?.code);
+    expect(["42501", "55000"]).toContain((await anon.from("porch_public").insert({ text: "x" })).error?.code);
+  });
+
+  it("lets a learner change only their own username and email choice, with unique, valid names", async () => {
+    expect((await ben.client.from("profile").update({ username: "not-ben" }).eq("id", cara.id).select("id")).data).toHaveLength(0);
+    expect((await cara.client.from("profile").update({ is_subscribed: true }).eq("id", cara.id)).error?.code).toBe("42501");
+    expect((await cara.client.from("profile").update({ username: "Bad Name!" }).eq("id", cara.id)).error?.code).toBe("23514");
+    expect((await ben.client.from("profile").update({ username: `taken-${run}` }).eq("id", ben.id)).error).toBeNull();
+    expect((await cara.client.from("profile").update({ username: `taken-${run}` }).eq("id", cara.id)).error?.code).toBe("23505");
+    expect((await anon.from("profile").update({ username: "anon-name" }).eq("id", cara.id)).error?.code).toBe("42501");
+    await ben.client.from("profile").update({ username: null }).eq("id", ben.id);
+  });
+});
+
 function must<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error("missing value");
   return value;

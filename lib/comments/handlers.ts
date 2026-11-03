@@ -2,11 +2,12 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { supabasePublic } from "lib/supabase/public";
 import { getRequestIdentity, requireLearner } from "lib/auth/server";
 import { supabaseAsLearner } from "lib/auth/requestIdentity.server";
-import { cleanIds, cleanText, cleanUuids, COMMENT_MAX, PORCH_COMMENT_COLUMNS, type CommentRow, toPublicComment } from "lib/porch/public";
+import { cleanIds, cleanText, cleanUuids, COMMENT_MAX, COMMENT_PUBLIC_VIEWS, PORCH_COMMENT_COLUMNS, type CommentRow, toPublicComment } from "lib/porch/public";
 
 /**
  * Shared comment API logic for Porch updates (`porch-comments`) and Free Resources
- * (`comments`), Phase 02B.1. Reads are public and carry no author; "is this mine" comes
+ * (`comments`), Phase 02B.1. Reads are public, through the views of migration 0500, and
+ * carry only the author's display name (and email if they chose to share it); "is this mine" comes
  * from the viewer's own database client. Writes run as the learner, so the database stamps
  * the author and RLS allows edits and deletes only on their own comments (others: 404).
  * A comment on a Porch update notifies its author through a database trigger.
@@ -36,7 +37,7 @@ export function createGetHandler({ table, parseSourceId, columns = PORCH_COMMENT
 
     const [identity, result] = await Promise.all([
       getRequestIdentity(req),
-      supabasePublic.from(table).select(columns).eq("sourceId", sourceId).order(orderBy, { ascending: true }),
+      supabasePublic.from(COMMENT_PUBLIC_VIEWS[table]).select(columns).eq("sourceId", sourceId).order(orderBy, { ascending: true }),
     ]);
     if (result.error) {
       console.error(`Failed to fetch ${table}:`, result.error.code);
@@ -54,6 +55,11 @@ export function createGetHandler({ table, parseSourceId, columns = PORCH_COMMENT
 }
 
 export function createWriteHandler({ table, parseSourceId, columns = PORCH_COMMENT_COLUMNS }: Options) {
+  // Writes go to the table; the result is read back through the public view for the author's name.
+  const readBack = async (db: { from: (name: string) => any }, id: string) => {
+    const { data, error } = await db.from(COMMENT_PUBLIC_VIEWS[table]).select(columns).eq("id", id);
+    return error || !data?.[0] ? null : (data[0] as CommentRow);
+  };
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!["POST", "PUT", "DELETE"].includes(req.method ?? "")) {
       res.setHeader("Allow", "POST, PUT, DELETE");
@@ -69,12 +75,15 @@ export function createWriteHandler({ table, parseSourceId, columns = PORCH_COMME
       if (!message || sourceId === null) {
         return res.status(422).json({ message: "A comment and a source id are required." });
       }
-      const { data, error } = await learner.db.from(table).insert([{ message, sourceId }]).select(columns);
-      if (error || !data?.[0]) {
+      const { data, error } = await learner.db.from(table).insert([{ message, sourceId }]).select("id");
+      const newId = (data?.[0] as { id?: string } | undefined)?.id;
+      if (error || !newId) {
         console.error(`Failed to insert into ${table}:`, error?.code);
         return res.status(500).json({ message: "Failed to store the comment." });
       }
-      return res.status(202).json({ message: "Success! Comment stored.", payload: toPublicComment(data[0] as unknown as CommentRow, true) });
+      const row = await readBack(learner.db, String(newId));
+      if (!row) return res.status(500).json({ message: "Comment stored; refresh to see it." });
+      return res.status(202).json({ message: "Success! Comment stored.", payload: toPublicComment(row, true) });
     }
 
     // Comment ids are uuids in both comment tables (production inventory A3).
@@ -84,13 +93,15 @@ export function createWriteHandler({ table, parseSourceId, columns = PORCH_COMME
     if (req.method === "PUT") {
       const message = cleanText(req.body?.message, COMMENT_MAX);
       if (!message) return res.status(422).json({ message: "Message is required." });
-      const { data, error } = await learner.db.from(table).update({ message }).eq("id", id).select(columns);
+      const { data, error } = await learner.db.from(table).update({ message }).eq("id", id).select("id");
       if (error) {
         console.error(`Failed to update ${table}:`, error.code);
         return res.status(500).json({ message: "Failed to update the comment." });
       }
       if (!data?.length) return res.status(404).json({ message: "Comment not found." });
-      return res.status(200).json({ message: "Success! Comment updated.", payload: toPublicComment(data[0] as unknown as CommentRow, true) });
+      const row = await readBack(learner.db, id);
+      if (!row) return res.status(500).json({ message: "Comment updated; refresh to see it." });
+      return res.status(200).json({ message: "Success! Comment updated.", payload: toPublicComment(row, true) });
     }
 
     const { data, error } = await learner.db.from(table).delete().eq("id", id).select("id");

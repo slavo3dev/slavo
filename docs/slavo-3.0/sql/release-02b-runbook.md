@@ -26,11 +26,12 @@ Between step 7 and step 9 the live site still runs the old code against the new 
    3. `supabase/migrations/20261221000400_auth_integration.sql`
    4. `select * from private.backfill_legacy_owners();` Keep this result.
 9. **Deploy:** push `main`, which now holds `develop`, and wait for Vercel to finish the production build. The build reads the database, so it only succeeds after step 8.
-10. **Post-check:** run `release-02b-postcheck.sql`. `"passed"` must be `true`.
+10. **Author names (added 2026-12-22):** run `supabase/migrations/20261222000500_public_identity.sql`, then deploy the code that uses it (same rule: migration first, then deploy). Rollback: `supabase/rollback/20261222000500_public_identity.down.sql`.
+11. **Post-check:** run `release-02b-postcheck.sql`. `"passed"` must be `true`.
 
 ## Straight after
 
-11. **Check on www.slavo.io** (gate item 4):
+12. **Check on www.slavo.io** (gate item 4):
     - email sign-up and the confirmation link;
     - GitHub sign-in;
     - password recovery;
@@ -40,10 +41,10 @@ Between step 7 and step 9 the live site still runs the old code against the new 
     - the contact form;
     - a Stripe test purchase and its webhook;
     - a second account can't edit the first account's post.
-12. **Local development:** `yarn dev` with your `.env` now works against production, Porch included.
+13. **Local development:** `yarn dev` with your `.env` now works against production, Porch included.
 
 ## If something fails
 
 - **A migration errors in step 8:** that file changed nothing. Stop, keep the old site running, and send Claude the error.
-- **The site misbehaves after step 9:** run the rollbacks in `supabase/rollback/`, in this order: 0400, 0300, 0200. Then redeploy the previous `main` commit. Data is kept; the added columns stay, unused.
+- **The site misbehaves after step 9:** run the rollbacks in `supabase/rollback/`, in this order: 0500, 0400, 0300, 0200. Then redeploy the previous `main` commit. Data is kept; the added columns stay, unused.
 - **Lockdown:** undo it with `emergency-lockdown-1.down.sql`. You shouldn't need to.

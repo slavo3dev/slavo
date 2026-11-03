@@ -177,7 +177,9 @@ A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, mod
 
 The Porch is a public feed where learners post what they learned each day. It is the core accountability feature, and the dashboard streaks are calculated from it.
 
-**Privacy and ownership (Phase 02B.1):** public pages read only the post text, date, link and like count; authors' emails and like lists are never sent to browsers. Editing, deleting, liking and commenting go through the learner's own verified session, so the database enforces that learners change only their own posts and comments. Likes are one row per learner. Comment notifications are created by the database. These need the hardened database migrations, which ship together with this code. If the database can't serve the feed, the Porch never shows an empty page: a build stops, a refresh keeps the last good page, and loading more shows "More updates are unavailable right now."
+**Privacy and ownership (Phase 02B.1):** public pages read only the post text, date, link and like count; authors' emails and like lists are never sent to browsers. Editing, deleting, liking and commenting go through the learner's own verified session, so the database enforces that learners change only their own posts and comments. Likes are one row per learner. Comment notifications are created by the database.
+
+**Author names (Phase 02B.2, migration 0500):** posts and comments show the author's username; a learner without one shows as the part of their email before the @, with "(you)" on their own. A learner can show their full email on their posts and comments so others can contact them; it is off by default. Both are set in "How you appear on the Porch" on the dashboard. Public reads go through the views `porch_public`, `porch_comments_public` and `comments_public`, which publish only these display fields. These need the hardened database migrations, which ship together with this code. If the database can't serve the feed, the Porch never shows an empty page: a build stops, a refresh keeps the last good page, and loading more shows "More updates are unavailable right now."
 
 ### Feed (`/porch`)
 

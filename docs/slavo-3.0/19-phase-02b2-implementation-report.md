@@ -164,6 +164,22 @@ No new screens, so no new screenshots.
 
 **Checked:** on `develop`, the Stripe webhook, checkout customer, cancel route and expiry cron already use the server-side service role (`lib/supabase/supabaseAdmin`). Browser pages read only `is_subscribed`, `interval`, `cancel_at` and `cancel_at_period_end` for the signed-in account, which are exactly the profile columns that 0200 grants. So the release doesn't break subscriptions. The expiry cron stays off, as before.
 
+### 6a. Production status and author names (2026-12-22)
+
+- **Applied by the owner on production:** pre-flight (`ready: true`), migrations 0200–0400 and the backfill. The backfill linked all 1,593 Porch posts, 35 Porch comments and 21 activity rows. Unmatched rows (emails with no account) are kept but unlinked: 1 resource comment, 4 resources, 6 Porch likes and 4 resource likes.
+- **Owner decision:** posts and comments show a username; without one, the part of the email before the @; and the full email only if the learner chooses to share it.
+- **Built:**
+  - migration `20261222000500_public_identity.sql` with rollback: `profile.username` (unique, `^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$`) and `profile.share_email` (default off), editable only by the owner; read-only views `porch_public`, `porch_comments_public` and `comments_public`;
+  - `GET/PATCH /api/profile/public` and the dashboard card "How you appear on the Porch";
+  - feed, post page, showcase and comments read through the views; writes read back through them.
+- **Tests (local stack):**
+  - unit: 243 passed;
+  - `yarn test:db`: 29 passed;
+  - smoke: 102 passed;
+  - integration: 11 passed, including the dashboard flow at 390 and 1440 px;
+  - `rehearse-local.sh` and `rehearse-release-local.sh` both pass.
+- **Not yet on production:** migration 0500 and the deploy. Runbook step 10.
+
 ## 7. The `like_count` regression (item 5)
 
 Unchanged since the first part of this phase:

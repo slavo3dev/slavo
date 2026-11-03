@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { supabasePublic } from "lib/supabase/public";
 import { publicReadFailure, schemaNotReady } from "lib/supabase/publicRead";
-import { PORCH_PUBLIC_COLUMNS, toPublicPorch } from "lib/porch/public";
+import { PORCH_PUBLIC_COLUMNS, PORCH_PUBLIC_VIEW, toPublicPorch } from "lib/porch/public";
 
 const MAX_LIMIT = 100;
 
@@ -10,7 +10,7 @@ function intParam(value: string | string[] | undefined, fallback: number, max: n
   return Number.isInteger(parsed) && parsed >= 0 ? Math.min(parsed, max) : fallback;
 }
 
-/** Public Porch feed: display fields and like counts only (the database grants nothing else). */
+/** Public Porch feed: display fields, author names and like counts only (the database grants nothing else). */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -21,7 +21,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const limit = intParam(req.query.limit, MAX_LIMIT, MAX_LIMIT) || MAX_LIMIT;
 
   const { data, error } = await supabasePublic
-    .from("porch")
+    .from(PORCH_PUBLIC_VIEW)
     .select(PORCH_PUBLIC_COLUMNS)
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);

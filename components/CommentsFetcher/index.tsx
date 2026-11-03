@@ -20,13 +20,16 @@ import UserInfoContext from "context/UserInfoContext";
 import { CommentsError } from "lib/err/err";
 import { CommentsPopup } from "../CommentsPopup";
 import { authFetch } from "lib/auth/client";
+import { authorLabel } from "lib/porch/public";
 
-/** Public comment shape from the API: no author email, only `isMine`. */
+/** Public comment shape from the API: the author's display name, their email only if shared, and `isMine`. */
 interface Comment {
   id?: string;
   message: string;
   sourceId: number | string;
   isMine?: boolean;
+  authorName?: string | null;
+  authorEmail?: string | null;
 }
 
 interface CommentsProps {
@@ -354,8 +357,13 @@ export const CommentsFetcher = ({
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-primary">
-                          {canEdit ? "You" : "Community member"}
+                          {authorLabel(item.authorName, canEdit)}
                         </p>
+                        {item.authorEmail ? (
+                          <a href={`mailto:${item.authorEmail}`} className="block break-all text-xs text-accent hover:underline">
+                            {item.authorEmail}
+                          </a>
+                        ) : null}
                       </div>
 
                       {canEdit ? (

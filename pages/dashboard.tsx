@@ -10,6 +10,7 @@ import { NextPage } from "next";
 import { HeadBasePage, Calendar } from "@components";
 import { LearnerOverview } from "components/Learning/LearnerOverview";
 import { authFetch } from "lib/auth/client";
+import { PublicIdentityCard } from "components/Profile/PublicIdentityCard";
 
 const Dashboard: NextPage = () => {
   const [weeklyGoal, setWeeklyGoal] = useState<number>(1);
@@ -287,6 +288,7 @@ const Dashboard: NextPage = () => {
             {notification}
           </div>
         )}
+        {userInfo?.email ? <PublicIdentityCard /> : null}
       </main>
     </>
   );

@@ -1,8 +1,11 @@
 /**
  * Public shapes for Porch updates and comments (Phase 02B.1, hardened schema).
  *
- * The database itself now hides authors: anyone may read only the display columns below,
- * and likes are rows (`porch_likes`) whose count the database keeps on the post. Whether a
+ * The database itself hides authors' emails and ids: anyone may read only the display
+ * columns below, through the public views of migration 0500 (`porch_public`,
+ * `porch_comments_public`, `comments_public`). An author shows as their username, else the
+ * part of their email before the @, and with their full email only if they chose to share
+ * it. Likes are rows (`porch_likes`) whose count the database keeps on the post. Whether a
  * post or comment is the viewer's own, and whether they liked it, is answered by the
  * learner's own database client (`my_porch_posts`, `my_comment_ids`, their own like rows),
  * never by reading other people's emails or ids.
@@ -18,10 +21,17 @@ export interface PublicPorch {
   likedByMe: boolean;
   /** True only when the verified viewer wrote it. */
   isMine: boolean;
+  /** Username, or the part of the email before the @; null when the post has no account. */
+  authorName: string | null;
+  /** Only when the author chose to share their email. */
+  authorEmail: string | null;
 }
 
-/** Display columns granted to anon and authenticated by migration 0200. */
-export const PORCH_PUBLIC_COLUMNS = "new_id, created_at, text, source, like_count";
+/** Public reads: the views of migration 0500, which add the author's display fields. */
+export const PORCH_PUBLIC_VIEW = "porch_public";
+export const PORCH_PUBLIC_COLUMNS = "new_id, created_at, text, source, like_count, author_name, author_email";
+/** What a write on the `porch` table itself may return (the table has no author fields). */
+export const PORCH_WRITE_COLUMNS = "new_id";
 
 export interface PorchRow {
   new_id: string | number;
@@ -29,7 +39,12 @@ export interface PorchRow {
   text?: string | null;
   source?: string | null;
   like_count?: number | null;
+  author_name?: string | null;
+  author_email?: string | null;
 }
+
+/** Fallback label for rows whose author has no account. */
+export const UNKNOWN_AUTHOR = "Community learner";
 
 export function toPublicPorch(row: PorchRow, viewer: { mine?: boolean; liked?: boolean } = {}): PublicPorch {
   return {
@@ -40,6 +55,8 @@ export function toPublicPorch(row: PorchRow, viewer: { mine?: boolean; liked?: b
     likesCount: Math.max(0, Number(row.like_count ?? 0)),
     likedByMe: Boolean(viewer.liked),
     isMine: Boolean(viewer.mine),
+    authorName: row.author_name ?? null,
+    authorEmail: row.author_email ?? null,
   };
 }
 
@@ -49,6 +66,8 @@ export interface PublicComment {
   sourceId: string;
   created_at: string | null;
   isMine: boolean;
+  authorName: string | null;
+  authorEmail: string | null;
 }
 
 export interface CommentRow {
@@ -56,11 +75,14 @@ export interface CommentRow {
   message?: string | null;
   sourceId?: string | number | null;
   created_at?: string | null;
+  author_name?: string | null;
+  author_email?: string | null;
 }
 
-/** Display columns granted by migration 0200 (`comments` has no documented `created_at` in production). */
-export const PORCH_COMMENT_COLUMNS = "id, message, sourceId, created_at";
-export const RESOURCE_COMMENT_COLUMNS = "id, message, sourceId";
+/** Public comment views of migration 0500 and their columns (`comments_public` has no `created_at`). */
+export const COMMENT_PUBLIC_VIEWS = { "porch-comments": "porch_comments_public", comments: "comments_public" } as const;
+export const PORCH_COMMENT_COLUMNS = "id, message, sourceId, created_at, author_name, author_email";
+export const RESOURCE_COMMENT_COLUMNS = "id, message, sourceId, author_name, author_email";
 
 export function toPublicComment(row: CommentRow, mine = false): PublicComment {
   return {
@@ -69,6 +91,8 @@ export function toPublicComment(row: CommentRow, mine = false): PublicComment {
     sourceId: String(row.sourceId ?? ""),
     created_at: row.created_at ?? null,
     isMine: mine,
+    authorName: row.author_name ?? null,
+    authorEmail: row.author_email ?? null,
   };
 }
 
@@ -111,4 +135,10 @@ export function cleanIds(value: unknown, max: number): number[] {
     .map((id) => (typeof id === "number" ? id : typeof id === "string" && /^\d{1,18}$/.test(id) ? Number(id) : NaN))
     .filter((id) => Number.isSafeInteger(id) && id > 0);
   return [...new Set(ids)].slice(0, max);
+}
+
+/** The name shown on a post or comment: "<name> (you)" on the viewer's own. */
+export function authorLabel(authorName: string | null | undefined, isMine = false): string {
+  const name = authorName || UNKNOWN_AUTHOR;
+  return isMine ? `${name} (you)` : name;
 }

@@ -31,7 +31,9 @@ psql_c "select * from private.backfill_legacy_owners()" > /dev/null
 LINKED=$(psql_c "select count(*) from public.porch where user_id is not null")
 AFTER_SUITE=$(psql_c "$LEGACY_COUNTS")
 
-step "3. Roll back the auth integration and the learning foundation"
+step "3. Roll back public identity, the auth integration and the learning foundation"
+psql_f supabase/rollback/20261222000500_public_identity.down.sql
+expect "public author views removed" "$(psql_c "select count(*) from pg_views where schemaname = 'public' and viewname in ('porch_public','porch_comments_public','comments_public')")" "0"
 psql_f supabase/rollback/20261221000400_auth_integration.down.sql
 expect "issuer functions removed" "$(psql_c "select count(*) from pg_proc where proname in ('issue_plan','issue_session','my_porch_posts')")" "0"
 psql_f supabase/rollback/20261221000300_learning_foundation.down.sql
@@ -48,13 +50,14 @@ expect "legacy porch update policy restored" "$(psql_c "select count(*) from pg_
 expect "backfilled owners kept" "$(psql_c "select count(*) from public.porch where user_id is not null")" "$LINKED"
 expect "legacy rows untouched" "$(psql_c "$LEGACY_COUNTS")" "$AFTER_SUITE"
 
-step "5. Re-apply the three migrations"
+step "5. Re-apply the migrations"
 supabase migration up --local > /dev/null 2>&1
 expect "four migrations recorded" "$(psql_c "select count(*) from supabase_migrations.schema_migrations where version like '20261221%'")" "4"
 expect "issuer functions back, service role only" "$(psql_c "select has_function_privilege('authenticated', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')||','||has_function_privilege('service_role', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')")" "false,true"
 expect "email hidden from anon again" "$(psql_c "select has_column_privilege('anon', 'public.porch', 'email', 'SELECT')")" "f"
 expect "RLS on again on profile" "$(psql_c "select relrowsecurity from pg_class where oid = 'public.profile'::regclass")" "t"
 expect "legacy permissive policies gone again" "$(psql_c "select count(*) from pg_policies where schemaname = 'public' and policyname like 'Enable %'")" "0"
+expect "public author views back, read-only for anon" "$(psql_c "select has_table_privilege('anon', 'public.porch_public', 'SELECT')||','||has_table_privilege('anon', 'public.porch_public', 'UPDATE')")" "true,false"
 expect "learning tables back" "$(psql_c "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('learning_plans','scheduled_sessions','completion_events')")" "3"
 expect "backfilled owners kept" "$(psql_c "select count(*) from public.porch where user_id is not null")" "$LINKED"
 expect "legacy rows untouched" "$(psql_c "$LEGACY_COUNTS")" "$AFTER_SUITE"

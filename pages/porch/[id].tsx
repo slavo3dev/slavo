@@ -7,10 +7,10 @@ import { PenLine, Sprout } from "lucide-react";
 import UserInfoContext from "@/context/UserInfoContext";
 import { failPublicRead } from "lib/supabase/publicRead";
 import { supabasePublic } from "lib/supabase/public";
-import { PorchType } from "@/Types/PorchTypes";
+import { authorLabel, PORCH_PUBLIC_VIEW } from "lib/porch/public";
 import { loginHref } from "lib/auth/returnPath";
 
-type PublicPorchUpdate = Pick<PorchType, "new_id" | "created_at" | "text">;
+type PublicPorchUpdate = { new_id: string; created_at: string; text: string | null; author_name: string | null; author_email: string | null };
 
 type Props = { update: PublicPorchUpdate | null };
 
@@ -31,7 +31,7 @@ const PorchUpdatePage: NextPage<Props> = ({ update }) => {
     );
   }
 
-  const displayName = (update as any).display_name ?? (update as any).name ?? "Community learner";
+  const displayName = authorLabel(update.author_name);
   const created = new Date(update.created_at);
 
   return (
@@ -60,6 +60,11 @@ const PorchUpdatePage: NextPage<Props> = ({ update }) => {
               <Avatar name={displayName} avatarUrl={(update as any).avatar_url} />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-primary">{displayName}</p>
+                {update.author_email ? (
+                  <a href={`mailto:${update.author_email}`} className="block break-all text-xs text-accent hover:underline">
+                    {update.author_email}
+                  </a>
+                ) : null}
                 <p className="text-xs text-muted">
                   <time dateTime={update.created_at}>{formatDate(created)}</time>
                 </p>
@@ -117,10 +122,11 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const id = ctx.params?.id;
   if (typeof id !== "string" || !id) return { props: { update: null } };
 
-  // Porch rows are keyed by new_id. Select public fields only (never email or likes).
+  // Porch rows are keyed by new_id. The public view gives display fields only: the author's
+  // name, and their email only if they chose to share it.
   const { data, error } = await supabasePublic
-    .from("porch")
-    .select("new_id, created_at, text")
+    .from(PORCH_PUBLIC_VIEW)
+    .select("new_id, created_at, text, author_name, author_email")
     .eq("new_id", id)
     .maybeSingle();
 

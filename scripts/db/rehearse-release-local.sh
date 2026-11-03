@@ -2,7 +2,7 @@
 # Rehearse the production release 02B on the LOCAL disposable stack, in the exact order of the
 # runbook (docs/slavo-3.0/sql/release-02b-runbook.md): production's current state → lockdown
 # part A → pre-flight → 0200, 0300, 0400 (each as one SQL-editor run) → backfill → post-check
-# → rollback → re-apply. Never points at production.
+# → 0500 → rollback → re-apply. Never points at production.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DB=supabase_db_slavo-local
@@ -18,6 +18,8 @@ docker ps --format '{{.Names}}' | grep -qx "$DB" || { echo "Start the local stac
 
 step "1. Production's current state"
 supabase db reset > /dev/null 2>&1
+psql_f $R/20261222000500_public_identity.down.sql
+psql_c "alter table public.profile drop constraint profile_username_format; drop index public.profile_username_key; alter table public.profile drop column username, drop column share_email" > /dev/null
 psql_f $R/20261221000400_auth_integration.down.sql
 psql_f $R/20261221000300_learning_foundation.down.sql
 psql_f $R/20261221000200_legacy_security_hardening.down.sql
@@ -51,6 +53,7 @@ psql_f $M/20261221000200_legacy_security_hardening.sql
 psql_f $M/20261221000300_learning_foundation.sql
 psql_f $M/20261221000400_auth_integration.sql
 psql_c "select * from private.backfill_legacy_owners()" > /dev/null
+psql_f $M/20261222000500_public_identity.sql
 echo "ok: applied"
 expect "pre-flight now refuses (already migrated)" "$(psql_q $S/release-02b-preflight.sql | grep -o '"ready": [a-z]*')" '"ready": false'
 
@@ -60,8 +63,10 @@ if ! grep -q '"passed": true' <<<"$post"; then echo "$post"; echo "FAIL: post-ch
 echo "ok: post-check passed"
 expect "legacy likes became porch_likes (unknown emails skipped)" "$(psql_c "select string_agg(like_count::text, ',' order by new_id) from public.porch")" "1,1,0"
 expect "legacy posts linked to their accounts" "$(psql_c "select count(*) from public.porch where user_id is not null")" "2"
+expect "posts show the email name of their author" "$(psql_c "select string_agg(coalesce(author_name, '-'), ',' order by new_id) from public.porch_public")" "ana.legacy,ben.legacy,-"
 
 step "6. Rollback, then re-apply"
+psql_f $R/20261222000500_public_identity.down.sql
 psql_f $R/20261221000400_auth_integration.down.sql
 psql_f $R/20261221000300_learning_foundation.down.sql
 psql_f $R/20261221000200_legacy_security_hardening.down.sql
@@ -70,6 +75,7 @@ psql_f $M/20261221000200_legacy_security_hardening.sql
 psql_f $M/20261221000300_learning_foundation.sql
 psql_f $M/20261221000400_auth_integration.sql
 psql_c "select * from private.backfill_legacy_owners()" > /dev/null
+psql_f $M/20261222000500_public_identity.sql
 expect "post-check passes after re-apply" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 
 step "7. Clean up"

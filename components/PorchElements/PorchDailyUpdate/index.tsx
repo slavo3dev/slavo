@@ -17,6 +17,7 @@ import UserInfoContext from "@/context/UserInfoContext";
 import { CommentsFetcher } from "@/components/CommentsFetcher";
 import { authFetch } from "lib/auth/client";
 import { PorchType } from "@/Types/PorchTypes";
+import { authorLabel } from "lib/porch/public";
 
 interface PorchDailyUpdateProps {
   porch: PorchType;
@@ -188,8 +189,13 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
           </span>
           <div>
             <p className="text-sm font-semibold text-primary">
-              {isOwner ? "You" : "Community learner"}
+              {authorLabel(porch.authorName, isOwner)}
             </p>
+            {porch.authorEmail ? (
+              <a href={`mailto:${porch.authorEmail}`} className="block break-all text-xs text-accent hover:underline">
+                {porch.authorEmail}
+              </a>
+            ) : null}
             {formattedDate ? (
               <p className="text-xs text-muted">
                 <time dateTime={porch.created_at} title={formattedDate}>

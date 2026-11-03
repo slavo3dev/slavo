@@ -262,3 +262,44 @@ test("the OAuth and email callback refuses bad or missing codes without leaking 
     await expect(page, path).toHaveURL(`${BASE}/login?error=link`);
   }
 });
+
+test("a learner sets their public name on the dashboard; posts show it, and the email only when shared", async ({ request }) => {
+  const benApi = benContext.request;
+  const emailName = ben.email.split("@")[0];
+  const author = async () => {
+    const feed = (await (await request.get("/api/porch/feed?limit=100")).json()) as { new_id: string; authorName: string | null; authorEmail: string | null }[];
+    const item = feed.find((entry) => entry.new_id === benPost);
+    return { authorName: item?.authorName, authorEmail: item?.authorEmail };
+  };
+  expect(await author()).toEqual({ authorName: emailName, authorEmail: null });
+
+  // The API: own profile only, validated, CSRF-checked.
+  expect((await benApi.patch("/api/profile/public", { data: { username: "Bad Name!" }, headers: SAME_ORIGIN })).status()).toBe(422);
+  expect((await benApi.patch("/api/profile/public", { data: { username: "ok-name", id: ana.id }, headers: SAME_ORIGIN })).status()).toBe(422);
+  expect((await benApi.patch("/api/profile/public", { data: { username: "ok-name" }, headers: CROSS_SITE })).status()).toBe(403);
+  expect((await request.get("/api/profile/public")).status()).toBe(401);
+
+  // The dashboard card, on mobile and desktop.
+  const page = await benContext.newPage();
+  const username = `ben-${ben.id.slice(0, 8)}`;
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "How you appear on the Porch" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Show my email on my posts and comments").check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  expect(await author()).toEqual({ authorName: username, authorEmail: ben.email });
+
+  // Taken by someone else: refused.
+  expect((await anaContext.request.patch("/api/profile/public", { data: { username }, headers: SAME_ORIGIN })).status()).toBe(409);
+
+  // Clearing both returns to the email name, with the email hidden.
+  const cleared = await benApi.patch("/api/profile/public", { data: { username: "", shareEmail: false }, headers: SAME_ORIGIN });
+  expect(await cleared.json()).toEqual({ username: null, shareEmail: false, displayName: emailName });
+  expect(await author()).toEqual({ authorName: emailName, authorEmail: null });
+  await page.close();
+});

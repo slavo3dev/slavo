@@ -11,7 +11,7 @@ import {
   PorchForm,
 } from "@components";
 import { PorchType } from "@/Types/PorchTypes";
-import { PORCH_PUBLIC_COLUMNS, toPublicPorch } from "lib/porch/public";
+import { PORCH_PUBLIC_COLUMNS, PORCH_PUBLIC_VIEW, toPublicPorch } from "lib/porch/public";
 import { failPublicRead } from "lib/supabase/publicRead";
 
 const InfiniteScrollComponent = InfiniteScroll as any;
@@ -113,7 +113,7 @@ export default PorchPage;
 export const getStaticProps: GetStaticProps = async () => {
   // Public display columns only (the database grants nothing else to anon).
   const { data: porchs, error } = await supabasePublic
-    .from("porch")
+    .from(PORCH_PUBLIC_VIEW)
     .select(PORCH_PUBLIC_COLUMNS)
     .order("created_at", { ascending: false })
     .limit(PAGE_SIZE);
