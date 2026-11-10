@@ -3,7 +3,6 @@ interface Statistic {
   count: number;
   suffix?: string;
   label: string;
-  delay: string;
 }
 
 export const statistics: Statistic[] = [
@@ -26,7 +25,6 @@ export const statistics: Statistic[] = [
     ),
     count: 150,
     label: "Annual Partner",
-    delay: ".2s",
   },
   {
     icon: (
@@ -42,7 +40,6 @@ export const statistics: Statistic[] = [
     count: 15,
     suffix: "k",
     label: "Completed Projects",
-    delay: ".4s",
   },
   {
     icon: (
@@ -57,7 +54,6 @@ export const statistics: Statistic[] = [
     ),
     count: 500,
     label: "Happy Customers",
-    delay: ".6s",
   },
   {
     icon: (
@@ -72,6 +68,5 @@ export const statistics: Statistic[] = [
     ),
     count: 320,
     label: "Research Work",
-    delay: ".8s",
   },
 ];

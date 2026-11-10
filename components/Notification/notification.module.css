@@ -3,8 +3,8 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  color: var(--color-grey-100);
-  background-color: #f0f0f0;
+  color: var(--color-subtle);
+  background-color: var(--color-subtle);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
   position: fixed;
   top: 50%;
@@ -28,14 +28,14 @@
 }
 
 .success {
-  background-color: #e0f7fa; 
-  color: #4CAF50; 
+  background-color: var(--color-subtle); 
+  color: var(--color-success); 
 }
 
 
 .error {
-  background-color: #FFEBEE; 
-  color: #D32F2F; 
+  background-color: var(--color-subtle); 
+  color: var(--color-danger); 
 }
 
 

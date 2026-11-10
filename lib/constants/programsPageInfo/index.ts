@@ -20,7 +20,6 @@ interface FeatureItem {
   title: string;
   description: string;
   image: string;
-  delay: string;
 }
 
 export const features:FeatureItem[] = [
@@ -30,7 +29,6 @@ export const features:FeatureItem[] = [
     description:
       "Project initiation ensures that you lay a strong foundation for a new project in your company our team.",
     image: "images/components/eating.svg",
-    delay: ".3s",
   },
   {
     id: 2,
@@ -38,7 +36,6 @@ export const features:FeatureItem[] = [
     description:
       "A project plan is essential to keep everything related to the project organized, methodical, and on track.",
     image: "images/components/mantorship.svg",
-    delay: ".5s",
   },
   {
     id: 3,
@@ -46,7 +43,6 @@ export const features:FeatureItem[] = [
     description:
       "Moving forward you will be able to keep yourself and your team on track, and address challenges early.",
     image: "images/components/task.svg",
-    delay: ".7s",
   },
 ];
 
@@ -55,7 +51,6 @@ interface Info {
   number: string;
   title: string;
   description: string;
-  delay: string;
 }
 
 export const infos: Info[] = [
@@ -64,28 +59,24 @@ export const infos: Info[] = [
     title: "Grow with the Team",
     description:
       "After 7-days of learning, you will be included in the team project & start practicing your skills.\nWorking in a team encourages personal growth and reduces stress.",
-    delay: ".2s",
   },
   {
     number: "2",
     title: "Learning By Doing",
     description:
       "Deliberate practice means practicing with a clear awareness of the specific components of a skill we are aiming to improve and exactly how to improve them.",
-    delay: ".3s",
   },
   {
     number: "3",
     title: "Tools & Resources",
     description:
       "We will provide you best tools and resources to help you learn new skill, such as free courses, chatbot, mentors, podcasts, books, and connect with professionals.",
-    delay: ".4s",
   },
   {
     number: "4",
     title: "Evaluate your new skills",
     description:
       "One of the most effective ways to develop your new skillset is to constantly practice & evaluate what you have learned. We will constantly track your progress.",
-    delay: ".5s",
   },
 ];
 
@@ -113,7 +104,7 @@ export const pricingPlans: PricingPlan[] = [
     ],
     image: "images/components/team.svg",
     bgColor: "bg-white",
-    textColor: "text-blue-500",
+    textColor: "text-primary",
   },
   {
     id: 2,
@@ -126,7 +117,7 @@ export const pricingPlans: PricingPlan[] = [
       "Elevate Every Opportunity",
     ],
     image: "images/components/web.svg",
-    bgColor: "bg-blue-500",
+    bgColor: "bg-primary",
     textColor: "text-white",
   },
   {
@@ -141,7 +132,7 @@ export const pricingPlans: PricingPlan[] = [
     ],
     image: "images/components/space.svg",
     bgColor: "bg-white",
-    textColor: "text-blue-500",
+    textColor: "text-primary",
   },
 ];
 

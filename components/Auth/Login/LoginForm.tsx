@@ -57,40 +57,40 @@ export const LoginForm: FC<LoginProps>= ( { signIn, resetPassword} ) =>
 			{ signInError && <ErrorAlertMsg title={signInError} /> }			
 							<div className="px-4 py-6 sm:px-8">
 								<div className="flex items-center justify-between">
-									<h1 className="text-xl font-bold text-gray-900 font-pj">Sign in</h1>
-									<p className="text-base font-normal text-gray-900 font-pj">Don’t have an account? <a onClick={() => signIn()} title="" className="font-bold rounded hover:underline focus:outline-none focus:ring-1 focus:ring-gray-900 focus:ring-offset-2">Join now</a></p>
+									<h1 className="text-xl font-bold text-primary font-pj">Sign in</h1>
+									<p className="text-base font-normal text-primary font-pj">Don’t have an account? <a onClick={() => signIn()} title="" className="font-bold rounded hover:underline focus:outline-none focus:ring-1 focus:ring-functional focus:ring-offset-2">Join now</a></p>
 								</div>
 								<form action="#" method="POST" className="mt-12">
 									<div className="space-y-4">
 										<div>
-											<label  className="text-base font-medium text-gray-900 font-pj"> Email </label>
+											<label  className="text-base font-medium text-primary font-pj"> Email </label>
 											<div className="mt-2.5">
 												<input
 													ref={userEmailRef}
-													type="email" name="" id="" placeholder="Email address" className="block w-full px-4 py-4 text-gray-900 placeholder-gray-600 bg-white border border-gray-400 rounded-xl focus:border-gray-900 focus:ring-gray-900 caret-gray-900" />
+													type="email" name="" id="" placeholder="Email address" className="block w-full px-4 py-4 text-primary placeholder-muted bg-white border border-muted rounded-xl focus:border-primary focus:ring-functional caret-primary" />
 											</div>
 										</div>
 
 										<div>
 											<div className="flex items-center justify-between">
-												<label  className="text-base font-medium text-gray-900 font-pj"> Password </label>
+												<label  className="text-base font-medium text-primary font-pj"> Password </label>
 
-												<a onClick={() => resetPassword()} className="text-base font-medium text-gray-500 rounded font-pj hover:text-gray-900 hover:underline focus:outline-none focus:ring-1 focus:ring-gray-900 focus:ring-offset-2"> Forgot Password? </a>
+												<a onClick={() => resetPassword()} className="text-base font-medium text-muted rounded font-pj hover:text-primary hover:underline focus:outline-none focus:ring-1 focus:ring-functional focus:ring-offset-2"> Forgot Password? </a>
 											</div>
 											<div className="mt-2.5">
 												<input
 													ref={userPasswordRef}
-													type="password" name="" id="" placeholder="Password (min. 8 character)" className="block w-full px-4 py-4 text-gray-900 placeholder-gray-600 bg-white border border-gray-400 rounded-xl focus:border-gray-900 focus:ring-gray-900 caret-gray-900" />
+													type="password" name="" id="" placeholder="Password (min. 8 character)" className="block w-full px-4 py-4 text-primary placeholder-muted bg-white border border-muted rounded-xl focus:border-primary focus:ring-functional caret-primary" />
 											</div>
 										</div>
   
 										{/* <div className="relative flex items-center mt-4">
 										<div className="flex items-center h-5">
-											<input type="checkbox" name="terms" id="terms" className="w-5 h-5 text-gray-900 border-gray-300 rounded focus:ring-gray-900" />
+											<input type="checkbox" name="terms" id="terms" className="w-5 h-5 text-primary border-border rounded focus:ring-functional" />
 										</div>
 
 										<div className="ml-3 text-base">
-											<label className="font-normal text-gray-900 font-pj"> Remember me </label>
+											<label className="font-normal text-primary font-pj"> Remember me </label>
 										</div>
 									</div> */}
 									</div>
@@ -101,13 +101,13 @@ export const LoginForm: FC<LoginProps>= ( { signIn, resetPassword} ) =>
 											signInWithEmail();
 										}}
 										type="submit"
-										className="flex items-center justify-center w-full px-8 py-4 mt-5 text-base font-bold text-white transition-all duration-200 bg-gray-900 border border-transparent rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 font-pj hover:bg-gray-600"
+										className="flex items-center justify-center w-full px-8 py-4 mt-5 text-base font-bold text-white transition-all duration-200 bg-primary border border-transparent rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-functional font-pj hover:bg-charcoal"
 									>
                             Sign in
 									</button>
 								</form>
 
-								<svg className="w-auto h-4 mx-auto mt-8 text-gray-300" viewBox="0 0 172 16" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+								<svg className="w-auto h-4 mx-auto mt-8 text-border" viewBox="0 0 172 16" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
 									<line y1="-0.5" x2="18.0278" y2="-0.5" transform="matrix(-0.5547 0.83205 0.83205 0.5547 11 1)" />
 									<line y1="-0.5" x2="18.0278" y2="-0.5" transform="matrix(-0.5547 0.83205 0.83205 0.5547 46 1)" />
 									<line y1="-0.5" x2="18.0278" y2="-0.5" transform="matrix(-0.5547 0.83205 0.83205 0.5547 81 1)" />
@@ -147,14 +147,14 @@ export const LoginForm: FC<LoginProps>= ( { signIn, resetPassword} ) =>
                             mt-8
                             text-base
                             font-bold
-                            text-gray-900
+                            text-primary
                             transition-all
                             duration-200
-                            bg-gray-100
+                            bg-subtle
                             border border-transparent
                             rounded-xl
-                            hover:bg-gray-200
-                            focus:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-200
+                            hover:bg-border
+                            focus:bg-border focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-functional
                             font-pj"
 									role="button"onClick={signInWithGitHub}>
 											Login in with Github

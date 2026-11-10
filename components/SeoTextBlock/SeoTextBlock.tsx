@@ -4,10 +4,10 @@ export function SeoTextBlock() {
   return (
     <section aria-labelledby="seo-intro" className="bg-white">
       <div className="mx-auto max-w-7xl px-6 pb-10 lg:px-8">
-        <div className="max-w-3xl text-gray-700 leading-7 text-base">
+        <div className="max-w-3xl text-secondary leading-7 text-base">
           <h2
             id="seo-intro"
-            className="text-xl font-semibold text-gray-900"
+            className="text-xl font-semibold text-primary"
           >
             Learn web development with structure, not overwhelm
           </h2>
@@ -30,14 +30,14 @@ export function SeoTextBlock() {
             Start with the{" "}
             <Link
               href="/free-resources"
-              className="text-blue-700 font-semibold hover:underline"
+              className="text-primary font-semibold hover:underline"
             >
               free web development resources
             </Link>{" "}
             or join the{" "}
             <Link
               href="/programs"
-              className="text-blue-700 font-semibold hover:underline"
+              className="text-primary font-semibold hover:underline"
             >
               web development mentorship programs
             </Link>{" "}
@@ -48,7 +48,7 @@ export function SeoTextBlock() {
             Want motivation and consistency? Use{" "}
             <Link
               href="/porch"
-              className="text-blue-700 font-semibold hover:underline"
+              className="text-primary font-semibold hover:underline"
             >
               Porch
             </Link>{" "}

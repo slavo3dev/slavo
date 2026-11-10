@@ -45,7 +45,7 @@ export const LearningSources: FC<LearningSourcesProps> = ({
   };
 
   return (
-    <div className="py-12 bg-gray-50 sm:py-16 lg:py-20">
+    <div className="py-12 bg-subtle sm:py-16 lg:py-20">
       {showForm && (
         <NewResourceFrom
           setSources={setFacts}
@@ -65,7 +65,7 @@ export const LearningSources: FC<LearningSourcesProps> = ({
       {userInfo && (
         <div className="w-full flex items-center justify-center pb-5">
           <button
-            className="hover:bg-blue-100 bg-blue-500 text-white hover:text-red-500 font-bold py-2 px-4 rounded w-1/2"
+            className="hover:bg-subtle bg-primary text-white hover:text-danger font-bold py-2 px-4 rounded w-1/2"
             onClick={handleOnClose}
           >
             Add Source

@@ -83,7 +83,7 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
         <button
           type="button"
           onClick={() => setShowDrop(!showDrop)}
-          className="right-4 z-50 mr-4 items-center rounded border border-blue-200 px-3 py-2 text-blue-500 hover:border-blue-300 hover:text-blue-700"
+          className="z-50 flex h-10 w-10 items-center justify-center rounded-full border border-border text-primary hover:border-primary"
           aria-label="Open mobile menu"
         >
           <svg
@@ -96,41 +96,36 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
         </button>
 
         <div className={showDrop ? "visible" : "hidden"}>
-          <div className="fixed left-0 top-20 z-40 mt-2 flex h-5/6 w-full flex-col overflow-scroll rounded border-[.5px] border-light bg-white px-5 py-5 transition-all">
+          <div className="fixed inset-x-0 bottom-0 top-[72px] z-40 flex w-full flex-col overflow-y-auto border-t border-border bg-white px-5 py-5">
             <ul
               onClick={() => setShowDrop(false)}
               className="flex w-full flex-col"
             >
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/programs">Programs</Link>
+              <li>
+                <Link href="/learn" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">Learn</Link>
               </li>
-
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/learn">Learning Paths</Link>
+              <li>
+                <Link href="/programs" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">Programs</Link>
               </li>
-
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/porch">Porch</Link>
+              <li>
+                <Link href="/porch" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">Porch</Link>
               </li>
-
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/free-resources">Free Resources</Link>
+              <li>
+                <Link href="/blog" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">Blog</Link>
               </li>
-
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/blog">Blog</Link>
+              <li className="my-2 border-t border-border" aria-hidden="true" />
+              <li>
+                <Link href="/free-resources" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">Free resources</Link>
               </li>
-
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/about">About</Link>
+              <li>
+                <Link href="/about" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">About</Link>
               </li>
-
-              <li className="rounded-xl p-4 text-sm text-gray-500 hover:bg-blue-50 hover:text-blue-500">
-                <Link href="/contact">Contact</Link>
+              <li>
+                <Link href="/contact" className="block rounded-lg px-4 py-3 text-base font-medium text-primary hover:bg-subtle">Contact</Link>
               </li>
             </ul>
 
-            <div className="mt-6 flex w-full flex-col items-center border-t border-blueGray-50 pt-6">
+            <div className="mt-6 flex w-full flex-col items-center border-t border-border pt-6">
               {userEmail ? (
                 <div className="flex w-full flex-col gap-3">
                   <NotificationsBell fullWidth />
@@ -139,12 +134,12 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
                     <button
                       type="button"
                       onClick={toggleUserDropdown}
-                      className={`flex w-full items-center justify-center rounded border border-blue-200 py-2 text-blue-500 hover:border-blue-300 ${
+                      className={`flex w-full items-center justify-center rounded border border-border py-2 text-primary hover:border-border ${
                         isSubscribed === true
-                          ? "bg-blue-100 text-blue-800"
+                          ? "bg-subtle text-primary"
                           : isSubscribed === false
-                            ? "bg-blue-50 text-blue-600"
-                            : "text-blue-500"
+                            ? "bg-subtle text-primary"
+                            : "text-primary"
                       }`}
                       aria-label="Open user menu"
                     >
@@ -152,14 +147,14 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
                     </button>
 
                     {showUserDropdown && (
-                      <div className="absolute right-0 z-50 mt-2 w-full rounded border border-gray-200 bg-white p-4 text-sm shadow-md">
-                        <p className="mb-2 truncate font-medium text-gray-800">
+                      <div className="absolute right-0 z-50 mt-2 w-full rounded border border-border bg-white p-4 text-sm shadow-md">
+                        <p className="mb-2 truncate font-medium text-primary">
                           {userEmail}
                         </p>
 
                         <Link
                           href="/subscription"
-                          className="block w-full hover:bg-blue-50 hover:text-blue-500"
+                          className="block w-full hover:bg-subtle hover:text-primary"
                           onClick={() => setShowDrop(false)}
                         >
                           Subscription
@@ -167,7 +162,7 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
 
                         <Link
                           href="/mentor"
-                          className="mt-2 block w-full hover:bg-blue-50 hover:text-blue-500"
+                          className="mt-2 block w-full hover:bg-subtle hover:text-primary"
                           onClick={() => setShowDrop(false)}
                         >
                           Mentor
@@ -175,7 +170,7 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
 
                         <Link
                           href="/dashboard"
-                          className="mt-2 block w-full hover:bg-blue-50 hover:text-blue-500"
+                          className="mt-2 block w-full hover:bg-subtle hover:text-primary"
                           onClick={() => setShowDrop(false)}
                         >
                           Dashboard
@@ -183,7 +178,7 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
 
                         <Link
                           href="/auth/logout"
-                          className="mt-2 block w-full hover:bg-blue-50 hover:text-blue-500"
+                          className="mt-2 block w-full hover:bg-subtle hover:text-primary"
                           onClick={() => setShowDrop(false)}
                         >
                           Logout
@@ -193,19 +188,28 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={toggleLoginModal}
-                  className="mb-3 w-full cursor-pointer rounded-xl border border-blue-200 px-4 py-3 text-center font-semibold text-blue-500 hover:border-blue-300 hover:text-blue-700"
-                >
-                  Login
-                </button>
+                <div className="flex w-full flex-col gap-3">
+                  <Link
+                    href="/learn"
+                    onClick={() => setShowDrop(false)}
+                    className="w-full rounded-full bg-primary px-4 py-3 text-center font-semibold text-white hover:bg-accent"
+                  >
+                    Start free →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={toggleLoginModal}
+                    className="w-full cursor-pointer rounded-full border border-border px-4 py-3 text-center font-semibold text-primary hover:border-primary"
+                  >
+                    Log in
+                  </button>
+                </div>
               )}
             </div>
 
             {showLoginModal && (
               <>
-                <div className="fixed inset-0 z-40 bg-black bg-opacity-50 backdrop-blur-md" />
+                <div className="fixed inset-0 z-40 bg-primary bg-opacity-50" />
 
                 <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 transform rounded-lg p-6">
                   <LoginModal

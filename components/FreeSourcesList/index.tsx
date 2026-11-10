@@ -45,7 +45,7 @@ export const FreeSourcesList: FC<FreeSourcesListProps> = ({
   return (
     <section className="py-1 sm:py-1 lg:py-1 border-y-4">
       <div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8 ">
-        <div className="mx-auto overflow-hidden bg-gray-100 rounded-xl">
+        <div className="mx-auto overflow-hidden bg-subtle rounded-xl">
           <div className="py-5 sm:p-6">
             <div className="mt-6 space-y-3">
               {safeFacts.map((fact) => (
@@ -62,7 +62,7 @@ export const FreeSourcesList: FC<FreeSourcesListProps> = ({
       </div>
 
       <div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
-        <p className="mt-5 text-lg font-medium text-gray-800 text-center">
+        <p className="mt-5 text-lg font-medium text-primary text-center">
           There are {safeFacts.length} sources. Add your own source!
         </p>
       </div>

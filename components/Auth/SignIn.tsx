@@ -28,7 +28,7 @@ export const SignIn: FC = () => {
 			<div>
 				<label
 					htmlFor="email"
-					className="block mb-2 text-sm font-medium text-blue-400 "
+					className="block mb-2 text-sm font-medium text-secondary "
 				>
           Your email
 				</label>
@@ -39,14 +39,14 @@ export const SignIn: FC = () => {
 					type="email"
 					name="email"
 					id="email"
-					className="text-blue-600 text-xs font-semibold sm:text-sm border-2 border-white border-b-blue-500 border-l-blue-500 rounded-bl-lg block w-full p-2.5"
+					className="text-primary text-xs font-semibold sm:text-sm border-2 border-white border-b-primary border-l-primary rounded-bl-lg block w-full p-2.5"
 					placeholder="name@company.com"
 				/>
 			</div>
 			<div>
 				<label
 					htmlFor="password"
-					className="block mb-2 text-sm font-medium text-blue-400 "
+					className="block mb-2 text-sm font-medium text-secondary "
 				>
           Password
 				</label>
@@ -58,7 +58,7 @@ export const SignIn: FC = () => {
 					name="password"
 					id="password"
 					placeholder="••••••••"
-					className="text-blue-800 sm:text-sm border-2 border-white border-b-blue-500 border-l-blue-500 rounded-bl-lg block w-full p-2.5"
+					className="text-primary sm:text-sm border-2 border-white border-b-primary border-l-primary rounded-bl-lg block w-full p-2.5"
 				/>
 				{signInError}
 			</div>
@@ -69,7 +69,7 @@ export const SignIn: FC = () => {
 					signInWithEmail();
 				}}
 				type="submit"
-				className="bg-white text-blue-700 hover:bg-blue-500 hover:text-white focus:ring-4 border-2 border-blue-700 focus:ring-blue-300 focus:outline-none rounded-md px-4 py-2 text-sm font-medium"
+				className="bg-white text-primary hover:bg-charcoal hover:text-white focus:ring-4 border-2 border-primary focus:ring-functional focus:outline-none rounded-md px-4 py-2 text-sm font-medium"
 			>
         Sign in
 			</button>

@@ -10,12 +10,12 @@ export default function LearningPathsPage() {
     <>
       <HeadBasePage title="Learning Paths | Slavo.io" description="Explore AI From Zero, a practical beginner learning preview on Slavo.io." canonicalPath="/learn" />
       <main className={styles.page}>
-        <p className="text-sm font-semibold text-[#1d4f91]">Learn. Practice. Build. Grow.</p>
+        <p className="text-sm font-semibold text-primary">Learn. Practice. Build. Grow.</p>
         <h1>Learning paths</h1>
         <p>Small lessons, focused practice, and a clear next step.</p>
         <p className={styles.notice}>{learningPersistence.reason}</p>
         <section aria-labelledby="ai-zero-heading">
-          <p className="text-sm font-semibold text-[#1d4f91]">Day 1 preview available</p>
+          <p className="text-sm font-semibold text-primary">Day 1 preview available</p>
           <h2 id="ai-zero-heading" className="mt-3">{aiFromZero.title}</h2>
           <p>{aiFromZero.description}</p>
           <h3 className="mt-6">What you will practice</h3>

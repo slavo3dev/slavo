@@ -6,7 +6,7 @@ export const PostCard: FC<PostType> = ({ post }) => {
   const { title, image, date, excerpt, slug, category } = post;
 
   return (
-    <div className="flex flex-col overflow-hidden transition-all duration-200 transform bg-white border border-gray-100 shadow group rounded-xl hover:shadow-lg hover:-translate-y-1">
+    <div className="flex flex-col overflow-hidden transition-all duration-200 transform bg-white border border-border shadow group rounded-xl hover:shadow-lg hover:-translate-y-1">
       <a
         href={`/blog/${slug}`}
         title=""
@@ -20,25 +20,25 @@ export const PostCard: FC<PostType> = ({ post }) => {
       </a>
       <div className="flex-1 px-4 py-5 sm:p-6">
         <a href={`/blog/${slug}`} title="" className={title}>
-          <p className="text-lg font-bold text-gray-900">{title}</p>
-          <p className="mt-3 text-sm font-normal leading-6 text-gray-500 line-clamp-3">
+          <p className="text-lg font-bold text-primary">{title}</p>
+          <p className="mt-3 text-sm font-normal leading-6 text-muted line-clamp-3">
             {excerpt}
           </p>
         </a>
       </div>
-      <div className="px-4 py-5 mt-auto border-t border-gray-100 sm:px-6">
+      <div className="px-4 py-5 mt-auto border-t border-border sm:px-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <a href={`/blog/${slug}`} title={title} className="">
-              <p className="text-sm font-medium text-gray-900">
+              <p className="text-sm font-medium text-primary">
                 {category}
               </p>
             </a>
-            <span className="text-sm font-medium text-gray-900">
+            <span className="text-sm font-medium text-primary">
               {" "}
               •{" "}
             </span>
-            <p className="text-sm font-medium text-gray-900">
+            <p className="text-sm font-medium text-primary">
               {formattedDate(date)}
             </p>
           </div>
@@ -50,7 +50,7 @@ export const PostCard: FC<PostType> = ({ post }) => {
             role="button"
           >
             <svg
-              className="w-5 h-5 text-gray-300 transition-all duration-200 group-hover:text-gray-900"
+              className="w-5 h-5 text-border transition-all duration-200 group-hover:text-primary"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               strokeWidth="2"

@@ -25,14 +25,14 @@ export default function DayOnePage() {
     <>
       <HeadBasePage title="Day 1: What AI Can and Cannot Do | Slavo.io" description="Practice recognizing AI limitations, checking sources, and keeping a human checkpoint." canonicalPath="/learn/ai-from-zero/day-1" />
       <main className={styles.page}>
-        <Link className="font-semibold text-[#1d4f91]" href="/learn">Learning paths</Link>
-        <p className="mt-6 text-sm font-semibold text-[#1d4f91]">AI From Zero · Day 1 · {dayOne.estimatedMinutes} minutes</p>
+        <Link className="font-semibold text-primary" href="/learn">Learning paths</Link>
+        <p className="mt-6 text-sm font-semibold text-primary">AI From Zero · Day 1 · {dayOne.estimatedMinutes} minutes</p>
         <h1>{dayOne.title}</h1>
         <p className={styles.notice}>{learningPersistence.reason}</p>
         <div className={styles.actions}>
           <button type="button" className={styles.action} disabled>Enrollment unavailable</button>
-          {userInfo ? <p className="text-sm">Signed in. Durable enrollment is not enabled yet.</p> : <Link className="font-semibold text-[#1d4f91]" href="/login">Sign in to your Slavo account</Link>}
-          <Link className="font-semibold text-[#1d4f91]" href="/dashboard">View dashboard</Link>
+          {userInfo ? <p className="text-sm">Signed in. Durable enrollment is not enabled yet.</p> : <Link className="font-semibold text-primary" href="/login">Sign in to your Slavo account</Link>}
+          <Link className="font-semibold text-primary" href="/dashboard">View dashboard</Link>
         </div>
         <section aria-labelledby="read-heading">
           <h2 id="read-heading">Learn one concept</h2>
@@ -72,10 +72,10 @@ export default function DayOnePage() {
           <p id="reflection-help" className="text-sm">20–1,000 characters. Do not include sensitive information. Your reflection is not transmitted or saved.</p>
           <div className={styles.actions}>
             <button className={styles.action} type="button" disabled={Boolean(blocker) || Boolean(state.completedAt)} onClick={() => setState((previous) => completePreview(previous, new Date().toISOString()))}>Complete session preview</button>
-            <button className="inline-flex items-center gap-2 text-sm font-semibold text-[#1d4f91]" type="button" onClick={() => setState(createPreview())}><RotateCcw size={16} aria-hidden="true" />Reset preview</button>
+            <button className="inline-flex items-center gap-2 text-sm font-semibold text-primary" type="button" onClick={() => setState(createPreview())}><RotateCcw size={16} aria-hidden="true" />Reset preview</button>
           </div>
           <p className="mt-4" role="status">{state.completedAt ? "Day 1 preview complete. Proficiency is not assessed; progress is not saved." : blocker}</p>
-          <Link className="mt-4 inline-block font-semibold text-[#1d4f91]" href="/dashboard">See session progress on your dashboard</Link>
+          <Link className="mt-4 inline-block font-semibold text-primary" href="/dashboard">See session progress on your dashboard</Link>
         </section>
       </main>
     </>

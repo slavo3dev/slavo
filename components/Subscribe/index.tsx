@@ -6,7 +6,9 @@ import { ModalButton } from "../Modal/modalButton";
 
 type SubmitState = "idle" | "loading" | "success" | "error";
 
-export const Subscribe: FC = () => {
+type SubscribeProps = { buttonClassName?: string };
+
+export const Subscribe: FC<SubscribeProps> = ({ buttonClassName }) => {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<SubmitState>("idle");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -50,14 +52,17 @@ export const Subscribe: FC = () => {
         setIsModalOpen={setIsModalOpen}
         localStorageKey="subscribeOpen"
         storageValue={isModalOpen}
-        className="mx-auto block rounded-md bg-blue-800 px-2 py-2 text-xs text-white transition hover:bg-blue-900 md:ml-0 md:px-5 md:py-2 md:text-sm"
+        className={
+          buttonClassName ??
+          "mx-auto block rounded-md bg-primary px-2 py-2 text-xs text-white transition hover:bg-charcoal md:ml-0 md:px-5 md:py-2 md:text-sm"
+        }
       />
       {isModalOpen ? (
-        <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" />
+        <div className="fixed inset-0 z-40 bg-black/30" />
       ) : null}
       <Modal
         isOpen={isModalOpen}
-        className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 transform rounded-md bg-[#102a43] shadow-lg"
+        className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 transform rounded-md bg-primary shadow-lg"
       >
         <div className="flex justify-end pr-2">
           <button
@@ -71,9 +76,9 @@ export const Subscribe: FC = () => {
         </div>
         <div className="mx-auto w-5/6 max-w-xl text-center sm:w-full">
           <h2 className="mb-4 mt-4 text-2xl font-bold text-white sm:text-3xl">
-            Keep learning with <span className="text-blue-200">Slavo</span>
+            Keep learning with <span className="text-white/80">Slavo</span>
           </h2>
-          <p className="mb-8 text-blue-100">
+          <p className="mb-8 text-white/80">
             Occasional notes on AI, technology, and building.
           </p>
           {state === "success" ? (
@@ -85,10 +90,10 @@ export const Subscribe: FC = () => {
               className="flex flex-wrap justify-center gap-3 p-6"
               onSubmit={handleSubscribe}
             >
-              <label className="flex w-full items-center rounded-md border border-blue-300 bg-blue-800 px-3 md:w-2/3">
+              <label className="flex w-full items-center rounded-md border border-border bg-primary px-3 md:w-2/3">
                 <span className="sr-only">Email address</span>
                 <input
-                  className="w-full bg-blue-800 py-4 pl-3 font-semibold leading-none text-white outline-none placeholder:text-blue-100"
+                  className="w-full bg-primary py-4 pl-3 font-semibold leading-none text-white outline-none placeholder:text-white/80"
                   type="email"
                   placeholder="Type your e-mail"
                   onChange={(event) => setEmail(event.target.value)}
@@ -97,14 +102,14 @@ export const Subscribe: FC = () => {
                 />
               </label>
               <button
-                className="w-full rounded-md border border-blue-300 bg-white px-8 py-4 text-xs font-semibold text-blue-900 transition hover:bg-blue-100 disabled:opacity-60 md:w-auto"
+                className="w-full rounded-md border border-border bg-white px-8 py-4 text-xs font-semibold text-primary transition hover:bg-subtle disabled:opacity-60 md:w-auto"
                 type="submit"
                 disabled={state === "loading"}
               >
                 {state === "loading" ? "Signing up..." : "Sign Up"}
               </button>
               {errorMsg ? (
-                <p className="w-full pt-2 text-sm text-blue-100" role="alert">
+                <p className="w-full pt-2 text-sm text-white/80" role="alert">
                   {errorMsg}
                 </p>
               ) : null}

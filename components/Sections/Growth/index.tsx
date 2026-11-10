@@ -9,12 +9,11 @@ export const Growth: FC = () => {
 					<div className="flex flex-wrap items-center mb-12">
 						<div className="w-full lg:w-1/2 mb-6 lg:mb-0">
 							<h2
-								className="text-4xl font-bold font-heading wow animate__animated animate__fadeIn"
-								data-wow-delay=".1s"
+								className="text-4xl font-bold font-heading"
 							>
 								<span>Solutions for </span>
 								<br />
-								<span className="text-blue-600">
+								<span className="text-primary">
                     your Personal{" "}
 								</span>
 								<span>
@@ -25,8 +24,7 @@ export const Growth: FC = () => {
 						</div>
 						<div className="w-full lg:w-1/2">
 							<p
-								className="lg:pl-16 text-blueGray-400 leading-loose wow animate__animated animate__fadeIn"
-								data-wow-delay=".4s"
+								className="lg:pl-16 text-muted leading-loose"
 							>
                   Skill development and training helps instill
                   emotional maturity in pupils. Learning new skills
@@ -44,10 +42,9 @@ export const Growth: FC = () => {
 					<div className="flex flex-wrap -mx-3 -mb-6">
 						<div className="w-full md:w-1/2 lg:w-1/4 px-3 mb-6">
 							<div
-								className="border border-gray-100 pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500 wow animate__animated animate__fadeIn"
-								data-wow-delay=".3s"
+								className="border border-border pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500"
 							>
-								<div className="text-blue-500 mx-auto mb-4">
+								<div className="text-primary mx-auto mb-4">
 									<svg
 										className="w-8 h-8 mx-auto"
 										fill="none"
@@ -66,7 +63,7 @@ export const Growth: FC = () => {
 								<h3 className="mb-2 font-bold font-heading">
                     Microlearning
 								</h3>
-								<p className="text-sm text-blueGray-400">
+								<p className="text-sm text-muted">
                     Microlearning deals with relatively small learning
                     units and short-term learning activities.
 								</p>
@@ -74,10 +71,9 @@ export const Growth: FC = () => {
 						</div>
 						<div className="w-full md:w-1/2 lg:w-1/4 px-3 mb-6">
 							<div
-								className="border border-gray-100 pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500 wow animate__animated animate__fadeIn"
-								data-wow-delay=".5s"
+								className="border border-border pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500"
 							>
-								<div className="text-blue-500 mx-auto mb-4">
+								<div className="text-primary mx-auto mb-4">
 									<svg
 										className="w-8 h-8 mx-auto"
 										fill="none"
@@ -96,7 +92,7 @@ export const Growth: FC = () => {
 								<h3 className="mb-2 font-bold font-heading">
                     Deliberate practice
 								</h3>
-								<p className="text-sm text-blueGray-400">
+								<p className="text-sm text-muted">
                     Deliberate practice is defined as being effortful
                     in nature, with the main goal of personal
                     improvement of performance!
@@ -105,10 +101,9 @@ export const Growth: FC = () => {
 						</div>
 						<div className="w-full md:w-1/2 lg:w-1/4 px-3 mb-6">
 							<div
-								className="border border-gray-100 pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500 wow animate__animated animate__fadeIn"
-								data-wow-delay=".7s"
+								className="border border-border pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500"
 							>
-								<div className="text-blue-500 mx-auto mb-4">
+								<div className="text-primary mx-auto mb-4">
 									<svg
 										className="w-8 h-8 mx-auto"
 										fill="none"
@@ -127,7 +122,7 @@ export const Growth: FC = () => {
 								<h3 className="mb-2 font-bold font-heading">
                     Spaced repetition
 								</h3>
-								<p className="text-sm text-blueGray-400">
+								<p className="text-sm text-muted">
                     Spaced repetition is an evidence-based learning
                     technique that is usually performed with
                     flashcards.
@@ -136,10 +131,9 @@ export const Growth: FC = () => {
 						</div>
 						<div className="w-full md:w-1/2 lg:w-1/4 px-3 mb-6">
 							<div
-								className="border border-gray-100 pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500 wow animate__animated animate__fadeIn"
-								data-wow-delay=".9s"
+								className="border border-border pt-8 px-6 pb-6 bg-white text-center rounded shadow hover:shadow-lg hover-up-2 transition duration-500"
 							>
-								<div className="text-blue-500 mx-auto mb-4">
+								<div className="text-primary mx-auto mb-4">
 									<svg
 										className="w-8 h-8 mx-auto"
 										fill="none"
@@ -164,7 +158,7 @@ export const Growth: FC = () => {
 								<h3 className="mb-2 font-bold font-heading">
                     Mentorship
 								</h3>
-								<p className="text-sm text-blueGray-400">
+								<p className="text-sm text-muted">
                     A good mentor helps a mentee to make decisions
                     that help them reach their goals. Mentor builds a
                     mentees confidence

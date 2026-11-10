@@ -6,14 +6,14 @@ import Head from "next/head";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
+import { DM_Serif_Display, Geist, Geist_Mono } from "next/font/google";
+
 import "../styles/globals.css";
-import "animate.css";
 
 import {
   Layout,
   MainNavigation,
   Footer,
-  Preloader,
 } from "../components";
 import { SmallRouteLoader } from "../components/SmallRouteLoader";
 
@@ -23,6 +23,15 @@ import { LearningPreviewProvider } from "context/LearningPreviewContext";
 
 import supabase from "lib/supabase";
 import type { User } from "@supabase/supabase-js";
+
+// Premium Monochrome typography (docs/slavo-3.0/10-design-system.md)
+const geistSans = Geist({ subsets: ["latin"], display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], display: "swap" });
+const dmSerif = DM_Serif_Display({
+  subsets: ["latin"],
+  weight: "400",
+  display: "swap",
+});
 
 const SITE_URL = "https://www.slavo.io";
 const DEFAULT_TITLE = "Slavo | Mentorship & Coding Habits";
@@ -36,11 +45,6 @@ export default function MyApp({ Component, pageProps }: AppProps) {
   const [categories, setCategories] = useState<string[]>([]);
   const [videoLine, setVideoLine] = useState("channelOne");
 
-  // ✅ IMPORTANT: do NOT block SSR with a preloader return.
-  // Render the site immediately, and only show a client-side overlay loader.
-  const [showFirstLoadOverlay, setShowFirstLoadOverlay] =
-    useState(false);
-
   const [routeLoading, setRouteLoading] = useState(false);
   const routeTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -48,20 +52,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS || "";
 
   // ----------------------------------------------------
-  // 1) First-load overlay (client only)
-  // ----------------------------------------------------
-  useEffect(() => {
-    // Ensure this never affects SSR HTML (useEffect runs only on client)
-    setShowFirstLoadOverlay(true);
-    const timeout = setTimeout(
-      () => setShowFirstLoadOverlay(false),
-      700,
-    );
-    return () => clearTimeout(timeout);
-  }, []);
-
-  // ----------------------------------------------------
-  // 2) Supabase initial session + auth listener
+  // 1) Supabase initial session + auth listener
   // ----------------------------------------------------
   useEffect(() => {
     let isMounted = true;
@@ -89,7 +80,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
   }, []);
 
   // ----------------------------------------------------
-  // 3) Route Loading Indicator
+  // 2) Route Loading Indicator
   // ----------------------------------------------------
   useEffect(() => {
     const start = () => {
@@ -116,7 +107,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
   }, [router.events]);
 
   // ----------------------------------------------------
-  // 4) Fetch Categories Once
+  // 3) Fetch Categories Once
   // ----------------------------------------------------
   useEffect(() => {
     async function fetchCategories() {
@@ -134,7 +125,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
   }, []);
 
   // ----------------------------------------------------
-  // 5) Memoized Context Values
+  // 4) Memoized Context Values
   // ----------------------------------------------------
   const userInfoValue = useMemo(
     () => ({ userInfo, setUserInfo }),
@@ -189,6 +180,15 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         />
       </Head>
 
+      {/* Font variables live on :root so portals and modals inherit them too. */}
+      <style jsx global>{`
+        :root {
+          --font-geist-sans: ${geistSans.style.fontFamily};
+          --font-geist-mono: ${geistMono.style.fontFamily};
+          --font-dm-serif: ${dmSerif.style.fontFamily};
+        }
+      `}</style>
+
       {routeLoading && <SmallRouteLoader />}
 
       <UserInfoContext.Provider value={userInfoValue}>
@@ -201,8 +201,6 @@ export default function MyApp({ Component, pageProps }: AppProps) {
             <Footer />
           </Layout>
 
-          {/* ✅ Overlay preloader so SSR HTML still contains real page content */}
-          {showFirstLoadOverlay ? <Preloader overlay /> : null}
 
           {/* GA */}
           {GA_TRACKING_ID ? (

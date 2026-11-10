@@ -5,12 +5,12 @@ import React, {
   useMemo,
 } from "react";
 import {
-  Check,
   Edit,
   Link as LinkIcon,
   Save,
   X,
   Heart,
+  Sprout,
 } from "lucide-react";
 
 import UserInfoContext from "@/context/UserInfoContext";
@@ -34,6 +34,17 @@ const formatDate = (value: string) => {
     .padStart(2, "0")}-${date.getFullYear()}`;
 };
 
+const relativeDate = (value: string, now: number | null) => {
+  if (now === null) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const days = Math.floor((now - date.getTime()) / 86_400_000);
+  if (days < 1) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+};
+
 export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
   porch,
   setPorchs,
@@ -45,6 +56,12 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
   const [showMore, setShowMore] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [textUpdate, setTextUpdate] = useState(porch.text || "");
+  // Relative dates are computed after mount so static HTML and the client agree.
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNow(Date.now());
+  }, []);
 
   const userEmail = userInfo?.email;
   const likes = Array.isArray(porch.likes) ? porch.likes : [];
@@ -71,6 +88,16 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
       ? safeSource
       : `https://${safeSource.replace(/^\/+/, "")}`;
   }, [safeSource]);
+
+  const sourceLabel = useMemo(() => {
+    if (!sourceHref) return "";
+    try {
+      const url = new URL(sourceHref);
+      return `${url.hostname.replace(/^www\./, "")}${url.pathname === "/" ? "" : url.pathname}`;
+    } catch {
+      return safeSource;
+    }
+  }, [sourceHref, safeSource]);
 
   const commentText = porch.text || "";
   const displayComment =
@@ -171,17 +198,29 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
   };
 
   return (
-    <article className="rounded-3xl border border-blue-100 bg-blue-50/70 p-4 shadow-sm transition hover:shadow-md sm:p-6">
-      <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-lg font-bold text-blue-700">
-            Daily Update
-          </p>
-          {formattedDate ? (
-            <p className="mt-1 text-sm font-medium text-slate-500">
-              {formattedDate}
+    <article className="rounded-2xl border border-border bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6">
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+              isOwner ? "bg-accent text-white" : "bg-tint text-accent"
+            }`}
+            aria-hidden="true"
+          >
+            <Sprout className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-primary">
+              {isOwner ? "You" : "Community learner"}
             </p>
-          ) : null}
+            {formattedDate ? (
+              <p className="text-xs text-muted">
+                <time dateTime={porch.created_at} title={formattedDate}>
+                  {relativeDate(porch.created_at, now) || formattedDate}
+                </time>
+              </p>
+            ) : null}
+          </div>
         </div>
 
         {isOwner ? (
@@ -192,9 +231,9 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
                   type="button"
                   onClick={submitChange}
                   disabled={isUpdating || !textUpdate.trim()}
-                  className="inline-flex items-center gap-1 rounded-xl bg-blue-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Save size={16} />
+                  <Save size={15} />
                   Save
                 </button>
 
@@ -204,9 +243,9 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
                     setTextUpdate(porch.text || "");
                     setIsEditing(false);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-white px-3 py-1.5 text-sm font-semibold text-secondary transition-colors hover:border-primary hover:text-primary"
                 >
-                  <X size={16} />
+                  <X size={15} />
                   Cancel
                 </button>
               </>
@@ -214,9 +253,9 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-blue-100 bg-white px-3 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+                className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:bg-subtle hover:text-primary"
               >
-                <Edit size={16} />
+                <Edit size={15} />
                 Edit
               </button>
             )}
@@ -224,84 +263,69 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
         ) : null}
       </header>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="space-y-2 rounded-2xl bg-slate-100 p-4 text-sm text-slate-800">
-          {safeSource ? (
-            <p className="flex items-start gap-2">
-              <LinkIcon
-                size={17}
-                className="mt-0.5 shrink-0 text-slate-600"
-              />
-              <span className="min-w-0">
-                <b>Source:</b>{" "}
-                <a
-                  href={sourceHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all font-medium text-blue-700 underline underline-offset-2 hover:text-blue-800"
-                >
-                  {safeSource}
-                </a>
-              </span>
-            </p>
-          ) : null}
+      <div className="mt-4">
+        {isEditing ? (
+          <textarea
+            value={textUpdate}
+            onChange={(e) => setTextUpdate(e.target.value)}
+            className="min-h-[120px] w-full resize-y rounded-xl border border-border bg-white px-4 py-3 text-base leading-7 text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-functional"
+            placeholder="Write your update..."
+          />
+        ) : (
+          <p className="whitespace-pre-wrap text-base leading-7 text-primary">
+            {displayComment || "\u2014"}
 
-          {formattedDate ? (
-            <p>
-              <b>Date:</b> {formattedDate}
-            </p>
-          ) : null}
-        </div>
+            {!showMore && commentText.length > 180 ? (
+              <button
+                type="button"
+                onClick={() => setShowMore(true)}
+                className="ml-2 font-semibold text-accent hover:underline"
+              >
+                Read more
+              </button>
+            ) : null}
+          </p>
+        )}
 
-        <div className="mt-5">
-          {isEditing ? (
-            <textarea
-              value={textUpdate}
-              onChange={(e) => setTextUpdate(e.target.value)}
-              className="min-h-[120px] w-full resize-y rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base leading-7 text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-              placeholder="Write your update..."
-            />
-          ) : (
-            <p className="whitespace-pre-wrap text-base leading-7 text-slate-900">
-              {displayComment || "—"}
-
-              {!showMore && commentText.length > 180 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowMore(true)}
-                  className="ml-2 font-semibold text-blue-700 hover:underline"
-                >
-                  Read more
-                </button>
-              ) : null}
-            </p>
-          )}
-        </div>
+        {safeSource ? (
+          <a
+            href={sourceHref}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-subtle px-3 py-1.5 text-sm text-secondary transition-colors hover:border-accent hover:text-accent"
+          >
+            <LinkIcon size={14} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{sourceLabel}</span>
+          </a>
+        ) : null}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm font-semibold text-slate-800">
-          Likes: {likesCount}
-        </div>
-
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
         {userInfo?.email ? (
           <button
             type="button"
             onClick={handleVote}
             disabled={isUpdating}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+            aria-pressed={hasVoted}
+            aria-label={hasVoted ? "Unlike this update" : "Like this update"}
+            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               hasVoted
-                ? "bg-blue-600 text-white hover:bg-blue-700"
-                : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-blue-50"
+                ? "bg-tint text-accent"
+                : "border border-border bg-white text-secondary hover:border-accent hover:text-accent"
             }`}
           >
-            {hasVoted ? <Heart size={17} /> : <Check size={17} />}
-            {hasVoted ? "Liked" : "Like"}
+            <Heart size={16} className={hasVoted ? "fill-current" : ""} aria-hidden="true" />
+            {likesCount}
           </button>
-        ) : null}
+        ) : (
+          <span className="inline-flex items-center gap-2 px-1 text-sm font-semibold text-secondary">
+            <Heart size={16} aria-hidden="true" />
+            {likesCount} {likesCount === 1 ? "like" : "likes"}
+          </span>
+        )}
       </div>
 
-      <div className="mt-5">
+      <div className="mt-3">
         <CommentsFetcher
           sourceId={porch.new_id}
           getRoute="getPorchComments"

@@ -1,0 +1,57 @@
+# Slavo.io 3.0 — Documentation
+
+Status: **Phase 00 in progress.** The Premium Monochrome design system ([10](./10-design-system.md)) is implemented. Everything else is design and planning unless a section says otherwise. Updated 2026-12-16 with the Final Brand and Product Separation Amendment.
+
+Slavo.io 3.0 expands the product from an AI-and-coding learning community into a **personalized learning and professional development platform** for technical *and* non-technical professionals. Learners pick a goal; the platform assesses where they start and generates a personal 3-, 6-, 9- or 12-month curriculum.
+
+## Documents
+
+| # | Document | What it defines |
+|---|---|---|
+| 01 | [Product vision](./01-product-vision.md) | Who it's for, the four academies, the track catalog, principles, scope |
+| 02 | [System architecture](./02-system-architecture.md) | Domains, the shared engines, Challenge Engine reuse, APIs, security |
+| 03 | [Onboarding and assessment engine](./03-onboarding-and-assessment-engine.md) | Onboarding questions, the 6–9 question placement assessment, scoring |
+| 04 | [Curriculum engine](./04-curriculum-engine.md) | Skill catalog, dependency graph, templates, plan generation, scheduling, PDF roadmap |
+| 05 | [Workflow automation curriculum](./05-workflow-automation-curriculum.md) | What automation tracks teach, at no-code, low-code and code levels |
+| 06 | [Data model](./06-data-model.md) | Proposed tables, ownership, privacy, migration rules |
+| 07 | [Design and learning workspace](./07-design-and-learning-workspace.md) | Public-site themes, design system, the shared authenticated workspace |
+| 08 | [QA plan](./08-qa-plan.md) | Test strategy, persona journeys, acceptance criteria, release gates |
+| 09 | [Delivery plan](./09-delivery-plan.md) | Phase 00 foundations, then one end-to-end working slice |
+| 10 | [Design system: Premium Monochrome](./10-design-system.md) | Approved tokens, typography, components, enforcement. **Implemented.** |
+
+## How 3.0 relates to earlier work
+
+| Source | Status in 3.0 |
+|---|---|
+| [`../slavo-2.0/`](../slavo-2.0/) | Still valid for principles, security rules, the Supabase readiness gate and the learning contracts. 3.0 extends it; where they differ, 3.0 wins on **scope** and 2.0 wins on **safety rules**. |
+| `lib/learning/` (contracts, Day 1, engine) | Kept and extended. Day 1 becomes the first lesson of the universal AI foundations module. |
+| [`../FEATURES.md`](../FEATURES.md) | Describes the app as it is today. Unchanged. |
+| [`../REDESIGN-BREAKDOWN.md`](../REDESIGN-BREAKDOWN.md) | Cleanup plan and audit. Its palette and fonts (§7–§8) are superseded by [10](./10-design-system.md); its information architecture is updated by [07](./07-design-and-learning-workspace.md). |
+| [`../slavo-2.0/04-design-system.md`](../slavo-2.0/04-design-system.md) | **Superseded** by [10](./10-design-system.md). |
+| LearningWar `docs/learningwar-3.0/02-challenge-engine-design.md` | A **separate product**. Slavo ports its architectural patterns and tested scheduling rules (lifecycle, occurrences, adherence, idempotent task events) with no runtime dependency. See [02 §4](./02-system-architecture.md#4-challenge-engine-reuse). |
+
+## Non-negotiable constraints (from the 3.0 scope)
+
+1. **One engine for everything.** No separate curriculum engines, dashboards, calendars or progress systems per academy. Academies and tracks are *data*, not code paths.
+2. **Reuse what exists:** the learning contracts, Supabase authentication, and the Challenge Engine's scheduling functionality where appropriate.
+3. **Preserve existing blog content and user data.** All migrations are additive.
+4. **Non-technical learners never get irrelevant programming questions or tasks.**
+5. **End-to-end first.** One working path from onboarding to a completed day of learning ships before the catalog grows.
+6. **Separate products.** Slavo.io and LearningWar keep independent databases, authentication, deployments and identities. No LearningWar branding or personal-challenge content in Slavo.io.
+7. **Premium Monochrome first.** The design system ships before any new learning feature ([10](./10-design-system.md)). No decorative per-academy colors.
+8. **Incremental App Router migration** inside the existing modular monolith ([02 §1.1](./02-system-architecture.md#11-incremental-app-router-migration-approved)).
+9. **Data preserved.** Existing users, content, subscriptions and community data are kept. The database readiness and security gate is mandatory.
+
+## Decisions
+
+D1 and D6 are **resolved** by the final amendment. The rest are open; the documents state a recommended default for each.
+
+| # | Decision | Recommended default | Where |
+|---|---|---|---|
+| D1 | How to reuse the Challenge Engine | **Resolved:** port the patterns and tested rules into Slavo's own Supabase and code; no runtime dependency, no shared DB or auth | [02 §4](./02-system-architecture.md#4-challenge-engine-reuse) |
+| D2 | Which tracks are in the first end-to-end release | AI From Zero + AI for Marketing | [09](./09-delivery-plan.md) |
+| D3 | Where the 2.0 "Build & Launch" track lives | Software Engineering academy, reused as the capstone pattern for all academies | [01 §4](./01-product-vision.md#4-track-catalog) |
+| D4 | Tracks for Digital Careers & Remote Life (none are listed in the scope) | Four proposed tracks: Remote Career Launch, Freelancing in Tech, Digital Entrepreneurship, Personal Branding | [01 §4](./01-product-vision.md#4-track-catalog) |
+| D5 | AI provider for optional personalization text | Provider-independent interface; deterministic generation must work with AI switched off | [02 §6](./02-system-architecture.md#6-ai-usage) |
+| D6 | The Supabase readiness gate from 2.0 still blocks all persistence | **Resolved: mandatory.** 3.0 ships as a session preview until it's cleared, as 2.0 did |
+| D7 | Visual identity | **Resolved:** Premium Monochrome; all navy and royal-blue proposals superseded | [06 §8](./06-data-model.md#8-migration-and-readiness-rules) |

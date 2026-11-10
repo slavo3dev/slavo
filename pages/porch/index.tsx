@@ -58,9 +58,9 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
         description="Join our community to share your daily learning updates and track your progress in web development. Engage with others on the same career change journey, get support, and stay motivated. Start your path to a bright future with Slavo.io!"
       />
 
-      <main className="relative min-h-screen bg-slate-50 px-4 py-6 text-slate-800 sm:px-6 lg:px-8">
+      <main className="relative min-h-screen bg-page px-4 py-8 text-primary sm:px-6 lg:px-8">
         {showForm && (
-          <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" />
+          <div className="fixed inset-0 z-40 bg-black/30" />
         )}
 
         <div className="mx-auto max-w-5xl">
@@ -84,7 +84,7 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
             hasMore={hasMore}
             loader={<Loader title="Loading more updates..." />}
             endMessage={
-              <p className="py-8 text-center text-sm font-medium text-slate-500">
+              <p className="py-8 text-center text-sm font-medium text-muted">
                 Yay! You have seen it all
               </p>
             }

@@ -25,7 +25,7 @@ For the roadmap and design rationale, see [`slavo-2.0/`](./slavo-2.0/).
 15. [About page](#15-about-page)
 16. [Navigation, layout and footer](#16-navigation-layout-and-footer)
 17. [SEO, analytics and PWA](#17-seo-analytics-and-pwa)
-18. [Built but not mounted](#18-built-but-not-mounted)
+18. [Small extras and unused code](#18-small-extras-and-unused-code)
 19. [API reference](#19-api-reference)
 20. [Data model (Supabase tables)](#20-data-model-supabase-tables)
 21. [External services and environment variables](#21-external-services-and-environment-variables)
@@ -95,7 +95,7 @@ The homepage is statically generated (`getStaticProps`, revalidated every 60 s) 
 
 It also emits `WebSite` JSON-LD structured data for search engines.
 
-Other marketing components available in `components/Marketing` and `components/Sections`: `ProgramsOverview`, `WhoItsFor`, `FreeResourcesTeaser`, `SeoTextBlock`, `Growth`, statistics counters (`react-countup`), feature cards, pricing cards, info section and breadcrumb.
+Other components in `components/Marketing` and `components/Sections` (some unused, see section 18): `ProgramsOverview`, `WhoItsFor`, `FreeResourcesTeaser`, `SeoTextBlock`, `Growth`, statistics counters (`react-countup`), feature cards, pricing cards, info section and breadcrumb.
 
 ---
 
@@ -373,7 +373,7 @@ Founder story: Slavo learned to code between two full-time jobs (pool service te
 
 ## 16. Navigation, layout and footer
 
-- **Desktop nav**: Programs, Learning Paths, Porch, Free Resources, Blog (category dropdown), About, Contact, notifications bell, and a **user menu** (My Subscription, Mentor, Dashboard, Logout) or a login button.
+- **Desktop nav**: Programs, Learning Paths, Porch, Free Resources, Blog (category dropdown), About, Contact, notifications bell, **Subscribe Now** newsletter button, and a **user menu** (My Subscription, Mentor, Dashboard, Logout) or a login button.
 - **Mobile nav**: slide-out menu with the same links, user menu, notifications and social links.
 - **Footer**: Learning paths, Free resources, Porch community, About Slavo; social links to X/Twitter, Instagram and LinkedIn; credit link to prototypenext.com.
 - **Loading UX**: a short first-load overlay (700 ms, client-only so SSR HTML stays crawlable) and a small route-change loader that appears only if navigation takes longer than 200 ms.
@@ -392,14 +392,20 @@ Founder story: Slavo learned to code between two full-time jobs (pool service te
 
 ---
 
-## 18. Built but not mounted
+## 18. Small extras and unused code
 
-These components and endpoints exist but nothing currently renders or calls them:
+**In use:**
+
+| Item | Where | What it does |
+|---|---|---|
+| `components/Quotes.tsx` (`QuoteFetcher`) + `GET /api/get-quotes` | Porch header | Shows a random Stoic quote from `data/stoic-quotes.json` (56 quotes) |
+| `components/Subscribe` + `POST /api/subscribe` | Desktop nav ("Subscribe Now" button) | Opens a newsletter modal ("Keep learning with Slavo") that adds the email to a Mailchimp audience |
+
+**Exists but nothing renders or calls it:**
 
 | Item | What it does |
 |---|---|
-| `components/Quotes.tsx` + `GET /api/get-quotes` | Shows a random Stoic quote from `data/stoic-quotes.json` (56 quotes) |
-| `components/Subscribe` + `POST /api/subscribe` | Newsletter signup ("Keep learning with Slavo") that adds the email to a Mailchimp audience |
+| Components `FreeResourcesTeaser`, `ProgramsOverview`, `WhoItsFor`, `SeoTextBlock`, `Growth`, `TextEffect`, `SignIn`, `SignUp`, `PorchUserButton`, `NotificationTest`, `ReactQuillComponent` | Leftover or unreleased UI |
 | `POST /api/check-user-email` | Checks whether an email has a Supabase account |
 | `PATCH /api/updateSources` | Updates one column of a resource row |
 | `GET /api/getSources` | Returns up to 1,000 resources ordered by likes |
@@ -435,8 +441,8 @@ All routes live in `pages/api/`.
 | POST | `/api/cancel-subscription` | Cancel at period end |
 | GET | `/api/cron/expire-subscriptions` | Expire lapsed subscriptions and email users |
 | POST | `/api/contact` | Store a contact message |
-| POST | `/api/subscribe` | Mailchimp newsletter signup (unused) |
-| GET | `/api/get-quotes` | Random Stoic quote (unused) |
+| POST | `/api/subscribe` | Mailchimp newsletter signup |
+| GET | `/api/get-quotes` | Random Stoic quote |
 | POST | `/api/check-user-email` | Check if an email is registered (unused) |
 | GET | `/api/hello` | Placeholder |
 
@@ -467,7 +473,7 @@ Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (
 | Stripe | Products, checkout, subscriptions | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` |
 | OpenAI | AI mentor | `OPENAI_API_KEY` |
 | Resend | Subscription-expired emails | `RESEND_API_KEY` |
-| Mailchimp | Newsletter (unused) | `MAILCHIMP_API_KEY`, `MAILCHIMP_API_SERVER`, `MAILCHIMP_AUDIENCE_ID` |
+| Mailchimp | Newsletter | `MAILCHIMP_API_KEY`, `MAILCHIMP_API_SERVER`, `MAILCHIMP_AUDIENCE_ID` |
 | Google Analytics | Analytics | `NEXT_PUBLIC_GOOGLE_ANALYTICS` |
 | App URLs | Stripe redirect URLs | `NEXT_PUBLIC_BASE_URL` |
 

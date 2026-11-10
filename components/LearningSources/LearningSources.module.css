@@ -1,19 +1,14 @@
 .hero {
   text-align: center;
   padding: var(--size-8) 0;
-  background-image: var(--color-blue-900);
-  background-image: linear-gradient(
-    to bottom right,
-    rgba(0, 102, 204, 0.8),
-    rgba(0, 188, 241, 0.4)
-  );
+  background-color: var(--color-primary);
 }
 
 .quote{
-  font-family: "Lato", "Work sans", sans-serif;
+  font-family: inherit;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #cbffdc !important;
+  color: var(--color-border) !important;
   transition: color 0.5s ease !important;
 }
 
@@ -25,10 +20,10 @@
 .imagehero {
   width: 300px;
   height: 300px;
-  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   border-radius: 50%;
   overflow: hidden;
-  background-color: var(--color-blue-700);
+  background-color: var(--color-primary);
   margin: auto;
 }
 
@@ -42,12 +37,12 @@
 .hero h1 {
   font-size: var(--size-16);
   margin: var(--size-4) 0;
-  color: var(--color-blue-100);
+  color: var(--color-subtle);
 }
 
 .hero p {
   font-size: var(--size-6);
-  color: var(--color-blue-100);
+  color: var(--color-subtle);
   width: 90%;
   max-width: 40rem;
   margin: auto;

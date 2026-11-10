@@ -1,0 +1,86 @@
+# 09 — Delivery Plan
+
+The scope's rule: **prioritize an end-to-end working learning experience before expanding the full curriculum catalog.** So the plan builds one thin vertical slice through every engine first, then widens.
+
+## Phase 00 — Foundations
+
+The amendment's order is: **implement the Premium Monochrome design system before building new learning features.**
+
+| Work | Done when | Status |
+|---|---|---|
+| Premium Monochrome design system ([10](./10-design-system.md)): tokens in `tailwind.config.js` and `globals.css`; Geist, DM Serif Display and Geist Mono through `next/font`; every page and component migrated off legacy palettes, navy hex values, retired fonts, gradients, blur and decorative animation | `tests/unit/design-system.test.ts` passes; typecheck, unit, lint, build and smoke green; screenshot review | ✅ **Done** (2026-12-16) |
+| Remove LearningWar mentions from Slavo.io surfaces | Footer and pages carry Slavo.io identity only | ✅ Done |
+| Founder photography and monochrome-compatible illustrations | Real photos on `/about` and the founder section; Programs illustrations replaced | ⏳ Needs assets from the owner |
+| Shared primitives (`Button`, `Card`, `Badge`, `Dialog`, `EmptyState`, `Skeleton`) on the tokens | New pages use primitives | Open |
+| Fix the API authorization gaps in [`FEATURES.md` §23](../FEATURES.md#23-known-gaps-and-caveats) | Session-derived identity on all mutations | Open |
+| Database readiness and security gate (mandatory) | Evidence recorded, or explicitly still blocked | Open |
+| Start the incremental App Router migration ([02 §1.1](./02-system-architecture.md#11-incremental-app-router-migration-approved)): add `app/` with the shared layout and fonts; first new route ships there | `app/` and `pages/` coexist; smoke tests cover both | Open |
+| Record decisions ([README](./README.md#decisions)) | D1, D6, D7 resolved; D2–D5 recorded | ◐ Partly |
+
+## Phase 1 — End-to-end slice (session preview)
+
+**Tracks:** AI From Zero (universal foundation, exists) + **AI for Marketing** (proves profession-specific branching with no code). This is decision D2.
+
+| Work | Notes |
+|---|---|
+| Catalog v1 as typed data: 4 academies, all tracks listed with real availability, ~40 skills, the graph for the two tracks | Other tracks shown as *Coming soon* |
+| Onboarding (`/start`) | All fields in [03 §2.2](./03-onboarding-and-assessment-engine.md#22-fields) |
+| Assessment engine + bank: ~30 items (universal, marketing, AI From Zero, marketing core) | Coding gate implemented and tested even though neither track uses code |
+| Curriculum engine: selection, graph, placement, fit, months/weeks/days, reflection, explanations | Durations 3/6/9/12 |
+| Scheduling: port Challenge Engine pure helpers (occurrences, lifecycle, adherence) with their tests | In memory for now |
+| Workspace: `/app/today`, `/app/plan`, lesson page (Day 1 template), reflection | One complete working day |
+| Content: AI From Zero Days 1–9 (from 2.0) + month 1 of AI for Marketing, fully written | Later months shown as outlines |
+| PDF roadmap | From the in-memory plan |
+| Tests: §3 unit, property and catalog tests; E1, E5, E8, E9 | |
+
+**Ships as:** a preview, clearly labeled "Your plan isn't saved yet" until the gate clears. This is the same honest pattern as the current Day 1.
+
+## Phase 2 — Persistence and the single calendar
+
+| Work | Notes |
+|---|---|
+| Additive migrations from [06](./06-data-model.md): learner tables, ported Challenge Engine tables, `display_profiles`, `user_id` backfills | Only after the gate clears |
+| Server APIs from [02 §5](./02-system-architecture.md#5-request-flow-target) | Idempotent, session-derived identity |
+| `/app/calendar` and `/app/progress` replace the dashboard grid; Porch posts appear in the calendar | One calendar, one progress system |
+| Reflection → Porch sharing with display names | |
+| Plan versions, re-planning, milestone assessments, spaced reviews | |
+| Tests: §4 database tests; E2, E6, E7; regression §6 | |
+
+## Phase 3 — Widen AI for Everyone
+
+Add one profession track at a time, each passing its release gate ([08 §9](./08-qa-plan.md#9-release-gates)):
+
+1. AI for Productivity (broadest audience; mostly universal skills)
+2. AI for Finance and Accounting
+3. AI for Sales
+4. AI for Project Management
+5. AI for Human Resources
+6. AI for Business Owners
+7. AI for Content Creators
+8. AI for Data Analysis (first `optional` coding track; exercises the gate)
+9. Marketing Technology (MarTech)
+
+Each new track mostly reuses universal skills and adds its profession skills, item pool, lesson variants and projects.
+
+## Phase 4 — Automation and engineering
+
+1. Automate Your Workflow ([05](./05-workflow-automation-curriculum.md)), no-code level first, then low-code.
+2. No-Code and Low-Code Automation.
+3. AI Automation & Agents (code level).
+4. Coding & Technology and Build & Launch (Software Engineering academy), reusing blog content as verified resources.
+
+## Phase 5 — Digital Careers & Remote Life
+
+After decision D4: Remote Career Launch, Freelancing in Tech, Digital Entrepreneurship and Personal Branding (linked to mentorship), built mostly from existing blog content.
+
+## Phase 6 — Optional AI personalization and monetization
+
+- AI rewording of objectives and examples behind consent (decision D5), never required for a working plan.
+- Paid tracks and premium mentorship via existing Stripe, after validating demand. Gate it with the paid-track release check.
+
+## Dependencies at a glance
+
+```
+Phase 00 ──► Phase 1 (preview) ──► Phase 2 (persistence; needs readiness gate) ──► Phase 3 ──► Phase 4 ──► Phase 5
+                                                                                     └──────────► Phase 6 (any time after Phase 2)
+```

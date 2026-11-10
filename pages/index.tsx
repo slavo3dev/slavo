@@ -49,7 +49,7 @@ const Home: NextPage = ({ posts }: any) => {
         <DeliberatePractice />
         <DailySession />
         <BuildAndShare />
-        <div id="community" className="bg-[#f5f9fe]">
+        <div id="community" className="bg-subtle">
           <PorchShowcase limit={6} />
         </div>
         <FeaturedPosts posts={posts} />

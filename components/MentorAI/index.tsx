@@ -23,7 +23,7 @@ export const MentorAI: FC = () => {
 
   return (
     <section
-      className="bg-white text-black p-6 items-center"
+      className="bg-white text-primary p-6 items-center"
       id="aimentor"
     >
       {userInfo?.email ? (
@@ -34,12 +34,12 @@ export const MentorAI: FC = () => {
             <div className="py-12">
               <div className="max-w-lg lg:max-w-md mx-auto lg:mx-0 mb-8 text-center lg:text-left">
                 <h2 className="text-3xl lg:text-5xl mb-4 font-bold font-heading">
-                  Ari <span className="text-blue-500">Mentor</span>{" "}
+                  Ari <span className="text-primary">Mentor</span>{" "}
                   for Your Future & Growth
                 </h2>
 
-                <p className="text-blueGray-400 leading-relaxed">
-                  <strong className="text-blue-500">
+                <p className="text-muted leading-relaxed">
+                  <strong className="text-primary">
                     Ari Mentor is available 24/7!
                   </strong>
                   <br />
@@ -59,7 +59,7 @@ export const MentorAI: FC = () => {
                   />
                 </span>
 
-                <h4 className="text-blueGray-400 leading-relaxed mt-5 text-xl">
+                <h4 className="text-muted leading-relaxed mt-5 text-xl">
                   Learn & grow with the power of{" "}
                   <strong>AI + mentorship</strong>.
                 </h4>
@@ -67,7 +67,7 @@ export const MentorAI: FC = () => {
 
               <div className="text-center lg:text-left">
                 <Link href="/login">
-                  <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded focus:outline-none focus:shadow-outline">
+                  <button className="bg-primary hover:bg-charcoal text-white font-bold py-2 px-5 rounded focus:outline-none focus:shadow-outline">
                     Login to use Ari Mentor
                   </button>
                 </Link>

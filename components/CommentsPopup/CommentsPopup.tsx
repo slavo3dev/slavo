@@ -40,7 +40,7 @@ export const ReactQuillComponent = forwardRef<
   }, []);
 
   if (!Component)
-    return <p className="text-sm text-gray-600">Loading editor...</p>;
+    return <p className="text-sm text-secondary">Loading editor...</p>;
   return <Component ref={ref} {...props} />;
 });
 
@@ -49,7 +49,7 @@ const ReactQuill = dynamic(
   {
     ssr: false,
     loading: () => (
-      <p className="text-sm text-gray-600">Loading editor...</p>
+      <p className="text-sm text-secondary">Loading editor...</p>
     ),
   },
 ) as React.ForwardRefExoticComponent<
@@ -182,11 +182,11 @@ export const CommentsPopup: React.FC<CommentsPopupProps> = ({
         "
       >
         {/* Header (sticky) */}
-        <div className="sticky top-0 z-10 bg-white border-b border-gray-200">
+        <div className="sticky top-0 z-10 bg-white border-b border-border">
           <div className="flex items-center justify-between px-4 sm:px-6 py-3">
             <div className="flex items-center gap-3">
-              <div className="sm:hidden h-1.5 w-10 rounded-full bg-gray-300 mx-auto absolute left-1/2 -translate-x-1/2 -top-2" />
-              <h2 className="text-base sm:text-lg font-semibold text-gray-900">
+              <div className="sm:hidden h-1.5 w-10 rounded-full bg-border mx-auto absolute left-1/2 -translate-x-1/2 -top-2" />
+              <h2 className="text-base sm:text-lg font-semibold text-primary">
                 {title}
               </h2>
             </div>
@@ -195,7 +195,7 @@ export const CommentsPopup: React.FC<CommentsPopupProps> = ({
               ref={firstFocusRef}
               type="button"
               onClick={onClose}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-subtle focus:outline-none focus:ring-2 focus:ring-functional"
               aria-label="Close"
             >
               Close
@@ -203,7 +203,7 @@ export const CommentsPopup: React.FC<CommentsPopupProps> = ({
           </div>
 
           {/* Mobile hint row */}
-          <div className="sm:hidden px-4 pb-3 text-xs text-gray-500">
+          <div className="sm:hidden px-4 pb-3 text-xs text-muted">
             Swipe/scroll inside editor • Tap outside to close
           </div>
         </div>
@@ -216,7 +216,7 @@ export const CommentsPopup: React.FC<CommentsPopupProps> = ({
           <div className="px-4 sm:px-6 py-4 flex-1 overflow-auto">
             <div
               className="
-                rounded-xl border border-gray-200 overflow-hidden
+                rounded-xl border border-border overflow-hidden
                 bg-white
               "
             >
@@ -239,24 +239,24 @@ export const CommentsPopup: React.FC<CommentsPopupProps> = ({
               />
             </div>
 
-            <div className="mt-3 text-xs text-gray-500">
+            <div className="mt-3 text-xs text-muted">
               Tip: keep it short and clear. Formatting is supported.
             </div>
           </div>
 
           {/* Footer (sticky) */}
-          <div className="sticky bottom-0 bg-white border-t border-gray-200">
+          <div className="sticky bottom-0 bg-white border-t border-border">
             <div className="px-4 sm:px-6 py-3 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 rounded-lg text-sm font-medium text-secondary hover:bg-subtle focus:outline-none focus:ring-2 focus:ring-functional"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-primary hover:bg-charcoal focus:outline-none focus:ring-2 focus:ring-functional"
               >
                 {saveLabel}
               </button>

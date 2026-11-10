@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 
-export const QuoteFetcher = () => {
+type QuoteFetcherProps = { variant?: "light" | "dark" };
+
+export const QuoteFetcher = ({ variant = "light" }: QuoteFetcherProps) => {
   const [currentQuote, setCurrentQuote] = useState<string | null>(null); 
   const [author, setAuthor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,14 +44,19 @@ export const QuoteFetcher = () => {
   }, []); 
 
   return (
-    <div className="w-full flex flex-col justify-center mb-6">
+    <div className={variant === "dark" ? "w-full" : "mb-6 flex w-full flex-col justify-center"}>
       {loading ? (
-        <p>Loading...</p> 
+        <p className={variant === "dark" ? "text-sm text-border" : "text-center"}>Loading...</p>
       ) : error ? (
-        <p className="text-center text-red-500">{error}</p>  
+        variant === "dark" ? null : <p className="text-center text-danger">{error}</p>
+      ) : variant === "dark" ? (
+        <figure>
+          <blockquote className="font-serif text-xl leading-snug text-white">{`“${currentQuote}”`}</blockquote>
+          <figcaption className="mt-3 text-sm text-glow">{author}</figcaption>
+        </figure>
       ) : (
         <div className="text-center">
-          <h5 className="font-extralight text-lg italic">{`"${currentQuote}"`}</h5>
+          <p className="text-lg font-extralight italic">{`"${currentQuote}"`}</p>
           <p className="text-sm">- {author}</p>
         </div>
       )}

@@ -35,7 +35,7 @@ export const NotificationTest = () => {
     <div>
       <button
         onClick={sendPayload}
-        className="py-2 px-4 text-sm text-white font-semibold bg-blue-400 hover:bg-blue-500 rounded"
+        className="py-2 px-4 text-sm text-white font-semibold bg-primary hover:bg-charcoal rounded"
       >
         Submit
       </button>

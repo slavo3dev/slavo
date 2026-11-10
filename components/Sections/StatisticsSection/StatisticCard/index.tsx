@@ -5,17 +5,15 @@ interface StatiscticsCardProps {
   icon: React.ReactNode;
   count: number;
   label: string;
-  delay: string;
   suffix?: string;
 }
 
-export const StatisticCard:FC<StatiscticsCardProps> = ({ icon, count, suffix, label, delay }) => {
+export const StatisticCard:FC<StatiscticsCardProps> = ({ icon, count, suffix, label }) => {
   return (
     <div
-      className="hover-up-5 flex w-1/2 lg:w-auto py-4 wow animate__animated animate__fadeIn"
-      data-wow-delay={delay}
+      className="hover-up-5 flex w-1/2 lg:w-auto py-4"
     >
-      <div className="flex justify-center items-center bg-blueGray-50 text-blue-500 rounded-xl h-12 w-12 sm:h-20 sm:w-20">
+      <div className="flex justify-center items-center bg-subtle text-primary rounded-xl h-12 w-12 sm:h-20 sm:w-20">
         {icon}
       </div>
       <div className="sm:py-2 ml-2 sm:ml-6">
@@ -24,7 +22,7 @@ export const StatisticCard:FC<StatiscticsCardProps> = ({ icon, count, suffix, la
           <CounterUp count={count} time={3} />
         </span>
         {suffix && <span className="sm:text-2xl font-bold font-heading"> {suffix} </span>}
-        <p className="text-xs sm:text-base text-blueGray-400">{label}</p>
+        <p className="text-xs sm:text-base text-muted">{label}</p>
       </div>
     </div>
   );

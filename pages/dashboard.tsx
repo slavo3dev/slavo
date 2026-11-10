@@ -240,7 +240,7 @@ const Dashboard: NextPage = () => {
               </h3>
               <p className="text-2xl font-bold">
                 {currentStreak}{" "}
-                <span className="text-sm font-normal text-gray-600">
+                <span className="text-sm font-normal text-secondary">
                   days
                 </span>
               </p>
@@ -293,13 +293,13 @@ const Dashboard: NextPage = () => {
           <button
             type="button"
             onClick={saveNewGoal}
-            className="border bg-blue-200 text-sm rounded-full px-3 py-1 hover:bg-opacity-80"
+            className="border bg-subtle text-sm rounded-full px-3 py-1 hover:bg-opacity-80"
           >
             Save Weekly Goal
           </button>
         </div>
         {notification && (
-          <div className="mb-4 px-4 py-2 text-sm text-white bg-green-500 rounded shadow-md">
+          <div className="mb-4 px-4 py-2 text-sm text-white bg-success rounded shadow-md">
             {notification}
           </div>
         )}

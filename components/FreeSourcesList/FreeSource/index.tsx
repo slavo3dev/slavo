@@ -152,7 +152,7 @@ export const FreeSource: FC<FreeSourceProps> = ({
           extraContent={
             <div className="px-4 pb-6 pt-2 sm:px-6">
               {/* small layout polish; still same colors */}
-              <div className="rounded-xl bg-gray-50/60 p-3 sm:p-4">
+              <div className="rounded-xl bg-subtle/60 p-3 sm:p-4">
                 <CommentsFetcher
                   sourceId={fact.id}
                   getRoute="getComments"
@@ -162,14 +162,14 @@ export const FreeSource: FC<FreeSourceProps> = ({
 
               {/* Optional helper text when content is empty */}
               {!commentText && (
-                <p className="mt-3 text-sm text-gray-500">
+                <p className="mt-3 text-sm text-muted">
                   No description provided for this resource yet.
                 </p>
               )}
 
               {/* Optional “show more” hint when truncation applies (CardLayout might already render a button) */}
               {!showMore && shouldTruncate && (
-                <p className="mt-2 text-xs text-gray-400">
+                <p className="mt-2 text-xs text-muted">
                   Tip: click “More” to read the full text.
                 </p>
               )}

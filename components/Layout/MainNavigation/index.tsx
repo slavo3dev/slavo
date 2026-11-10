@@ -7,7 +7,6 @@ import classes from "./navigation.module.css";
 import { Logo } from "../Logo";
 import { Burger } from "./mobileView";
 import UserInfoContext from "context/UserInfoContext";
-import { Subscribe } from "@/components/Subscribe";
 import { LoginModal } from "@/components/Auth/LoginPopup";
 import { NavigationProps } from "@/Types/Navigation";
 import { BlogDropDown } from "@/components/Posts/BlogDropDown";
@@ -89,52 +88,46 @@ export const MainNavigation: FC<NavigationProps> = ({
     fetchSubscriptionStatus();
   }, [userInfo]);
 
+  const primaryLinks = [
+    { href: "/learn", label: "Learn" },
+    { href: "/programs", label: "Programs" },
+    { href: "/porch", label: "Porch" },
+  ];
+
+  const isActive = (href: string) =>
+    router.pathname === href || router.pathname.startsWith(`${href}/`);
+
+  const linkClass = (href: string) =>
+    `relative py-2 text-[15px] font-medium transition-colors after:absolute after:inset-x-0 after:-bottom-[21px] after:h-0.5 after:rounded-full after:transition-colors ${
+      isActive(href)
+        ? "text-primary after:bg-accent"
+        : "text-secondary hover:text-primary after:bg-transparent"
+    }`;
+
   return (
-    <header className={headStyle ? classes.header : classes.header1}>
-      <Logo />
+    <header className={`${classes.header} ${headStyle ? "" : classes.scrolled}`}>
+      <div className={classes.inner}>
+        <Logo />
 
-      <div className="flex items-center gap-3">
-        <nav className={classes.navMenu}>
-          <ul>
+        <nav className={classes.navMenu} aria-label="Main">
+          <ul className="m-0 flex list-none items-center gap-8 p-0">
+            {primaryLinks.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  className={linkClass(link.href)}
+                  aria-current={isActive(link.href) ? "page" : undefined}
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
             <li
-              className={
-                router.pathname === "/programs"
-                  ? "bg-blue-50"
-                  : "hover:text-blue-500 hover:bg-blue-50"
-              }
-            >
-              <Link href="/programs">Programs</Link>
-            </li>
-            <li className="hover:bg-blue-50 hover:text-blue-700">
-              <Link href="/learn">Learning Paths</Link>
-            </li>
-
-            <li
-              className={
-                router.pathname === "/porch"
-                  ? "bg-blue-50"
-                  : "hover:text-blue-500 hover:bg-blue-50"
-              }
-            >
-              <Link href="/porch">Porch</Link>
-            </li>
-
-            <li
-              className={
-                router.pathname === "/free-resources"
-                  ? "bg-blue-50"
-                  : "hover:text-blue-500 hover:bg-blue-50"
-              }
-            >
-              <Link href="/free-resources">Free Resources</Link>
-            </li>
-
-            <li
-              className={
-                router.pathname === "/blog"
-                  ? "bg-blue-50"
-                  : "hover:text-blue-500 hover:bg-blue-50"
-              }
+              className={`text-[15px] font-medium ${
+                isActive("/blog") || isActive("/category")
+                  ? "text-primary"
+                  : "text-secondary hover:text-primary"
+              }`}
             >
               <BlogDropDown
                 categories={categories}
@@ -143,108 +136,86 @@ export const MainNavigation: FC<NavigationProps> = ({
                 setActiveCategory={() => {}}
               />
             </li>
-
-            <li
-              className={
-                router.pathname === "/about"
-                  ? "bg-blue-50"
-                  : "hover:text-blue-500 hover:bg-blue-50"
-              }
-            >
-              <Link href="/about">About</Link>
-            </li>
-
-            <li
-              className={
-                router.pathname === "/contact"
-                  ? "bg-blue-50"
-                  : "hover:text-blue-500 hover:bg-blue-50"
-              }
-            >
-              <Link href="/contact">Contact</Link>
-            </li>
-
-            <li className="flex items-center">
-              {userEmail ? (
-                <div className="flex items-center gap-2">
-                  <NotificationsBell />
-
-                  <div ref={dropdownRef} className="relative">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowUserDropdown((prev) => !prev)
-                      }
-                      className={`rounded-full p-2 hover:bg-blue-100 ${
-                        isSubscribed === true
-                          ? "bg-blue-100 text-blue-800"
-                          : isSubscribed === false
-                            ? "bg-blue-50 text-blue-600"
-                            : "text-blue-500"
-                      }`}
-                      aria-label="Open user menu"
-                    >
-                      <FiUser size={24} />
-                    </button>
-
-                    {showUserDropdown && (
-                      <div className="absolute right-0 z-50 mt-2 w-52 rounded border border-gray-200 bg-white p-4 text-sm shadow-md">
-                        <p className="mb-2 truncate font-medium text-gray-800">
-                          {userEmail}
-                        </p>
-
-                        <Link
-                          href="/subscription"
-                          className="block w-full text-left hover:bg-blue-50 hover:text-blue-500"
-                        >
-                          Subscription
-                        </Link>
-
-                        <Link
-                          href="/mentor"
-                          className="mt-2 block w-full text-left hover:bg-blue-50 hover:text-blue-500"
-                        >
-                          Mentor
-                        </Link>
-
-                        <Link
-                          href="/dashboard"
-                          className="mt-2 block w-full text-left hover:bg-blue-50 hover:text-blue-500"
-                        >
-                          Dashboard
-                        </Link>
-
-                        <Link
-                          href="/auth/logout"
-                          className="mt-2 block w-full text-left hover:bg-blue-50 hover:text-blue-500"
-                        >
-                          Logout
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={toggleLoginModal}
-                  className="cursor-pointer rounded-md text-lg font-semibold hover:bg-blue-50 hover:text-blue-500"
-                >
-                  Login
-                </button>
-              )}
-            </li>
           </ul>
         </nav>
 
-        <Subscribe />
-      </div>
+        <div className={classes.actions}>
+          {userEmail ? (
+            <div className="flex items-center gap-2">
+              <NotificationsBell />
 
-      <Burger userInfo={userInfo} categories={categories} />
+              <div ref={dropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowUserDropdown((prev) => !prev)}
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
+                    isSubscribed
+                      ? "border-accent bg-tint text-accent"
+                      : "border-border bg-white text-primary hover:border-primary"
+                  }`}
+                  aria-label="Open user menu"
+                  aria-expanded={showUserDropdown}
+                >
+                  <FiUser size={18} />
+                </button>
+
+                {showUserDropdown && (
+                  <div className="absolute right-0 z-50 mt-3 w-60 rounded-lg border border-border bg-white p-2 text-left text-sm font-normal shadow-lg">
+                    <p className="truncate px-3 py-2 text-xs text-muted">
+                      {userEmail}
+                    </p>
+                    {[
+                      { href: "/dashboard", label: "Dashboard" },
+                      { href: "/mentor", label: "AI Mentor" },
+                      { href: "/subscription", label: "Subscription" },
+                      { href: "/free-resources", label: "Free resources" },
+                    ].map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setShowUserDropdown(false)}
+                        className="block rounded-md px-3 py-2 text-primary hover:bg-subtle"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                    <div className="my-1 border-t border-border" />
+                    <Link
+                      href="/auth/logout"
+                      className="block rounded-md px-3 py-2 text-secondary hover:bg-subtle hover:text-primary"
+                    >
+                      Log out
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={toggleLoginModal}
+                className="rounded-md px-3 py-2 text-[15px] font-medium text-secondary transition-colors hover:text-primary"
+              >
+                Log in
+              </button>
+              <Link
+                href="/learn"
+                className="group inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-functional focus-visible:ring-offset-2"
+              >
+                Start free
+                <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+              </Link>
+            </>
+          )}
+        </div>
+
+        <Burger userInfo={userInfo} categories={categories} />
+      </div>
 
       {showLoginModal && (
         <>
-          <div className="fixed inset-0 z-40 bg-black bg-opacity-50 backdrop-blur-md" />
+          <div className="fixed inset-0 z-40 bg-black/50" />
 
           <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 transform rounded-lg p-6">
             <LoginModal

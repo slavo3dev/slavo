@@ -132,10 +132,10 @@ export const Calendar: FC<CalendarProps> = ({ learningDates }) => {
                 const className = day === 0
                 ? 'empty'
                 : isToday
-                ? 'text-center bg-blue-100 pl-2 pr-2 rounded-full'
+                ? 'text-center border border-primary pl-2 pr-2 rounded-full'
                 : learningDate
                 ? learningDate.count === 1
-                    ? 'text-center bg-green-300 pl-2 pr-2 rounded-full'
+                    ? 'text-center bg-primary text-white pl-2 pr-2 rounded-full'
                     : 'text-center bg-white'
                 : 'text-center bg-white'
                 return (
@@ -169,14 +169,14 @@ export const Calendar: FC<CalendarProps> = ({ learningDates }) => {
                     </select>
                 </div>
                 <div>
-                    <button onClick={handlePrevMonth} className='border rounded-md px-2 py-1 text-sm hover:bg-slate-200 hover:bg-opacity-50 mr-2'><IoMdArrowDown /></button>
-                    <button onClick={handleNextMonth} className='border rounded-md px-2 py-1 text-sm hover:bg-slate-200 hover:bg-opacity-50'><MdArrowUpward /></button>
+                    <button onClick={handlePrevMonth} className='border rounded-md px-2 py-1 text-sm hover:bg-border hover:bg-opacity-50 mr-2'><IoMdArrowDown /></button>
+                    <button onClick={handleNextMonth} className='border rounded-md px-2 py-1 text-sm hover:bg-border hover:bg-opacity-50'><MdArrowUpward /></button>
                 </div>
             </div> 
             {/* CALENDAR TABLE */}
             <table className='border-y-2'>
                 <thead>
-                    <tr className='border-b bg-blue-100'>
+                    <tr className='border-b bg-subtle'>
                         <th className='text-sm w-[50px]'>S</th>
                         <th className='text-sm w-[50px]'>M</th>
                         <th className='text-sm w-[50px]'>T</th>

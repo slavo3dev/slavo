@@ -13,7 +13,7 @@ export function LearnerOverview() {
 
   return (
     <section className={styles.panel} aria-labelledby="learner-overview-heading">
-      <p className="text-sm font-semibold text-[#1d4f91]">Learning preview · not enrolled</p>
+      <p className="text-sm font-semibold text-primary">Learning preview · not enrolled</p>
       <h2 id="learner-overview-heading" className="mt-3">Your next learning step</h2>
       <div className={styles.grid}>
         <div><h3 className="font-semibold">{aiFromZero.title}</h3><p>Day {dayOne.day}: {dayOne.title}</p></div>
@@ -26,7 +26,7 @@ export function LearnerOverview() {
       <p className={styles.notice}>{learningPersistence.reason}</p>
       <div className={styles.actions}>
         <Link className={styles.action} href="/learn/ai-from-zero/day-1">{nextAction}<ArrowRight size={16} aria-hidden="true" /></Link>
-        <Link className="text-sm font-semibold text-[#1d4f91]" href="/learn">Explore learning paths</Link>
+        <Link className="text-sm font-semibold text-primary" href="/learn">Explore learning paths</Link>
       </div>
     </section>
   );

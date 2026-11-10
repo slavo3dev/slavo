@@ -1,0 +1,171 @@
+# 01 — Product Vision
+
+## 1. Vision
+
+**Slavo.io is a personalized learning and professional development platform for technical and non-technical professionals who want to master modern technology, artificial intelligence, automation, and location-independent careers.**
+
+| | |
+|---|---|
+| Brand philosophy | **Never Stop Learning.** |
+| Positioning | **Education for the future of work.** |
+| Core message | **Master technology. Build your future. Live on your own terms.** |
+
+The site communicates technology, artificial intelligence, continuous learning, professional development, remote work and digital freedom. The visual identity is **Premium Monochrome** ([10](./10-design-system.md)).
+
+### 1.1 Slavo.io and LearningWar are separate products
+
+| | Slavo.io | LearningWar |
+|---|---|---|
+| Focus | Personalized professional education; AI for technical and non-technical professionals; software engineering; business and workflow automation; MarTech and AI for finance; remote careers and digital entrepreneurship; personal branding and mentorship | Personal development, discipline, habits, microlearning, challenges |
+| Database | Its own Supabase project | Its own Supabase project |
+| Authentication | Its own | Its own |
+| Deployment | Its own Vercel project | Its own |
+| Identity | Slavo.io brand, Premium Monochrome | LearningWar brand |
+
+Slavo.io **reuses architectural patterns and tested scheduling rules** from LearningWar's Challenge Engine by porting them ([02 §4](./02-system-architecture.md#4-challenge-engine-reuse)). It never merges the applications, shares a database, shares authentication, uses LearningWar branding, or adds LearningWar's personal challenges (discipline, habits, body/mind pillars).
+
+The platform must **not** assume every learner wants to become a software engineer. A marketing manager who wants to use AI in campaigns, an accountant automating month-end reports, and a career changer becoming a front-end developer are all first-class learners. They use the same workspace, the same engine and the same progress model; only their content differs.
+
+## 2. Who it's for
+
+| Segment | Example learner | What they want | Coding? |
+|---|---|---|---|
+| **Non-technical professionals** | Marketer, accountant, HR partner, sales rep, project manager | Use AI and automation in their current job; save time; stay relevant | No, unless they choose to |
+| **Business owners and creators** | Small agency owner, solo consultant, content creator | Run a leaner business with AI and automation | Rarely |
+| **Technical professionals** | Developer, data analyst, IT admin | Add AI engineering, automation and agents to their skills | Yes |
+| **Career changers** | Someone moving into tech (the founder's own story) | A structured route into a new role | Depends on target role |
+| **Remote-work seekers** | Anyone who wants location-independent work | Skills, portfolio and habits for remote/freelance work | Depends on path |
+
+## 3. Academies
+
+Four academies organize the catalog. An academy is a **grouping and marketing surface**, not a separate product. Every academy uses the same onboarding, assessment, curriculum engine, scheduling, dashboard, calendar and progress model.
+
+| Academy | Slug | Promise | Primary audience |
+|---|---|---|---|
+| **AI for Everyone** | `ai-for-everyone` | Use AI confidently and safely in your profession | Non-technical professionals |
+| **Software Engineering** | `software-engineering` | Build software, from fundamentals to shipped products | Career changers, developers |
+| **AI Engineering & Automation** | `ai-engineering-automation` | Automate work and build AI-powered systems, with or without code | Mixed: no-code to engineers |
+| **Digital Careers & Remote Life** | `digital-careers-remote-life` | Build a location-independent career | Career changers, freelancers |
+
+## 4. Track catalog
+
+A **track** is a learning path inside an academy. Every track declares its audience and whether it involves code. The engine uses those flags; see [03](./03-onboarding-and-assessment-engine.md) and [04](./04-curriculum-engine.md).
+
+**Coding level:** `none` (never shows code tasks) · `optional` (code variants offered if the learner opts in) · `required`.
+
+### AI for Everyone
+
+| Track | Slug | Coding | Notes |
+|---|---|---|---|
+| AI From Zero | `ai-from-zero` | none | Universal foundation. The existing nine-day curriculum from 2.0; Day 1 exists as a preview. Prerequisite module for every AI track. |
+| AI for Productivity | `ai-for-productivity` | none | Personal workflows, writing, research, meetings |
+| AI for Business Owners | `ai-for-business-owners` | none | Strategy, operations, customer service, cost control |
+| AI for Marketing | `ai-for-marketing` | none | Research, content, campaigns, analytics, brand safety |
+| Marketing Technology (MarTech) | `martech` | optional | Marketing stack, CRM, tracking, integrations, data hygiene |
+| AI for Finance and Accounting | `ai-for-finance` | none | Reconciliation, reporting, analysis, controls, confidentiality |
+| AI for Sales | `ai-for-sales` | none | Prospecting, research, outreach, CRM hygiene, call prep |
+| AI for Human Resources | `ai-for-hr` | none | Job design, screening fairness, onboarding, policy, privacy |
+| AI for Project Management | `ai-for-project-management` | none | Planning, status reporting, risk, stakeholder communication |
+| AI for Data Analysis | `ai-for-data-analysis` | optional | Spreadsheets, visualization, AI-assisted analysis, optional SQL/Python |
+| AI for Content Creators | `ai-for-content-creators` | none | Ideation, scripting, editing, repurposing, rights and disclosure |
+
+### AI Engineering & Automation
+
+| Track | Slug | Coding | Notes |
+|---|---|---|---|
+| Automate Your Workflow | `automate-your-workflow` | optional | Profession-neutral automation method; see [05](./05-workflow-automation-curriculum.md) |
+| No-Code and Low-Code Automation | `no-code-low-code-automation` | optional | Tool-focused building with no-code and low-code platforms |
+| AI Automation & Agents | `ai-automation-agents` | required | From 2.0 "AI Automation & Agents": APIs, LLM apps, agents, evaluation |
+
+### Software Engineering
+
+| Track | Slug | Coding | Notes |
+|---|---|---|---|
+| Coding & Technology | `coding-and-technology` | required | From 2.0. Web fundamentals, JavaScript/TypeScript, React, Node. Can later split into Front-End, Back-End and Mobile (React Native) tracks. |
+| Build & Launch | `build-and-launch` | required | From 2.0. Ship a real product. Its structure becomes the **capstone pattern** for every academy (decision D3). |
+
+### Digital Careers & Remote Life (proposed, decision D4)
+
+The scope names this academy but lists no tracks. These are proposals that follow the amendment's focus (remote careers, digital entrepreneurship, personal branding, mentorship) and draw on the ~70 existing blog posts on careers, freelancing and digital nomad life. Habit and discipline content belongs to LearningWar and is not a Slavo track:
+
+| Track | Slug | Coding | Status |
+|---|---|---|---|
+| Remote Career Launch | `remote-career-launch` | none | *proposed* |
+| Freelancing in Tech | `freelancing-in-tech` | none | *proposed* |
+| Digital Entrepreneurship | `digital-entrepreneurship` | none | *proposed*; productize a skill, first online offer, simple automation stack |
+| Personal Branding for Professionals | `personal-branding` | none | *proposed*; portfolio, LinkedIn, writing in public, links to mentorship |
+
+### Existing content mapping
+
+| Existing asset | Becomes |
+|---|---|
+| 146 blog posts | Unchanged at their URLs. Tagged with skills so the curriculum engine can cite them as resources (`sf-*` → professional development resources, `js-*`/`ts-*`/`r-*` → Software Engineering, `dn-*` → Digital Careers). |
+| Free resources (community links) | Candidate resources. They enter curricula only after verification ([04 §7](./04-curriculum-engine.md#7-verified-resources)). |
+| Porch | The community layer for every academy: daily reflection sharing, project sharing. |
+| Dashboard streaks and calendar | Extended into the single learning calendar ([07 §4](./07-design-and-learning-workspace.md#4-the-learning-workspace)). |
+
+## 5. What a learner gets
+
+After onboarding and a short assessment, every learner receives a **personal curriculum** containing:
+
+- learning objectives,
+- monthly milestones,
+- weekly objectives,
+- daily learning tasks sized to their availability,
+- practical exercises,
+- verified learning resources,
+- profession-specific projects,
+- assessments,
+- a daily reflection,
+- a final capstone project,
+- a downloadable PDF roadmap.
+
+Durations: **3, 6, 9 or 12 months**, fitted to their daily availability and weekly commitment.
+
+## 6. Principles
+
+Carried from 2.0, plus new ones for 3.0:
+
+1. **Practice proves learning.** Completion, consistency and proficiency stay separate. Finishing lessons or keeping a streak never claims mastery.
+2. **Relevance over volume.** Learners only see content, questions and tasks relevant to their profession, track and coding preference.
+3. **Deterministic first.** Curricula are assembled from a curated skill catalog and templates by rules that can be tested. AI may personalize wording, but the plan must be complete and correct with AI switched off.
+4. **Verified resources only.** Nothing enters a curriculum as a "verified resource" without a recorded human verification.
+5. **Truthful product.** No invented testimonials, learner counts or outcomes. Planned tracks are labeled planned.
+6. **Private by default.** Onboarding answers, assessment results, reflections and exercise work are private. Sharing to the Porch is always explicit.
+7. **Safe AI use is part of the curriculum.** Every AI track teaches verification, human review and protection of confidential information.
+8. **One system.** Academies differ in content, never in infrastructure.
+
+## 7. Scope
+
+### In scope for 3.0
+
+- Academy and track catalog (data-driven).
+- Personalized onboarding.
+- Track- and profession-specific placement assessment (6–9 questions).
+- Curriculum engine: skill catalog, dependency graph, templates, scheduling.
+- Daily learning workspace: today's tasks, exercises, reflection, progress, calendar.
+- Profession-specific projects and a final capstone.
+- PDF roadmap export.
+- Workflow automation education across no-code, low-code and code.
+- Public site redesign in Premium Monochrome around **technology, AI, continuous learning, professional development, remote work and digital freedom**.
+
+### Out of scope for 3.0
+
+- Separate apps, dashboards or engines per academy.
+- Certificates that claim accreditation.
+- Merging with LearningWar, AriClear or Prototype.NEXT applications, or sharing their databases, authentication or deployments. The Challenge Engine's rules are ported, with no runtime dependency (decision D1, resolved).
+- LearningWar branding and personal-challenge content (discipline, habits, microlearning challenges).
+- Full catalog content for every track at launch. Tracks launch one at a time ([09](./09-delivery-plan.md)).
+
+## 8. How we'll know it works
+
+Measure from real usage only:
+
+| Signal | Measure |
+|---|---|
+| Activation | Share of new sign-ups who finish onboarding, the assessment and Day 1 |
+| Fit | Share of learners who keep the generated plan without regenerating it in week 1 |
+| Consistency | Weekly adherence (required tasks done ÷ required tasks due), as defined by the Challenge Engine |
+| Proficiency | Assessment and exercise criteria met, per skill |
+| Completion | Monthly milestones reached; capstones submitted |
+| Relevance | Learner rating of "this task was relevant to my job" (1–5), per task type |

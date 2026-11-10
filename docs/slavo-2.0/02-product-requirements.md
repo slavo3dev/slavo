@@ -24,7 +24,7 @@ Users should be able to discover a learning path, understand expected outcomes a
 
 ## First Release Scope
 
-- Phase 1: learning-brand homepage, blue/white design system, navigation entry to learning paths, and truthful path availability states.
+- Phase 1: learning-brand homepage, blue/white design system (superseded by Premium Monochrome, see `../slavo-3.0/10-design-system.md`), navigation entry to learning paths, and truthful path availability states.
 - Phase 2: learning-path, module, lesson, enrollment, and progress foundations.
 - Phase 3: curated nine-day AI From Zero challenge, exercise submission/feedback/reflection, and a focused learner dashboard.
 - Phase 4: Porch privacy, public learning updates, project sharing, feedback, and moderation foundations.
@@ -44,6 +44,6 @@ AI From Zero now has a curated Day 1 session-only preview. The full nine-day cha
 ## Non-Functional Requirements
 
 - Responsive and keyboard accessible; use semantic landmarks, clear focus indicators, readable contrast, and reduced-motion support.
-- Keep current Pages Router, Supabase, Stripe, and Vercel infrastructure unless an audit justifies change.
+- Keep current Pages Router, Supabase, Stripe, and Vercel infrastructure unless an audit justifies change. (3.0 update: an incremental App Router migration is approved; see `../slavo-3.0/02-system-architecture.md` §1.1.)
 - Keep private keys server-side, validate inputs, enforce user-specific authorization on the server/database, and avoid email as public identity.
 - Preserve public URLs and metadata; introduce redirects only with an inventory and explicit rationale.

@@ -8,10 +8,10 @@
 ## Phase 1 — Rebrand
 
 - [x] Apply the new mission, headline, CTA, path discovery, cycle, and founder-led message to the homepage.
-- [x] Establish a navy/light-blue/white visual system and add Learning Paths to shared navigation.
+- [x] Establish a navy/light-blue/white visual system and add Learning Paths to shared navigation. (Superseded: replaced by Premium Monochrome in 3.0 Phase 00.)
 - [x] Remove member email from the homepage/detail public projections and visible Porch card/comment labels without rewriting records.
 - [x] Keep newsletter signup user-initiated so it does not cover the homepage on first visit.
-- [ ] Revisit page-level styles outside the homepage and shared navigation for a consistent rollout.
+- [x] Revisit page-level styles outside the homepage and shared navigation for a consistent rollout. (Done as the Premium Monochrome migration, 3.0 Phase 00.)
 - [x] Repair the lint command/configuration; add Vitest, Playwright, unit tests, and focused smoke tests.
 
 ## Phase 2 — Learning Foundation

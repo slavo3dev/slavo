@@ -57,7 +57,7 @@ export const BlogPosts: FC<PostsList> = ({ posts }) => {
   });
 
   return (
-    <section className="py-12 bg-gray-50 sm:py-16 lg:py-20">
+    <section className="py-12 bg-subtle sm:py-16 lg:py-20">
       <div className="px-4 mx-auto sm:px-6 lg:px-8 max-w-7xl">
         <BlogTitle />
         <div className="max-w-5xl mx-auto">
@@ -68,7 +68,7 @@ export const BlogPosts: FC<PostsList> = ({ posts }) => {
               onChange={handleSearchChange}
               onFocus={handleSearchFocus} 
               placeholder="Search by title,category or text..."
-              className="search-input w-full lg:w-auto px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="search-input w-full lg:w-auto px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-functional focus:border-functional"
             />
           </div>
          {!isCategoryPage && (

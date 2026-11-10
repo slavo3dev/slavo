@@ -7,8 +7,7 @@ export const InfoSection = () => {
             <div className="container py-12 mx-auto">
               <div className="flex flex-wrap">
                 <div
-                  className="w-full md:w-1/2 pr-12 px-3 mb-12 md:mb-0 wow animate__animated animate__fadeIn"
-                  data-wow-delay=".5s"
+                  className="w-full md:w-1/2 pr-12 px-3 mb-12 md:mb-0"
                 >
                   <img
                     className="sm:max-w-sm lg:max-w-full mx-auto"
@@ -20,17 +19,15 @@ export const InfoSection = () => {
                   <div className="max-w-md-2">
                     <div className="mb-4">
                       <span
-                        className="text-xs py-1 px-3 text-blue-500 font-semibold bg-blue-50 rounded-xl wow animate__animated animate__fadeInDown"
-                        data-wow-delay=".9s"
+                        className="text-xs py-1 px-3 text-primary font-semibold bg-subtle rounded-xl"
                       >
                         Why choose us
                       </span>
                       <h2
-                        className="text-4xl mt-3 font-bold font-heading wow animate__animated animate__fadeIn"
-                        data-wow-delay=".3s"
+                        className="text-4xl mt-3 font-bold font-heading"
                       >
                         We Provide the best <br />
-                        <span className="text-blue-500">
+                        <span className="text-primary">
                           environment
                         </span>{" "}
                         for personal growth.
@@ -38,8 +35,7 @@ export const InfoSection = () => {
                     </div>
   
                     <p
-                      className="mb-6 leading-loose text-blueGray-400 wow animate__animated animate__fadeIn"
-                      data-wow-delay=".1s"
+                      className="mb-6 leading-loose text-muted"
                     >
                       You spend 86,400 hours of your life at work.
                       <br />
