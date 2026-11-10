@@ -3,7 +3,10 @@ import { ArrowRight } from "lucide-react";
 import { HeadBasePage } from "@components";
 import { aiFromZero } from "lib/learning/day-one";
 import { learningPersistence } from "lib/learning/engine";
+import { academies, tracks } from "lib/learning/catalog";
 import styles from "styles/Learning.module.css";
+
+const plannedCount = tracks.filter((track) => track.availability.status === "planned").length;
 
 export default function LearningPathsPage() {
   return (
@@ -26,8 +29,12 @@ export default function LearningPathsPage() {
         </section>
         <section aria-labelledby="planned-paths-heading">
           <h2 id="planned-paths-heading">Upcoming paths</h2>
-          <div className={styles.grid}>
-            {["Coding & Technology", "AI Automation & Agents", "Build & Launch"].map((title) => <div key={title}><h3>{title}</h3><p>Planned. Curriculum is not yet available.</p></div>)}
+          <p>
+            {academies.length} academies and {plannedCount} more tracks are in development, from AI for Marketing and AI for Finance to Python, JavaScript
+            and Automate Your Workflow. They are not open for enrollment yet.
+          </p>
+          <div className={styles.actions}>
+            <Link className={styles.action} href="/academies">Browse all academies and tracks<ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </section>
       </main>

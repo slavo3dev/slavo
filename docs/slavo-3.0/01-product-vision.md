@@ -81,7 +81,9 @@ A **track** is a learning path inside an academy. Every track declares its audie
 
 | Track | Slug | Coding | Notes |
 |---|---|---|---|
-| Coding & Technology | `coding-and-technology` | required | From 2.0. Web fundamentals, JavaScript/TypeScript, React, Node. Can later split into Front-End, Back-End and Mobile (React Native) tracks. |
+| JavaScript & Web Development | `javascript` | required | Replaces the 2.0 "Coding & Technology" track (split in Phase 01A): JavaScript/TypeScript, React, Node |
+| Python Programming | `python` | required | Split from Coding & Technology in Phase 01A: scripts, data, small web services; base for AI engineering |
+| AI for Software Engineers | `ai-for-software-engineers` | required | Added in Phase 01A: AI coding assistants with review, testing and security, for working developers |
 | Build & Launch | `build-and-launch` | required | From 2.0. Ship a real product. Its structure becomes the **capstone pattern** for every academy (decision D3). |
 
 ### Digital Careers & Remote Life (proposed, decision D4)

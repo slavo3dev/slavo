@@ -5,6 +5,7 @@ import supabase from "@/lib/supabase";
 import { NextPage } from "next";
 import { format } from "date-fns";
 import { HeadBasePage, LoginModal } from "@components";
+import { authFetch } from "lib/auth/client";
 
 const SubscriptionPage: NextPage = () => {
   const router = useRouter();
@@ -87,13 +88,8 @@ const SubscriptionPage: NextPage = () => {
   const handleCancelSubscription = async () => {
     //setLoading(true);
 
-    const response = await fetch("/api/cancel-subscription", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ userId: userInfo?.id }),
-    });
+    // The server cancels the subscription of the verified session's user.
+    const response = await authFetch("/api/cancel-subscription", { method: "POST" });
 
     if (response.ok) {
       let estimatedCancelDate: string | null = null;

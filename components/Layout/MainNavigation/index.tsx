@@ -1,6 +1,8 @@
+"use client";
+
 import { FC, useEffect, useState, useContext, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/router";
+import { usePathname, useRouter } from "next/navigation";
 import { FiUser } from "react-icons/fi";
 
 import classes from "./navigation.module.css";
@@ -24,7 +26,9 @@ export const MainNavigation: FC<NavigationProps> = ({
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
 
   const userEmail = userInfo?.email;
+  // next/navigation hooks work under both the Pages Router and the App Router.
   const router = useRouter();
+  const pathname = usePathname() ?? "";
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -94,8 +98,12 @@ export const MainNavigation: FC<NavigationProps> = ({
     { href: "/porch", label: "Porch" },
   ];
 
+  // "Learn" also covers the academy and track catalog.
+  const sectionPrefixes: Record<string, string[]> = { "/learn": ["/learn", "/academies", "/tracks"] };
   const isActive = (href: string) =>
-    router.pathname === href || router.pathname.startsWith(`${href}/`);
+    (sectionPrefixes[href] ?? [href]).some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
 
   const linkClass = (href: string) =>
     `relative py-2 text-[15px] font-medium transition-colors after:absolute after:inset-x-0 after:-bottom-[21px] after:h-0.5 after:rounded-full after:transition-colors ${
@@ -220,7 +228,7 @@ export const MainNavigation: FC<NavigationProps> = ({
           <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 transform rounded-lg p-6">
             <LoginModal
               isOpen={showLoginModal}
-              onClose={toggleLoginModal}
+              onClose={() => setShowLoginModal(false)}
             />
           </div>
         </>

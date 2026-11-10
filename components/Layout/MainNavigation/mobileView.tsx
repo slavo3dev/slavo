@@ -214,7 +214,7 @@ export const Burger: FC<BurgerProps> = ({ userInfo }) => {
                 <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 transform rounded-lg p-6">
                   <LoginModal
                     isOpen={showLoginModal}
-                    onClose={toggleLoginModal}
+                    onClose={() => setShowLoginModal(false)}
                   />
                 </div>
               </>

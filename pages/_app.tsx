@@ -6,7 +6,6 @@ import Head from "next/head";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
-import { DM_Serif_Display, Geist, Geist_Mono } from "next/font/google";
 
 import "../styles/globals.css";
 
@@ -21,27 +20,19 @@ import VideoContext from "context/VideoContext";
 import UserInfoContext from "context/UserInfoContext";
 import { LearningPreviewProvider } from "context/LearningPreviewContext";
 
-import supabase from "lib/supabase";
-import type { User } from "@supabase/supabase-js";
+import { useSupabaseUser } from "lib/auth/useSupabaseUser";
+import { dmSerif, geistMono, geistSans } from "lib/fonts";
+import { site } from "lib/site";
 
-// Premium Monochrome typography (docs/slavo-3.0/10-design-system.md)
-const geistSans = Geist({ subsets: ["latin"], display: "swap" });
-const geistMono = Geist_Mono({ subsets: ["latin"], display: "swap" });
-const dmSerif = DM_Serif_Display({
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
-
-const SITE_URL = "https://www.slavo.io";
-const DEFAULT_TITLE = "Slavo | Mentorship & Coding Habits";
-const DEFAULT_DESCRIPTION =
-  "Build coding habits and transition into tech with structured mentorship and accountability.";
+// Shared with the App Router (app/layout.tsx) through lib/site.ts.
+const SITE_URL = site.url;
+const DEFAULT_TITLE = site.defaultTitle;
+const DEFAULT_DESCRIPTION = site.description;
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
 
-  const [userInfo, setUserInfo] = useState<User | null>(null);
+  const { userInfo, setUserInfo } = useSupabaseUser();
   const [categories, setCategories] = useState<string[]>([]);
   const [videoLine, setVideoLine] = useState("channelOne");
 
@@ -52,32 +43,8 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS || "";
 
   // ----------------------------------------------------
-  // 1) Supabase initial session + auth listener
+  // 1) Supabase session: see lib/auth/useSupabaseUser.ts
   // ----------------------------------------------------
-  useEffect(() => {
-    let isMounted = true;
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!isMounted) return;
-        setUserInfo(data.session?.user ?? null);
-      })
-      .catch(() => {
-        // ignore; keep userInfo null
-      });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUserInfo(session?.user || null);
-      },
-    );
-
-    return () => {
-      isMounted = false;
-      authListener?.subscription?.unsubscribe();
-    };
-  }, []);
 
   // ----------------------------------------------------
   // 2) Route Loading Indicator
@@ -152,7 +119,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <link rel="canonical" href={canonical} />
 
         {/* Open Graph */}
-        <meta property="og:site_name" content="Slavo" />
+        <meta property="og:site_name" content={site.name} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonical} />
         <meta property="og:title" content={DEFAULT_TITLE} />

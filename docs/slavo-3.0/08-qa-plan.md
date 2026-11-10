@@ -60,6 +60,15 @@ All engine tests run with **AI disabled**.
 
 ### Catalog validation
 
+Automated in Phase 01A (`tests/unit/catalog.test.ts`, `validateCatalog()` in `lib/learning/catalog`):
+
+- [x] Unique academy, track and skill IDs and slugs; every track references a real academy, real professions and real prerequisite skills.
+- [x] Availability is accurate: only AI From Zero is `preview` (Day 1, not saved), and nothing is `available`.
+- [x] Coding consistency: non-coding tracks have no coding prerequisites; `required` tracks are not `non_technical`; Software Engineering is all `required`; Digital Careers is all `none`.
+- [x] Durations are a subset of 3, 6, 9 and 12 months; every entry carries the current catalog version; there is no LearningWar or habit content.
+
+Still open (they need the skill graph and the item bank in Phase 01B):
+
 - [ ] Skill graph is acyclic.
 - [ ] No hard path from a non-coding track's skills to a `requires_coding` skill.
 - [ ] Every referenced skill, lesson, exercise, project and resource exists.
@@ -109,7 +118,7 @@ Each journey runs on desktop and mobile viewports.
 
 Automated in `tests/unit/design-system.test.ts`; runs with `yarn test`:
 
-- [x] No Tailwind default palette classes (`gray-*`, `slate-*`, `blue-*`, …) in components, pages, lib, context or styles.
+- [x] No Tailwind default palette classes (`gray-*`, `slate-*`, `blue-*`, …) in app, components, pages, lib, context or styles.
 - [x] Only token hex values; no old navy or royal-blue hex values.
 - [x] No retired fonts (Space Grotesk, Oswald, Montserrat, Lobster, Quicksand, Coiny, Lato, Sono).
 - [x] No gradients or `backdrop-blur`.

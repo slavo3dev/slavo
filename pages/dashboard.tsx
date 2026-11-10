@@ -10,6 +10,7 @@ import supabase from "@/lib/supabase";
 import { NextPage } from "next";
 import { HeadBasePage, Calendar } from "@components";
 import { LearnerOverview } from "components/Learning/LearnerOverview";
+import { authFetch } from "lib/auth/client";
 
 const Dashboard: NextPage = () => {
   const [weeklyGoal, setWeeklyGoal] = useState<number>(1);
@@ -30,9 +31,7 @@ const Dashboard: NextPage = () => {
   const fetchUserAndLearningData = async () => {
     if (!userInfo?.email) return;
     try {
-      const response = await fetch(
-        `/api/getUserActivity?email=${encodeURIComponent(userInfo.email)}`,
-      );
+      const response = await authFetch("/api/getUserActivity");
       const { userActivityData, learningData } =
         await response.json();
 
@@ -145,19 +144,14 @@ const Dashboard: NextPage = () => {
     if (!userInfo?.email) return;
 
     try {
-      const response = await fetch(
-        `/api/getUserActivity?email=${encodeURIComponent(userInfo.email)}`,
-      );
+      const response = await authFetch("/api/getUserActivity");
       const { userActivityData } = await response.json();
 
       if (userActivityData) {
-        await fetch("/api/updateUserActivity", {
+        await authFetch("/api/updateUserActivity", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: userInfo.email,
-            weekly_goal: selectedGoal,
-          }),
+          body: JSON.stringify({ weekly_goal: selectedGoal }),
         });
       } else {
         await supabase

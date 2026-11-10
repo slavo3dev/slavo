@@ -39,6 +39,7 @@ export const Footer:FC = () => {
 						Learn
 					</h2>
 					<ul className="m-0 mt-5 grid list-none gap-3 p-0 text-sm text-border">
+						<li><Link className="transition-colors hover:text-glow" href="/academies">Academies</Link></li>
 						<li><Link className="transition-colors hover:text-glow" href="/learn">Learning paths</Link></li>
 						<li><Link className="transition-colors hover:text-glow" href="/programs">Programs &amp; mentorship</Link></li>
 						<li><Link className="transition-colors hover:text-glow" href="/free-resources">Free resources</Link></li>

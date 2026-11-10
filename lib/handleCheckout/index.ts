@@ -1,4 +1,5 @@
 import { stripePromise } from "../stripe/loadStripe";
+import { authFetch } from "../auth/client";
 
 interface CheckoutParams {
   priceId: string;
@@ -13,10 +14,11 @@ export const handleCheckout = async ({ priceId, userId, email }: CheckoutParams)
   }
 
   try {
-    const response = await fetch("/api/checkout-sessions/create", {
+    // The server takes the user from the verified session token.
+    const response = await authFetch("/api/checkout-sessions/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ priceId, userId, email }),
+      body: JSON.stringify({ priceId }),
     });
 
     if (!response.ok) {

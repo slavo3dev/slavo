@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Premium Monochrome (+ one electric blue accent) guardrails. Spec: docs/slavo-3.0/10-design-system.md
 const root = join(__dirname, "..", "..");
-const scanned = ["components", "pages", "lib", "context", "styles"];
+const scanned = ["app", "components", "pages", "lib", "context", "styles"];
 
 const TOKENS: Record<string, string> = {
   primary: "#0F1E3D",

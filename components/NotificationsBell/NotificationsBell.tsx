@@ -3,11 +3,10 @@ import Link from "next/link";
 import useSWR from "swr";
 import { Bell, CheckCircle2, MessageSquare, X } from "lucide-react";
 import UserInfoContext from "@/context/UserInfoContext";
+import { authFetch } from "lib/auth/client";
 
 interface Notification {
   id: string;
-  recipient_email: string;
-  actor_email: string;
   type: string;
   source_id: string;
   message: string;
@@ -19,8 +18,9 @@ interface NotificationsBellProps {
   fullWidth?: boolean;
 }
 
-const fetcher = async (url: string) => {
-  const res = await fetch(url);
+// The server identifies the recipient from the session token, not the URL.
+const fetcher = async ([url]: [string, string]) => {
+  const res = await authFetch(url);
 
   if (!res.ok) {
     throw new Error("Failed to fetch notifications");
@@ -56,9 +56,7 @@ export const NotificationsBell = ({
     mutate,
     isValidating,
   } = useSWR<Notification[]>(
-    userEmail
-      ? `/api/notifications?email=${encodeURIComponent(userEmail)}`
-      : null,
+    userInfo?.id ? ["/api/notifications", userInfo.id] : null,
     fetcher,
     {
       refreshInterval: 15000,
@@ -75,7 +73,7 @@ export const NotificationsBell = ({
 
   const markAsRead = async (notificationId: string) => {
     try {
-      const res = await fetch("/api/notifications/read", {
+      const res = await authFetch("/api/notifications/read", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

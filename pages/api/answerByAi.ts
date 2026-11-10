@@ -1,5 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Configuration, OpenAIApi } from "openai";
+import { requireUser } from "lib/auth/server";
+
+const MAX_QUESTION_LENGTH = 4000;
+const PERSONAS = ["mica", "ari", "mimi"] as const;
 
 type Persona = "mica" | "ari" | "mimi";
 
@@ -47,8 +51,17 @@ function getSystemPrompt(persona: Persona): string {
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<Data>,
+  res: NextApiResponse<Data | { message: string }>,
 ) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ message: "Method not allowed." });
+  }
+
+  // AI answers cost money per request: only signed-in members may ask.
+  const user = await requireUser(req, res);
+  if (!user) return;
+
   try {
     const config = new Configuration({
       apiKey: process.env.OPENAI_API_KEY,
@@ -60,7 +73,11 @@ export default async function handler(
       typeof req.body?.questionInput === "string"
         ? req.body.questionInput
         : "";
-    const persona = (req.body?.persona as Persona) || "mica";
+    const persona: Persona = PERSONAS.includes(req.body?.persona) ? req.body.persona : "mica";
+
+    if (questionInput.length > MAX_QUESTION_LENGTH) {
+      return res.status(200).json({ answer: `Please keep your question under ${MAX_QUESTION_LENGTH.toLocaleString("en-US")} characters.` });
+    }
 
     if (!questionInput.trim()) {
       return res

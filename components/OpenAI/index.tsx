@@ -1,4 +1,5 @@
 import axios from "axios";
+import { authHeaders } from "lib/auth/client";
 import { useMemo, useState, FC } from "react";
 import { Loader } from "../ui/Loader";
 import ReactMarkdown from "react-markdown";
@@ -54,10 +55,11 @@ export const OpenAI: FC = () => {
     setIsLoading(true);
 
     try {
-      const res = await axios.post("/api/answerByAi", {
-        questionInput,
-        persona,
-      });
+      const res = await axios.post(
+        "/api/answerByAi",
+        { questionInput, persona },
+        { headers: await authHeaders() },
+      );
       const answer = res?.data?.answer;
       setAiRes(
         typeof answer === "string"
@@ -66,7 +68,9 @@ export const OpenAI: FC = () => {
       );
     } catch (error) {
       setErrMsg(
-        "We're sorry — we're having trouble retrieving an answer right now.\nPlease try again in a moment.",
+        axios.isAxiosError(error) && error.response?.status === 401
+          ? "Please log in to ask the AI Mentor."
+          : "We're sorry — we're having trouble retrieving an answer right now.\nPlease try again in a moment.",
       );
     } finally {
       setIsLoading(false);

@@ -7,6 +7,7 @@ import { PenLine, Sprout } from "lucide-react";
 import UserInfoContext from "@/context/UserInfoContext";
 import supabase from "@/lib/supabase";
 import { PorchType } from "@/Types/PorchTypes";
+import { loginHref } from "lib/auth/returnPath";
 
 type PublicPorchUpdate = Pick<PorchType, "new_id" | "created_at" | "text">;
 
@@ -76,14 +77,14 @@ const PorchUpdatePage: NextPage<Props> = ({ update }) => {
             </footer>
           </article>
 
-          <JoinPrompt />
+          <JoinPrompt updateId={update.new_id} />
         </div>
       </main>
     </>
   );
 };
 
-function JoinPrompt() {
+function JoinPrompt({ updateId }: { updateId: string }) {
   const { userInfo } = useContext(UserInfoContext);
   const isAuth = !!userInfo?.email;
 
@@ -99,7 +100,7 @@ function JoinPrompt() {
           : "Join Slavo.io to like, comment and share your own progress."}
       </p>
       <Link
-        href={isAuth ? "/porch" : "/login"}
+        href={isAuth ? "/porch" : loginHref(`/porch/${updateId}`)}
         className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-glow focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
       >
         <PenLine className="h-4 w-4" aria-hidden="true" />

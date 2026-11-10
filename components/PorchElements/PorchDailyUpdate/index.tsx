@@ -15,7 +15,7 @@ import {
 
 import UserInfoContext from "@/context/UserInfoContext";
 import { CommentsFetcher } from "@/components/CommentsFetcher";
-import supabase from "@/lib/supabase";
+import { authFetch } from "lib/auth/client";
 import { PorchType } from "@/Types/PorchTypes";
 
 interface PorchDailyUpdateProps {
@@ -52,7 +52,6 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
   const { userInfo } = useContext(UserInfoContext);
 
   const [isUpdating, setIsUpdating] = useState(false);
-  const [hasVoted, setHasVoted] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [textUpdate, setTextUpdate] = useState(porch.text || "");
@@ -63,13 +62,11 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
     setNow(Date.now());
   }, []);
 
-  const userEmail = userInfo?.email;
-  const likes = Array.isArray(porch.likes) ? porch.likes : [];
-  const likesCount = likes.length;
-  const isOwner =
-    !!userEmail &&
-    !!porch.email &&
-    userEmail.toLowerCase() === porch.email.toLowerCase();
+  // Ownership and like state come from the server (/api/porch/viewer); the
+  // browser never receives author emails or the list of who liked an update.
+  const isOwner = !!userInfo?.email && porch.isMine;
+  const hasVoted = !!userInfo?.email && porch.likedByMe;
+  const likesCount = porch.likesCount;
 
   const formattedDate = useMemo(
     () => formatDate(porch.created_at),
@@ -106,14 +103,6 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
       : `${commentText.slice(0, 180)}...`;
 
   useEffect(() => {
-    if (userInfo?.email) {
-      setHasVoted(likes.includes(userInfo.email));
-    } else {
-      setHasVoted(false);
-    }
-  }, [userInfo?.email, porch.likes]);
-
-  useEffect(() => {
     if (!isEditing) {
       setTextUpdate(porch.text || "");
     }
@@ -125,36 +114,23 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
     setIsUpdating(true);
 
     try {
-      let updatedLikes = [...likes];
+      const response = await authFetch(`/api/porch/${encodeURIComponent(porch.new_id)}/like`, { method: "POST" });
 
-      if (hasVoted) {
-        updatedLikes = updatedLikes.filter(
-          (email) => email !== userInfo.email,
-        );
-      } else {
-        updatedLikes.push(userInfo.email);
-      }
-
-      const { error } = await supabase
-        .from("porch")
-        .update({ likes: updatedLikes })
-        .eq("new_id", porch.new_id);
-
-      if (error) {
-        console.error("Error updating likes:", error);
-        alert("Failed to update likes. Please try again.");
+      if (!response.ok) {
+        console.error("Error updating likes:", response.status);
+        alert(response.status === 401 ? "Please log in again to like updates." : "Failed to update likes. Please try again.");
         return;
       }
+
+      const { likesCount: nextCount, likedByMe } = (await response.json()) as { likesCount: number; likedByMe: boolean };
 
       setPorchs((porchs) =>
         porchs.map((p) =>
           p.new_id === porch.new_id
-            ? { ...p, likes: updatedLikes }
+            ? { ...p, likesCount: nextCount, likedByMe }
             : p,
         ),
       );
-
-      setHasVoted(!hasVoted);
     } catch (err) {
       console.error("Unexpected error:", err);
       alert("An unexpected error occurred. Please try again.");
@@ -171,14 +147,15 @@ export const PorchDailyUpdate: React.FC<PorchDailyUpdateProps> = ({
     setIsUpdating(true);
 
     try {
-      const { error } = await supabase
-        .from("porch")
-        .update({ text: nextText })
-        .eq("new_id", porch.new_id);
+      const response = await authFetch(`/api/porch/${encodeURIComponent(porch.new_id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: nextText }),
+      });
 
-      if (error) {
-        console.error("Error updating porch:", error);
-        alert("Failed to update. Please try again.");
+      if (!response.ok) {
+        console.error("Error updating porch:", response.status);
+        alert(response.status === 403 ? "You can only edit your own updates." : "Failed to update. Please try again.");
         return;
       }
 

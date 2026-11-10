@@ -1,10 +1,10 @@
-import React, { useState, useContext } from "react";
-import UserInfoContext from "@/context/UserInfoContext";
+import React, { useState } from "react";
 import { isValidHttpUrl } from "lib/constants";
 import { Loader } from "@/components/ui/Loader";
 import { PorchType } from "@/Types/PorchTypes";
 import { trackEvent } from "lib/ga";
 import { HiX } from "react-icons/hi";
+import { authFetch } from "lib/auth/client";
 
 interface PorchFormProps {
   setPorchs: React.Dispatch<React.SetStateAction<PorchType[]>>;
@@ -17,17 +17,17 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [responseUpdate, setResponseUpdate] = useState<string>("");
 
-  const { userInfo } = useContext(UserInfoContext);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (text && isValidHttpUrl(source)) {
-      const payload = { text, source, email: userInfo?.email };
+      // The author comes from the verified session on the server.
+      const payload = { text, source };
       setIsUploading(true);
 
       try {
-        const response = await fetch("/api/createDailyUpdate", {
+        const response = await authFetch("/api/createDailyUpdate", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -57,6 +57,8 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
           }, 500);
         } else {
           console.error("Error: ", response.status, response.statusText);
+          setIsUploading(false);
+          alert(response.status === 401 ? "Please log in again to post your update." : "Your update was not saved. Please try again.");
         }
       } catch (error) {
         console.error("Request failed: ", error);

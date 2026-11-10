@@ -40,9 +40,12 @@ export const getStaticProps: GetStaticProps = async () => {
 		};
 	}
 
+	// Submitter emails stay on the server. (The likes list still holds emails;
+	// see docs/slavo-3.0/12-phase-01a-implementation-report.md §6.)
 	return {
 		props: {
-			sources,
+			// eslint-disable-next-line @typescript-eslint/no-unused-vars
+			sources: (sources ?? []).map(({ email, ...rest }) => rest),
 		},
 		revalidate: 60,
 	};

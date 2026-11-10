@@ -19,12 +19,14 @@ import {
 import UserInfoContext from "context/UserInfoContext";
 import { CommentsError } from "lib/err/err";
 import { CommentsPopup } from "../CommentsPopup";
+import { authFetch } from "lib/auth/client";
 
+/** Public comment shape from the API: no author email, only `isMine`. */
 interface Comment {
   id?: string;
-  userInfo: string;
   message: string;
   sourceId: number | string;
+  isMine?: boolean;
 }
 
 interface CommentsProps {
@@ -33,8 +35,9 @@ interface CommentsProps {
   postRoute: "postPorchComments" | "postComments";
 }
 
-const fetcher = async (url: string) => {
-  const res = await fetch(url);
+// Sends the session (when signed in) so the API can mark the viewer's own comments.
+const fetcher = async ([url]: [string, string]) => {
+  const res = await authFetch(url);
 
   if (!res.ok) {
     throw new Error("Failed to fetch comments");
@@ -66,7 +69,7 @@ export const CommentsFetcher = ({
     mutate,
     isValidating,
   } = useSWR<Comment[]>(
-    sourceId ? `/api/${getRoute}?sourceId=${sourceId}` : null,
+    sourceId ? [`/api/${getRoute}?sourceId=${encodeURIComponent(String(sourceId))}`, userInfo?.id ?? "guest"] : null,
     fetcher,
     {
       revalidateOnFocus: false,
@@ -115,8 +118,7 @@ export const CommentsFetcher = ({
       return;
     }
 
-    const newComment: Comment = {
-      userInfo: userEmail,
+    const newComment = {
       message: comment,
       sourceId,
     };
@@ -125,7 +127,7 @@ export const CommentsFetcher = ({
       setError("");
       setSuccessMessage("");
 
-      const res = await fetch(`/api/${postRoute}`, {
+      const res = await authFetch(`/api/${postRoute}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -163,7 +165,7 @@ export const CommentsFetcher = ({
       return;
     }
 
-    if (selectedComment.userInfo !== userEmail) {
+    if (!selectedComment.isMine) {
       setError("You can only edit your own comments.");
       return;
     }
@@ -177,8 +179,8 @@ export const CommentsFetcher = ({
     if (!editingComment?.id) return;
 
     try {
-      const res = await fetch(
-        `/api/${postRoute}?id=${editingComment.id}`,
+      const res = await authFetch(
+        `/api/${postRoute}?id=${encodeURIComponent(editingComment.id)}`,
         {
           method: "PUT",
           headers: {
@@ -220,13 +222,13 @@ export const CommentsFetcher = ({
       return;
     }
 
-    if (commentToDelete.userInfo !== userEmail) {
+    if (!commentToDelete.isMine) {
       setError("You can only delete your own comments.");
       return;
     }
 
     try {
-      const res = await fetch(`/api/${postRoute}?id=${commentId}`, {
+      const res = await authFetch(`/api/${postRoute}?id=${encodeURIComponent(commentId)}`, {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
@@ -340,20 +342,19 @@ export const CommentsFetcher = ({
           <div className="space-y-3">
             {(postComments ?? []).length > 0 ? (
               (postComments ?? []).map((item) => {
-                const canEdit =
-                  userEmail && item.userInfo === userEmail;
+                const canEdit = !!userEmail && !!item.isMine;
 
                 return (
                   <div
                     key={
-                      item.id ?? `${item.userInfo}-${item.sourceId}`
+                      item.id ?? `${item.sourceId}-${item.message.slice(0, 20)}`
                     }
                     className="rounded-2xl border border-border bg-white p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-primary">
-                          {item.userInfo === userEmail ? "You" : "Community member"}
+                          {canEdit ? "You" : "Community member"}
                         </p>
                       </div>
 

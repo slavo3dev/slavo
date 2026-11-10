@@ -13,7 +13,7 @@ Status: **proposed, not applied.** It extends [`../slavo-2.0/08-learning-engine-
 
 ## 2. Catalog (published content)
 
-May start as typed data in `lib/learning/catalog/` and move into these tables when content editing moves out of code. The table shapes stay the same either way.
+**Implemented as typed data in `lib/learning/catalog/` (Phase 01A, catalog version `2026-12-17.1`).** It will move into these tables when content editing moves out of code, and the table shapes stay the same either way. The typed `Track` also carries `professions`, `levels`, `durationsMonths`, `outcomes`, `prerequisiteSkills`, `exampleProjects` and an availability note, which `track_versions.template` will hold.
 
 | Table | Key fields | Notes |
 |---|---|---|

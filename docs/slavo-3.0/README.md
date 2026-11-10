@@ -1,6 +1,6 @@
 # Slavo.io 3.0 — Documentation
 
-Status: **Phase 00 in progress.** The Premium Monochrome design system ([10](./10-design-system.md)) is implemented. Everything else is design and planning unless a section says otherwise. Updated 2026-12-16 with the Final Brand and Product Separation Amendment.
+Status: **Phase 01A implemented, in review.** Implemented so far: the design system ([10](./10-design-system.md)); the App Router foundation; the UI primitives; the academy and track catalog with `/academies` and `/tracks/*`; safe login return paths; and code-level security fixes ([12](./12-phase-01a-implementation-report.md)). The database readiness gate is **still blocked**. Everything else is design and planning unless a section says otherwise. Updated 2026-12-17.
 
 Slavo.io 3.0 expands the product from an AI-and-coding learning community into a **personalized learning and professional development platform** for technical *and* non-technical professionals. Learners pick a goal; the platform assesses where they start and generates a personal 3-, 6-, 9- or 12-month curriculum.
 
@@ -17,7 +17,9 @@ Slavo.io 3.0 expands the product from an AI-and-coding learning community into a
 | 07 | [Design and learning workspace](./07-design-and-learning-workspace.md) | Public-site themes, design system, the shared authenticated workspace |
 | 08 | [QA plan](./08-qa-plan.md) | Test strategy, persona journeys, acceptance criteria, release gates |
 | 09 | [Delivery plan](./09-delivery-plan.md) | Phase 00 foundations, then one end-to-end working slice |
-| 10 | [Design system: Premium Monochrome](./10-design-system.md) | Approved tokens, typography, components, enforcement. **Implemented.** |
+| 10 | [Design system](./10-design-system.md) | Approved tokens (midnight blue + electric blue accent), typography, components, enforcement. **Implemented.** |
+| 11 | [Implementation log](./11-implementation-log.md) | What was built Dec 15–17, verification, integration checklist, open items |
+| 12 | [Phase 01A implementation report](./12-phase-01a-implementation-report.md) | App Router foundation, UI primitives, catalog and academy pages, return paths, security fixes, readiness blockers, test results, and the Phase 01B scope |
 
 ## How 3.0 relates to earlier work
 

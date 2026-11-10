@@ -17,7 +17,15 @@ The app moves from the Pages Router to the App Router **incrementally**, route b
 | Data preserved | Existing users, content, subscriptions and community data are untouched by the migration |
 | Gates unchanged | The database readiness and security gate still blocks every persistence change |
 
-Status: **approved, not started.** Phase 00 delivered the design system first, as the amendment requires.
+Status: **started in Phase 01A** ([12 §5](./12-phase-01a-implementation-report.md#5-app-router-migration-status)).
+- `app/` now runs alongside `pages/`, with:
+  - a root layout;
+  - shared `lib/site.ts` metadata, `lib/fonts.ts` fonts and `globals.css`;
+  - the `(marketing)`, `(onboarding)` and `(workspace)` route groups;
+  - error and not-found boundaries.
+- `/academies` and `/tracks/*` are the first App Router routes.
+- No existing route was migrated.
+- The Supabase session still lives in browser storage. Server-rendered signed-in pages need a move to cookie sessions (`@supabase/ssr`) first.
 
 The core idea: **academies and tracks are data.** One set of engines reads the catalog and the learner's profile and produces a schedule. Adding a profession or track means adding catalog data and content, never new code paths.
 

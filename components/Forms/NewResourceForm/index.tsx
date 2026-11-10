@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useContext, FC } from "react";
+import { useState, FC } from "react";
 import { CATEGORIES } from "lib/constants";
 import axios from "axios";
+import { authHeaders } from "lib/auth/client";
 import { isValidHttpUrl } from "lib/constants";
 import { NewResourceFromProps } from "lib/types";
-import UserInfoContext from "context/UserInfoContext";
 
 export const NewResourceFrom: FC<NewResourceFromProps> = ( { setSources, setShowForm } ) => {
 	const [text, setText] = useState("");
@@ -12,8 +12,6 @@ export const NewResourceFrom: FC<NewResourceFromProps> = ( { setSources, setShow
 	const [category, setCategory ] = useState( "" );
 	const [ isUploading, setIsUploading ] = useState( false );
 
-	const { userInfo } = useContext( UserInfoContext );
-	const email = userInfo?.email || "";
 	const textLength = text.length;
     
 	async function handleSubmit(e: { preventDefault: () => void; }) {
@@ -23,12 +21,12 @@ export const NewResourceFrom: FC<NewResourceFromProps> = ( { setSources, setShow
 		if (text && isValidHttpUrl(source) && category && textLength <= 200) {
 			try {
 				setIsUploading(true);
-				const response = await axios.post("api/createSource", {
+				// The submitter comes from the verified session on the server.
+				const response = await axios.post("/api/createSource", {
 					text,
 					source,
 					category,
-					email
-				});
+				}, { headers: await authHeaders() });
 				const newSource = response.data.data; 
 				setSources((sources: any) => [newSource, ...sources]); 
 

@@ -11,6 +11,7 @@ import {
   PorchForm,
 } from "@components";
 import { PorchType } from "@/Types/PorchTypes";
+import { PORCH_SERVER_COLUMNS, toPublicPorch } from "lib/porch/public";
 
 const InfiniteScrollComponent = InfiniteScroll as any;
 
@@ -30,16 +31,15 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
 
   const loadMorePorchs = useCallback(async () => {
     try {
-      const { data: newPorchs, error } = await supabase
-        .from("porch")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+      // Public feed API: display fields and like counts only, never emails.
+      const response = await fetch(`/api/porch/feed?offset=${page * PAGE_SIZE}&limit=${PAGE_SIZE}`);
 
-      if (error) {
-        console.error("Error fetching data from Supabase:", error);
+      if (!response.ok) {
+        console.error("Error fetching Porch updates:", response.status);
         return;
       }
+
+      const newPorchs = (await response.json()) as PorchType[];
 
       if (newPorchs && Array.isArray(newPorchs)) {
         setPorchs((prevPorchs) => [...prevPorchs, ...newPorchs]);
@@ -100,9 +100,11 @@ const PorchPage: NextPage<PorchPageProps> = ({ initialPorchs }) => {
 export default PorchPage;
 
 export const getStaticProps: GetStaticProps = async () => {
+  // Read on the server and map to the public shape, so the static page data
+  // (embedded in the HTML) carries no author emails or like lists.
   const { data: porchs, error } = await supabase
     .from("porch")
-    .select("*")
+    .select(PORCH_SERVER_COLUMNS)
     .order("created_at", { ascending: false })
     .limit(PAGE_SIZE);
 
@@ -119,7 +121,7 @@ export const getStaticProps: GetStaticProps = async () => {
 
   return {
     props: {
-      initialPorchs: porchs ?? [],
+      initialPorchs: (porchs ?? []).map((row) => toPublicPorch(row)),
     },
     revalidate: 60,
   };

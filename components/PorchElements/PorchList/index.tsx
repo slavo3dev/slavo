@@ -3,11 +3,12 @@ import React, {
   useEffect,
   useContext,
   useMemo,
+  useRef,
 } from "react";
 import UserInfoContext from "@/context/UserInfoContext";
 import { PorchDailyUpdate } from "../PorchDailyUpdate";
 import { PorchType } from "@/Types/PorchTypes";
-import supabase from "lib/supabase";
+import { authFetch } from "lib/auth/client";
 import { Flame } from "lucide-react";
 
 interface PorchListProps {
@@ -22,20 +23,12 @@ export const PorchList: React.FC<PorchListProps> = ({
   const { userInfo } = useContext(UserInfoContext);
 
   const [filtered, setFiltered] = useState(false);
-  const [dailyUpdates, setDailyUpdates] =
-    useState<PorchType[]>(porchs);
   const [learningDays, setLearningDays] = useState(0);
-
-  useEffect(() => {
-    setDailyUpdates(porchs);
-  }, [porchs]);
+  // Which update ids already have viewer flags, and for which user.
+  const viewerLoaded = useRef<{ userId: string | null; ids: Set<string> }>({ userId: null, ids: new Set() });
 
   const filteringUpdatesPerUser = useMemo(() => {
-    const updates = filtered
-      ? dailyUpdates.filter(
-          (porch) => porch.email === userInfo?.email,
-        )
-      : dailyUpdates;
+    const updates = filtered ? porchs.filter((porch) => porch.isMine) : porchs;
 
     return updates
       .slice()
@@ -44,30 +37,58 @@ export const PorchList: React.FC<PorchListProps> = ({
           new Date(b.created_at).getTime() -
           new Date(a.created_at).getTime(),
       );
-  }, [dailyUpdates, userInfo?.email, filtered]);
+  }, [porchs, filtered]);
 
+  const idsKey = porchs.map((porch) => porch.new_id).join(",");
+  const userId = userInfo?.id ?? null;
+
+  // Ask the server which updates are mine and which I liked. The server reads
+  // the session token; no email is sent or received.
   useEffect(() => {
-    const fetchLearningDays = async () => {
-      if (!userInfo?.email) return;
-
-      const { count, error } = await supabase
-        .from("porch")
-        .select("*", { count: "exact", head: true })
-        .eq("email", userInfo.email);
-
-      if (error) {
-        console.error(
-          "Error fetching learning days from Supabase:",
-          error,
+    const loaded = viewerLoaded.current;
+    if (loaded.userId !== userId) {
+      viewerLoaded.current = { userId, ids: new Set() };
+      if (!userId) {
+        setLearningDays(0);
+        setFiltered(false);
+        setPorchs((prev) =>
+          prev.some((p) => p.isMine || p.likedByMe)
+            ? prev.map((p) => ({ ...p, isMine: false, likedByMe: false }))
+            : prev,
         );
-        return;
       }
+    }
+    if (!userId) return;
 
-      setLearningDays(count || 0);
+    const missing = idsKey ? idsKey.split(",").filter((id) => !viewerLoaded.current.ids.has(id)) : [];
+    if (!missing.length && viewerLoaded.current.ids.size) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await authFetch("/api/porch/viewer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: missing }),
+        });
+        if (!response.ok || cancelled) return;
+        const { learningDays: days, items } = (await response.json()) as {
+          learningDays: number;
+          items: Record<string, { isMine: boolean; likedByMe: boolean }>;
+        };
+        if (cancelled || viewerLoaded.current.userId !== userId) return;
+        missing.forEach((id) => viewerLoaded.current.ids.add(id));
+        setLearningDays(days);
+        setPorchs((prev) => prev.map((p) => (items[p.new_id] ? { ...p, ...items[p.new_id] } : p)));
+      } catch (error) {
+        console.error("Error loading your Porch state:", error);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
     };
-
-    fetchLearningDays();
-  }, [userInfo?.email]);
+  }, [userId, idsKey, setPorchs]);
 
   const handleFiltering = () => {
     setFiltered((prevState) => !prevState);

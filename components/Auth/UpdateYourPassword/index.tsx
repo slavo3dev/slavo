@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 
 import React from "react";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 
 export const UpdateYourPassword: FC = () =>
@@ -57,8 +58,8 @@ export const UpdateYourPassword: FC = () =>
 												</svg>
 											</div>
 
-											<input
-												type="password"
+											<PasswordInput
+												autoComplete="new-password"
 												onChange={(e) => {
 													setNewPassword(e.target.value);
 												}}
@@ -86,8 +87,8 @@ export const UpdateYourPassword: FC = () =>
 												</svg>
 											</div>
 
-											<input
-												type="password"
+											<PasswordInput
+												autoComplete="new-password"
 												onChange={(e) => {
 													setMatchingPassword(e.target.value);
 												}}

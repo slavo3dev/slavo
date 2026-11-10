@@ -16,6 +16,9 @@ export const LoginModal: FC<LoginModalProps> = ({ isOpen, onClose, className }) 
     const [isResetPassword, setIsResetPassword] = useState(false);
     
 
+    // Signing in from the modal keeps the learner on the page they were reading.
+    const returnTo = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : undefined;
+
     const toggleState = (setStateFunction: React.Dispatch<React.SetStateAction<boolean>>) => {
         setStateFunction(prevState => !prevState);
     };
@@ -31,10 +34,13 @@ export const LoginModal: FC<LoginModalProps> = ({ isOpen, onClose, className }) 
                     <LoginForm
                         signIn={() => toggleState(setIsAccountCreated)}
                         resetPassword={() => toggleState(setIsResetPassword)}
+                        returnTo={returnTo}
+                        onSignedIn={onClose}
                     />
                 ) : (
                     <CreateAccount
                         signIn={() => toggleState(setIsAccountCreated)}
+                        returnTo={returnTo}
                     />
                 )
             ) : (

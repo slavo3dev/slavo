@@ -1,12 +1,16 @@
 import supabase from "lib/supabase";
 import { useState, FC } from "react";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
+import { absoluteReturnUrl, safeReturnPath } from "@/lib/auth/returnPath";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 interface CreateAccountProps {
   signIn: () => void; 
+  /** Same-site path to return to after confirming the account (validated). */
+  returnTo?: string;
 }
 
-export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
+export const CreateAccount: FC<CreateAccountProps> = ( { signIn, returnTo }  ) =>
 {
 	const router = useRouter();
 	const [newUserEmail, setNewUserEmail] = useState<string>("");
@@ -19,12 +23,11 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 
 	const signUpWithEmail = async () => {
 		try {
-			const { data, error } = await supabase.auth.signUp({
+			const { error } = await supabase.auth.signUp({
 				email: newUserEmail,
 				password: newUserPassword,
+				...(returnTo ? { options: { emailRedirectTo: absoluteReturnUrl(returnTo, window.location.origin) } } : {}),
 			});
-			console.log(newUserEmail);
-			console.log(newUserPassword);
 			if (error) {
 				let customMessage;
 				if (error.message === "User already registered") {
@@ -36,12 +39,9 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 
 				setSignUpError(customMessage);
 			} else {
-				console.log(`"Sign up successful"`);
-				const user = JSON.stringify(data);
-				console.log(user)
 				setEmailConfirmationSent(true);
 				setTimeout(() => {
-					router.push('/')
+					router.push(returnTo ? safeReturnPath(returnTo) : '/')
 				}, 3000);
 			}
 		} catch (error) {
@@ -110,11 +110,11 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 														</svg>
 													</div>
 
-													<input
+													<PasswordInput
 														onChange={(e) => {
 															setNewUserPassword(e.target.value);
 														}}
-														type="password"
+														autoComplete="new-password"
 														name="password"
 														id="password"
 														placeholder="Enter your password"
@@ -137,11 +137,11 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 														</svg>
 													</div>
 
-													<input
+													<PasswordInput
 														onChange={(e) => {
 															setMatchingPassword(e.target.value);
 														}}
-														type="password"
+														autoComplete="new-password"
 														name="match"
 														id="match"
 														placeholder="Confirm Password"

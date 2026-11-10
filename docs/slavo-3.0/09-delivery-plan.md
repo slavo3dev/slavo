@@ -11,11 +11,25 @@ The amendment's order is: **implement the Premium Monochrome design system befor
 | Premium Monochrome design system ([10](./10-design-system.md)): tokens in `tailwind.config.js` and `globals.css`; Geist, DM Serif Display and Geist Mono through `next/font`; every page and component migrated off legacy palettes, navy hex values, retired fonts, gradients, blur and decorative animation | `tests/unit/design-system.test.ts` passes; typecheck, unit, lint, build and smoke green; screenshot review | ✅ **Done** (2026-12-16) |
 | Remove LearningWar mentions from Slavo.io surfaces | Footer and pages carry Slavo.io identity only | ✅ Done |
 | Founder photography and monochrome-compatible illustrations | Real photos on `/about` and the founder section; Programs illustrations replaced | ⏳ Needs assets from the owner |
-| Shared primitives (`Button`, `Card`, `Badge`, `Dialog`, `EmptyState`, `Skeleton`) on the tokens | New pages use primitives | Open |
-| Fix the API authorization gaps in [`FEATURES.md` §23](../FEATURES.md#23-known-gaps-and-caveats) | Session-derived identity on all mutations | Open |
-| Database readiness and security gate (mandatory) | Evidence recorded, or explicitly still blocked | Open |
-| Start the incremental App Router migration ([02 §1.1](./02-system-architecture.md#11-incremental-app-router-migration-approved)): add `app/` with the shared layout and fonts; first new route ships there | `app/` and `pages/` coexist; smoke tests cover both | Open |
+| Shared primitives (`Button`, `Card`, `Badge`, `Dialog`, `EmptyState`, `Skeleton`) on the tokens | New pages use primitives | ✅ Done in 01A: 13 primitives in `components/ui/` |
+| Fix the API authorization gaps in [`FEATURES.md` §23](../FEATURES.md#23-known-gaps-and-caveats) | Session-derived identity on all mutations | ◐ Code level done in 01A ([12 §6.1](./12-phase-01a-implementation-report.md#61-code-level-fixes)); database level (RLS and grants) blocked ([12 §6.2](./12-phase-01a-implementation-report.md#62-still-exposed-at-the-database-level-needs-access)) |
+| Database readiness and security gate (mandatory) | Evidence recorded, or explicitly still blocked | ⛔ Explicitly blocked: needs a schema and policy export plus a staging project ([12 §6.3](./12-phase-01a-implementation-report.md#63-database-readiness-gate)) |
+| Start the incremental App Router migration ([02 §1.1](./02-system-architecture.md#11-incremental-app-router-migration-approved)): add `app/` with the shared layout and fonts; first new route ships there | `app/` and `pages/` coexist; smoke tests cover both | ✅ Done in 01A (`/academies`, `/tracks/*`) |
 | Record decisions ([README](./README.md#decisions)) | D1, D6, D7 resolved; D2–D5 recorded | ◐ Partly |
+
+## Phase 01A — Application foundation and academy catalog ✅ (in review)
+
+Delivered (see [12](./12-phase-01a-implementation-report.md)):
+- the App Router foundation;
+- the UI primitives;
+- the typed catalog (4 academies, 22 tracks; only AI From Zero is a preview);
+- `/academies`, `/academies/[academy]` and `/tracks/[track]`;
+- safe `?next=` return paths;
+- code-level security fixes and the Stripe renewal fix.
+
+## Phase 01B — Personalized onboarding and assessment (next)
+
+`/start` onboarding, "help me choose", the assessment engine and item bank for AI From Zero and AI for Marketing, and a placement summary, all as a session preview with no plan generation. Exact scope: [12 §12](./12-phase-01a-implementation-report.md#12-exact-scope-for-phase-01b-personalized-onboarding-and-assessment).
 
 ## Phase 1 — End-to-end slice (session preview)
 
