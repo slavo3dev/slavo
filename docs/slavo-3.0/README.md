@@ -27,6 +27,8 @@ Slavo.io 3.0 expands the product from an AI-and-coding learning community into a
 | 17 | [Phase 02A database readiness report](./17-phase-02a-database-readiness-report.md) | Database findings, staging and local migrations, security test evidence, request identity, the v1 API contract, engine and content improvements, owner actions, and the Phase 02B scope |
 | 18 | [Phase 02B.1 implementation report](./18-phase-02b1-implementation-report.md) | Cookie session architecture, identity rules, route migration, migration 0400 and the issuer, test evidence (local only), blockers, owner actions, and the Phase 02B.2 scope |
 | 19 | [Phase 02B.2 readiness gate report](./19-phase-02b2-implementation-report.md) | Production inventory reconciliation, seven migration defects fixed, production security findings, the emergency lockdown, test evidence, the release plan and owner actions before persistence |
+| 19b | [Phase 02B.2: what we did, 21–22 Dec](./19b-production-release-report.md) | The full account: production reconciliation, the release applied on production (0200–0400 and backfill), author names (0500), test results, the live-site state and next steps |
+| 19c | [OpenAI SDK upgrade and PR #185 review](./19c-openai-sdk-upgrade-report.md) | Review of an outside pull request (automated, not merged), the upgrade to openai 7.81.0 made on our side, tests and owner actions |
 
 ## How 3.0 relates to earlier work
 

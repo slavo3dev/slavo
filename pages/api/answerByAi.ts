@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { Configuration, OpenAIApi } from "openai";
+import OpenAI from "openai";
 import { requireUser } from "lib/auth/server";
 import { createSharedRateLimiter } from "lib/security/rateLimitStore";
 
@@ -78,11 +78,10 @@ export default async function handler(
   }
 
   try {
-    const config = new Configuration({
+    // openai v7 (was v3). The constructor throws without a key; the catch below answers then.
+    const openAi = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
     });
-
-    const openAi = new OpenAIApi(config);
 
     const questionInput =
       typeof req.body?.questionInput === "string"
@@ -102,7 +101,7 @@ export default async function handler(
 
     const system = getSystemPrompt(persona);
 
-    const response: any = await openAi.createChatCompletion({
+    const response = await openAi.chat.completions.create({
       model: "gpt-3.5-turbo",
       temperature: 0.2,
       messages: [
@@ -122,7 +121,8 @@ export default async function handler(
       ],
     });
 
-    const answer = response?.data?.choices?.[0]?.message?.content;
+    // v4 and later return the completion itself, not an HTTP response wrapper (`.data`).
+    const answer = response.choices[0]?.message?.content;
     return res
       .status(200)
       .json({
