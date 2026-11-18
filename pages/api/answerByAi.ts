@@ -2,6 +2,16 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import OpenAI from "openai";
 import { requireUser } from "lib/auth/server";
 import { createSharedRateLimiter } from "lib/security/rateLimitStore";
+import {
+  MAX_COMPLETION_TOKENS,
+  REASONING_EFFORT,
+  mentorClientOptions,
+  mentorFailureLog,
+  resolveMentorConfig,
+} from "lib/ai/mentor.server";
+
+// Two attempts of 25 s plus backoff (lib/ai/mentor.server.ts). Vercel reads this per route.
+export const config = { maxDuration: 60 };
 
 const MAX_QUESTION_LENGTH = 4000;
 const PERSONAS = ["mica", "ari", "mimi"] as const;
@@ -12,6 +22,10 @@ type Persona = "mica" | "ari" | "mimi";
 // Redis-compatible store is configured, otherwise per instance (lib/security/rateLimitStore.ts).
 const burstLimiter = createSharedRateLimiter("mentor-burst", { limit: 5, windowMs: 60 * 1000 });
 const hourlyLimiter = createSharedRateLimiter("mentor-hourly", { limit: 30, windowMs: 60 * 60 * 1000 });
+
+const MENTOR_ERROR =
+  "Sorry — the mentor service had an error. Please try again.\n\n(If this keeps happening, verify OPENAI_API_KEY and OPENAI_MODEL are set on the server.)";
+const CUT_SHORT = "This answer was cut short. Ask a narrower question for the rest.";
 
 type Data = {
   answer: string;
@@ -77,11 +91,15 @@ export default async function handler(
     return res.status(429).json({ message: "You've asked a lot of questions in a short time. Please wait a little and try again." });
   }
 
+  const mentor = resolveMentorConfig();
+  if (!mentor.ok) {
+    console.error("AI Mentor: OPENAI_MODEL is not a supported model.");
+    return res.status(200).json({ answer: MENTOR_ERROR });
+  }
+
   try {
-    // openai v7 (was v3). The constructor throws without a key; the catch below answers then.
-    const openAi = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-    });
+    // openai v7. The constructor throws without a key; the catch below answers then.
+    const openAi = new OpenAI(mentorClientOptions(process.env.OPENAI_API_KEY));
 
     const questionInput =
       typeof req.body?.questionInput === "string"
@@ -102,8 +120,10 @@ export default async function handler(
     const system = getSystemPrompt(persona);
 
     const response = await openAi.chat.completions.create({
-      model: "gpt-3.5-turbo",
-      temperature: 0.2,
+      // Reasoning model: no temperature; the cap counts reasoning tokens too.
+      model: mentor.model,
+      reasoning_effort: REASONING_EFFORT,
+      max_completion_tokens: MAX_COMPLETION_TOKENS,
       messages: [
         { role: "system", content: system },
         {
@@ -122,17 +142,16 @@ export default async function handler(
     });
 
     // v4 and later return the completion itself, not an HTTP response wrapper (`.data`).
-    const answer = response.choices[0]?.message?.content;
-    return res
-      .status(200)
-      .json({
-        answer:
-          typeof answer === "string" ? answer : "No answer returned.",
-      });
-  } catch (e: any) {
+    const choice = response.choices[0];
+    const content = choice?.message?.content;
+    const answer = typeof content === "string" && content.trim() ? content : null;
+    if (!answer) return res.status(200).json({ answer: "No answer returned." });
     return res.status(200).json({
-      answer:
-        "Sorry — the mentor service had an error. Please try again.\n\n(If this keeps happening, verify OPENAI_API_KEY is set on the server.)",
+      answer: choice.finish_reason === "length" ? `${answer}\n\n_${CUT_SHORT}_` : answer,
     });
+  } catch (error) {
+    // Class and status only: no key, question, answer or provider message.
+    console.error("AI Mentor request failed:", mentorFailureLog(error));
+    return res.status(200).json({ answer: MENTOR_ERROR });
   }
 }

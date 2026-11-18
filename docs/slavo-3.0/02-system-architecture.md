@@ -183,7 +183,7 @@ AI is optional and bounded (decision D5):
 | The existing AI mentor answering questions in context | Grading assessments or deciding placement |
 | Drafting candidate questions for human review | Claiming mastery or certifying skills |
 
-AI calls go through one provider-independent interface (`lib/ai/`). Today the app uses OpenAI (`gpt-3.5-turbo`) for the mentor; LearningWar uses Anthropic. Choose the provider when the interface is built. **The plan generator must produce a complete, correct plan with AI disabled**, and tests run with AI disabled.
+AI calls go through one provider-independent interface (`lib/ai/`). Today the app uses OpenAI (`gpt-6-luna`, settings in `lib/ai/mentor.server.ts`) for the mentor; LearningWar uses Anthropic. Choose the provider when the interface is built. **The plan generator must produce a complete, correct plan with AI disabled**, and tests run with AI disabled.
 
 ## 7. Security and privacy
 

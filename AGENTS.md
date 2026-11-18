@@ -16,9 +16,11 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - Elapsed time is never proof of learning or completion.
 - Slavo.io is **independent of LearningWar**: no LearningWar branding, habit-challenge content or shared data.
 - **No AI-generated curriculum at runtime and no paid AI for planning.** The only runtime AI is the AI Mentor (`pages/api/answerByAi.ts`). All lesson content is written, reviewed and versioned in this repository.
+- **AI Mentor provider settings live in `lib/ai/mentor.server.ts`**: the model (`OPENAI_MODEL`, default `gpt-6-luna`, checked against `SUPPORTED_MODELS`), the output cap, reasoning effort, timeout and retries. Add a model only after checking its Chat Completions parameters. Log failures as error class and status only, never the question, answer, key or provider message ([19c](docs/slavo-3.0/19c-openai-sdk-upgrade-report.md)).
 
 ## 2. Architecture boundaries
 
+- **Node.js 24** everywhere: `engines` in `package.json` (Vercel follows it) and `.nvmrc` for local development.
 - **One Next.js app** (Pages and App Router side by side), with its own Supabase, Stripe and Vercel ([02](docs/slavo-3.0/02-system-architecture.md)). Don't restructure it into a monorepo.
 - **Pure domain code in `lib/learning/`**: no React, Next.js or React Native imports. It is shared by the web app now and a future mobile app.
 
@@ -83,7 +85,7 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
 
 - **Secrets stay server-only:**
   - `SUPABASE_SERVICE_ROLE_KEY`;
-  - Stripe, OpenAI, Mailchimp and Resend keys;
+  - Stripe, OpenAI, Mailchimp and Resend keys, and `OPENAI_MODEL`;
   - `ASSESSMENT_HANDOFF_SECRET`;
   - `RATE_LIMIT_REDIS_REST_*`.
 

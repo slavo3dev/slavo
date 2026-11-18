@@ -1,0 +1,63 @@
+import "server-only";
+
+/**
+ * AI Mentor provider settings (OpenAI). Server-only: the key and model never reach a browser.
+ *
+ * The model comes from OPENAI_MODEL and must be one whose Chat Completions parameters we have
+ * checked (SUPPORTED_MODELS). gpt-6-luna is a reasoning model, so the request:
+ * - sends no `temperature` (reasoning models don't promise to accept non-default sampling);
+ * - caps output with `max_completion_tokens`, which counts reasoning tokens too (`max_tokens`
+ *   is the legacy parameter that reasoning models reject);
+ * - sets `reasoning_effort` low, because mentor answers are advice, not long proofs.
+ * Adding a model here means checking those three points against its model page first.
+ */
+
+export const DEFAULT_MENTOR_MODEL = "gpt-6-luna";
+
+export const SUPPORTED_MODELS = ["gpt-6-luna", "gpt-6-sol"] as const;
+export type MentorModel = (typeof SUPPORTED_MODELS)[number];
+
+/** Visible answer plus reasoning. A long answer with code fits; a runaway one is cut off. */
+export const MAX_COMPLETION_TOKENS = 4000;
+export const REASONING_EFFORT = "low" as const;
+
+/** Per attempt. With one retry and the SDK's backoff the worst case stays under MAX_DURATION_SECONDS. */
+export const REQUEST_TIMEOUT_MS = 25_000;
+/**
+ * One retry. The SDK retries only connection errors, timeouts (408), 409, 429 and 5xx, with
+ * backoff and honouring Retry-After; it never retries 400/401/403/404. A chat completion has no
+ * side effect besides cost, so one repeat is safe; more would hold the learner and spend more.
+ */
+export const MAX_RETRIES = 1;
+/** The route's function limit on Vercel: two attempts of 25 s plus backoff. */
+export const MAX_DURATION_SECONDS = 60;
+
+export type MentorConfig = { ok: true; model: MentorModel } | { ok: false; reason: "UNSUPPORTED_MODEL" };
+
+/** Reads OPENAI_MODEL. Unset or blank means the default; anything unknown is a configuration error, not a guess. */
+export function resolveMentorConfig(env: Record<string, string | undefined> = process.env): MentorConfig {
+  const raw = env.OPENAI_MODEL?.trim();
+  if (!raw) return { ok: true, model: DEFAULT_MENTOR_MODEL };
+  return (SUPPORTED_MODELS as readonly string[]).includes(raw)
+    ? { ok: true, model: raw as MentorModel }
+    : { ok: false, reason: "UNSUPPORTED_MODEL" };
+}
+
+export function mentorClientOptions(apiKey: string | undefined) {
+  return { apiKey, timeout: REQUEST_TIMEOUT_MS, maxRetries: MAX_RETRIES };
+}
+
+/**
+ * What may be logged about a failure: the error's class name and HTTP status. Never the message
+ * (OpenAI's 401 message quotes part of the key), the question, the answer or the request.
+ */
+export function mentorFailureLog(error: unknown): { errorClass: string; status: number | null } {
+  const errorClass =
+    error && typeof error === "object" && typeof (error as { constructor?: { name?: unknown } }).constructor?.name === "string"
+      ? String((error as { constructor: { name: string } }).constructor.name).slice(0, 60)
+      : "unknown";
+  const status = error && typeof error === "object" && typeof (error as { status?: unknown }).status === "number"
+    ? (error as { status: number }).status
+    : null;
+  return { errorClass, status };
+}

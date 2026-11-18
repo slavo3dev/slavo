@@ -40,11 +40,11 @@ Slavo.io is a learning and builder community for AI and technology, built around
 
 | Area | Stack |
 |---|---|
-| Framework | Next.js 16 (Pages Router), React 19, TypeScript |
+| Framework | Next.js 16 (Pages Router), React 19, TypeScript, Node.js 24 |
 | Styling | Tailwind CSS 3 (+ typography plugin), CSS Modules, animate.css |
 | Database & auth | Supabase (Postgres + Auth) |
 | Payments | Stripe (Checkout, Subscriptions, Webhooks) |
-| AI | OpenAI (`gpt-3.5-turbo`) |
+| AI | OpenAI (`gpt-6-luna`, openai SDK 7) |
 | Email | Resend (transactional), Mailchimp (newsletter) |
 | Hosting & perf | Vercel, Vercel Speed Insights |
 | Analytics | Google Analytics 4 |
@@ -243,7 +243,7 @@ A 24/7 AI mentor, available from the user menu.
 | **AI Mentor** (internal id `ari`; repositioned in Phase 01C) | Professional AI learning and career mentor | What to learn next, study planning, prompting, verifying AI output, safe use of confidential data, AI in your role and career | Concrete next steps sized to the learner's time; points to Slavo.io tracks without inventing content or links; no medical, psychological, legal or financial advice |
 | **Mimi** | Tech career coach | Role switching, senior/staff leveling, resumes, portfolios, interviews, salary negotiation | 30/60/90-day roadmap, resume/portfolio examples |
 
-Runs on OpenAI `gpt-3.5-turbo` at temperature 0.2. Empty questions and API failures return friendly messages. Rate limited to 5 questions a minute and 30 an hour per client, using the shared rate-limit store (Redis when configured; see [14 §3.6](./slavo-3.0/14-phase-01c-implementation-report.md#36-shared-rate-limit-store-libsecurityratelimitstorets)).
+Runs on OpenAI `gpt-6-luna` (set by the server-only `OPENAI_MODEL`; only models whose parameters were checked are accepted, see `lib/ai/mentor.server.ts`) through the openai SDK 7. As a reasoning model it gets no temperature, `reasoning_effort: "low"` and `max_completion_tokens: 4000`; each request has a 25-second timeout and at most one retry (connection errors, 408, 409, 429, 5xx only), within a 60-second route limit. An answer cut off at the cap says so. Empty questions, an unsupported model setting and API failures return friendly messages; failures are logged as error class and HTTP status only, never the key, the question, the answer or the provider's message. Rate limited to 5 questions a minute and 30 an hour per client, using the shared rate-limit store (Redis when configured; see [14 §3.6](./slavo-3.0/14-phase-01c-implementation-report.md#36-shared-rate-limit-store-libsecurityratelimitstorets)).
 
 ---
 
@@ -503,7 +503,7 @@ Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (
 |---|---|---|
 | Supabase | Database, auth | `NEXT_PUBLIC_SUPPABASE_URL`, `NEXT_PUBLIC_SUPPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (admin client) |
 | Stripe | Products, checkout, subscriptions | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` |
-| OpenAI | AI mentor | `OPENAI_API_KEY` |
+| OpenAI | AI mentor | `OPENAI_API_KEY`, `OPENAI_MODEL` (optional, default `gpt-6-luna`; both server-only) |
 | Resend | Subscription-expired emails | `RESEND_API_KEY` |
 | Mailchimp | Newsletter | `MAILCHIMP_API_KEY`, `MAILCHIMP_API_SERVER`, `MAILCHIMP_AUDIENCE_ID` |
 | Google Analytics | Analytics | `NEXT_PUBLIC_GOOGLE_ANALYTICS` |
