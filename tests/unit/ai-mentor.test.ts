@@ -68,6 +68,8 @@ describe("AI Mentor on openai v7", () => {
     expect(request).toEqual(
       expect.objectContaining({ model: "gpt-6-luna", reasoning_effort: "low", max_completion_tokens: 4000 }),
     );
+    // The overall deadline travels with the request.
+    expect(create.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
     // Reasoning model: no sampling parameter and no legacy output cap.
     expect(request).not.toHaveProperty("temperature");
     expect(request).not.toHaveProperty("max_tokens");
@@ -147,11 +149,12 @@ describe("AI Mentor model configuration", () => {
     }
   });
 
-  it("bounds each request: timeout, one retry, and the route's duration covers both attempts", () => {
+  it("bounds each request: timeout, one retry, and an overall deadline inside the route's limit", () => {
     expect(mentorClientOptions("k")).toEqual({ apiKey: "k", timeout: 25_000, maxRetries: 1 });
     expect(route.config.maxDuration).toBe(mentor.MAX_DURATION_SECONDS);
-    // Two attempts plus up to ~8 s of SDK backoff must fit in the function limit.
-    expect(2 * mentor.REQUEST_TIMEOUT_MS + 8_000).toBeLessThanOrEqual(mentor.MAX_DURATION_SECONDS * 1000);
+    // Retry-After can ask for up to 60 s between attempts; only the overall deadline bounds the call.
+    expect(mentor.OVERALL_DEADLINE_MS).toBeGreaterThan(mentor.REQUEST_TIMEOUT_MS);
+    expect(mentor.OVERALL_DEADLINE_MS + 5_000).toBeLessThanOrEqual(mentor.MAX_DURATION_SECONDS * 1000);
   });
 
   it("logs only an error's class and status", () => {

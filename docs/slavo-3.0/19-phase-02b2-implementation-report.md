@@ -2,7 +2,7 @@
 
 Date: 2026-12-21 · Branch: `develop` (uncommitted) · Base commit: `1c79975` (Phase 02B.1)
 
-This report is for review. The complete account of the work and the production release is [19b](./19b-production-release-report.md).
+This report is for review. The complete account of the work and the production release is [19b](./19b-production-release-report.md). The Part A readiness review and the coordinated release are in [19d](./19d-phase-02b2-part-a-readiness-report.md).
 
 - Nothing is committed, pushed or deployed.
 - **No production database was changed.** The only production access was your read-only catalog inventory, run in the SQL editor; it reads no row data.

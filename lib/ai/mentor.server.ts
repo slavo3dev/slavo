@@ -21,15 +21,21 @@ export type MentorModel = (typeof SUPPORTED_MODELS)[number];
 export const MAX_COMPLETION_TOKENS = 4000;
 export const REASONING_EFFORT = "low" as const;
 
-/** Per attempt. With one retry and the SDK's backoff the worst case stays under MAX_DURATION_SECONDS. */
+/** Per attempt. */
 export const REQUEST_TIMEOUT_MS = 25_000;
 /**
- * One retry. The SDK retries only connection errors, timeouts (408), 409, 429 and 5xx, with
- * backoff and honouring Retry-After; it never retries 400/401/403/404. A chat completion has no
- * side effect besides cost, so one repeat is safe; more would hold the learner and spend more.
+ * One retry. The SDK retries only connection errors, timeouts (408), 409, 429 and 5xx; it never
+ * retries 400/401/403/404. Between attempts it waits its backoff (0.5–8 s) or what the server's
+ * Retry-After asks, up to 60 s. A chat completion has no side effect besides cost, so one repeat
+ * is safe; more would hold the learner and spend more.
  */
 export const MAX_RETRIES = 1;
-/** The route's function limit on Vercel: two attempts of 25 s plus backoff. */
+/**
+ * The whole call, every attempt and every wait between them, stops here. Without it a 429 with
+ * Retry-After: 60 would make the worst case 25 + 60 + 25 s, past the route's limit.
+ */
+export const OVERALL_DEADLINE_MS = 50_000;
+/** The route's function limit on Vercel: the overall deadline plus sign-in, rate limit and reply. */
 export const MAX_DURATION_SECONDS = 60;
 
 export type MentorConfig = { ok: true; model: MentorModel } | { ok: false; reason: "UNSUPPORTED_MODEL" };
@@ -45,6 +51,11 @@ export function resolveMentorConfig(env: Record<string, string | undefined> = pr
 
 export function mentorClientOptions(apiKey: string | undefined) {
   return { apiKey, timeout: REQUEST_TIMEOUT_MS, maxRetries: MAX_RETRIES };
+}
+
+/** Per-request options: the overall deadline, which also cuts short a wait before a retry. */
+export function mentorRequestOptions(deadlineMs: number = OVERALL_DEADLINE_MS) {
+  return { signal: AbortSignal.timeout(deadlineMs) };
 }
 
 /**

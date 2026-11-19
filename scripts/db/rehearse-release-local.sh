@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Rehearse the production release 02B on the LOCAL disposable stack, in the exact order of the
 # runbook (docs/slavo-3.0/sql/release-02b-runbook.md): production's current state → lockdown
-# part A → pre-flight → 0200, 0300, 0400 (each as one SQL-editor run) → backfill → post-check
-# → 0500 → rollback → re-apply. Never points at production.
+# part A → pre-flight → 0200, 0300, 0400 (each as one SQL-editor run) → backfill (production's
+# state since 22 Dec) → 0500 pre-flight → 0500 → post-check → rollback → re-apply. Never points at production.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DB=supabase_db_slavo-local
@@ -53,8 +53,16 @@ psql_f $M/20261221000200_legacy_security_hardening.sql
 psql_f $M/20261221000300_learning_foundation.sql
 psql_f $M/20261221000400_auth_integration.sql
 psql_c "select * from private.backfill_legacy_owners()" > /dev/null
+echo "ok: applied (this is production's state since 22 Dec)"
+
+step "4b. Migration 0500 pre-flight, then 0500"
+pre5=$(psql_q $S/release-02b-0500-preflight.sql)
+if ! grep -q '"ready": true' <<<"$pre5"; then echo "$pre5"; echo "FAIL: 0500 pre-flight"; exit 1; fi
+echo "ok: 0500 pre-flight ready"
+expect "0500 pre-flight reports no account without a profile" "$(grep -o '"accounts_without_profile": [0-9]*' <<<"$pre5")" '"accounts_without_profile": 0'
 psql_f $M/20261222000500_public_identity.sql
-echo "ok: applied"
+echo "ok: 0500 applied"
+expect "0500 pre-flight now refuses (already applied)" "$(psql_q $S/release-02b-0500-preflight.sql | grep -o '"ready": [a-z]*')" '"ready": false'
 expect "pre-flight now refuses (already migrated)" "$(psql_q $S/release-02b-preflight.sql | grep -o '"ready": [a-z]*')" '"ready": false'
 
 step "5. Post-check"

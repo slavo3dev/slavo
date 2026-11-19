@@ -16,7 +16,7 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - Elapsed time is never proof of learning or completion.
 - Slavo.io is **independent of LearningWar**: no LearningWar branding, habit-challenge content or shared data.
 - **No AI-generated curriculum at runtime and no paid AI for planning.** The only runtime AI is the AI Mentor (`pages/api/answerByAi.ts`). All lesson content is written, reviewed and versioned in this repository.
-- **AI Mentor provider settings live in `lib/ai/mentor.server.ts`**: the model (`OPENAI_MODEL`, default `gpt-6-luna`, checked against `SUPPORTED_MODELS`), the output cap, reasoning effort, timeout and retries. Add a model only after checking its Chat Completions parameters. Log failures as error class and status only, never the question, answer, key or provider message ([19c](docs/slavo-3.0/19c-openai-sdk-upgrade-report.md)).
+- **AI Mentor provider settings live in `lib/ai/mentor.server.ts`**: the model (`OPENAI_MODEL`, default `gpt-6-luna`, checked against `SUPPORTED_MODELS`), the output cap, reasoning effort, per-attempt timeout, retries and the 50-second overall deadline that also bounds retry waits (`OVERALL_DEADLINE_MS`, inside the route's 60-second `maxDuration`). Add a model only after checking its Chat Completions parameters. Log failures as error class and status only, never the question, answer, key or provider message ([19c](docs/slavo-3.0/19c-openai-sdk-upgrade-report.md)).
 
 ## 2. Architecture boundaries
 
@@ -152,6 +152,7 @@ yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites
                    # the .env database lacks migrations 0200–0400; the smoke run's local-stack build covers it then
 yarn test:smoke    # Playwright: production build on port 3100 against the local Supabase stack
 yarn test:integration  # two-account auth, isolation and CSRF tests (local stack)
+# Opt-in, real OpenAI (fraction of a cent): SLAVO_LIVE_OPENAI=1 yarn test:integration tests/integration/mentor-live.spec.ts
 ```
 
 - Smoke and integration tests need the local stack running (`supabase start`) and a fresh database (`supabase db reset`). `scripts/test/local-app.mjs` builds and serves the app against it and refuses any non-local stack. They overwrite `.next`.

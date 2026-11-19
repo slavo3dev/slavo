@@ -29,6 +29,7 @@ Slavo.io 3.0 expands the product from an AI-and-coding learning community into a
 | 19 | [Phase 02B.2 readiness gate report](./19-phase-02b2-implementation-report.md) | Production inventory reconciliation, seven migration defects fixed, production security findings, the emergency lockdown, test evidence, the release plan and owner actions before persistence |
 | 19b | [Phase 02B.2: what we did, 21–22 Dec](./19b-production-release-report.md) | The full account: production reconciliation, the release applied on production (0200–0400 and backfill), author names (0500), test results, the live-site state and next steps |
 | 19c | [OpenAI SDK and model migration](./19c-openai-sdk-upgrade-report.md) | PR #185 review (automated, not merged), openai 7.81.0, `gpt-3.5-turbo` → `gpt-6-luna` with `OPENAI_MODEL`, limits, timeout, retries, safe logging, Node.js 24, tests and owner actions |
+| 19d | [Phase 02B.2 Part A: readiness review and release preparation](./19d-phase-02b2-part-a-readiness-report.md) | Remaining blockers, production as found (DB migrated, live code old), 0500 pre-flight, OpenAI overall deadline, `/mentor` crash fix, compatibility review, coordinated release, post-check results to fill in |
 
 ## How 3.0 relates to earlier work
 

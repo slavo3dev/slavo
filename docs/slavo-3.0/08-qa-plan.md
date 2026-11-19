@@ -130,7 +130,11 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - [x] Public reads fail loudly: a failed Porch or resources read stops the build or returns 503/500, never an empty page (`tests/unit/public-read.test.ts`, 02B.2).
 - [x] Inventory reconciled; 0200–0400, rollback and backup/restore pass on a production-faithful local schema (Postgres 15). There is no staging, by owner decision ([19](./19-phase-02b2-implementation-report.md)).
 - [x] Emergency lockdown rehearsed against production's current access, with everything the live site uses still working (`scripts/db/rehearse-lockdown-local.sh`).
-- [ ] Real OAuth, confirmation and recovery verified on production right after the approved release (checklist in [19 §6](./19-phase-02b2-implementation-report.md)).
+- [x] Migration 0500 pre-flight (`docs/slavo-3.0/sql/release-02b-0500-preflight.sql`, read-only) rehearsed at production's post-0400 state: ready, then refuses once applied (`scripts/db/rehearse-release-local.sh`, local).
+- [x] AI Mentor: request shape, model allow-list, safe logs (`tests/unit/ai-mentor.test.ts`); retry policy and the 50-second overall deadline on the real SDK with a fake `fetch` (`tests/unit/ai-mentor-deadline.test.ts`); `/mentor` signed out at 390 and 1440 px with no console errors (`tests/smoke/mentor.spec.ts`); signed in (`tests/integration/mentor-live.spec.ts`).
+- [x] AI Mentor through the app with a real OpenAI answer, opt-in only (`SLAVO_LIVE_OPENAI=1`, local stack, test learner; 2 passes on 22 Dec, [19d §5](./19d-phase-02b2-part-a-readiness-report.md#5-the-ai-mentor-through-the-app)).
+- [ ] Production post-check passes after the deploy ([runbook R1.2](./sql/release-02b-runbook.md#release-from-here-coordinated-deploy-part-a-review-22-dec); results in 19d §8).
+- [ ] Real OAuth, confirmation and recovery, Porch, Stripe and the AI Mentor verified on production right after the approved deploy (runbook R3.9, 14 checks).
 
 ### 4.2 Integration suite (Phase 02B.1)
 

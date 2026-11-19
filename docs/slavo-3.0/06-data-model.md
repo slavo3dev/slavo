@@ -127,7 +127,7 @@ Rules the schema enforces:
 
 | Table | 3.0 change |
 |---|---|
-| `profile` | None. Stays the billing/subscription record. |
+| `profile` | Stays the billing/subscription record. 0500 adds `username` (optional, unique, `^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$`) and `share_email` (default false), the only two columns a learner may change, on their own row. |
 | `porch` | Optional nullable `plan_id`, `reflection_id` for shared reflections. Add `user_id` (UUID) alongside `email`, backfilled, before ownership moves away from email. |
 | `porch-comments`, `comments` | Add `user_id` alongside `userInfo`; render `display_profiles` instead of email |
 | `user_activity` | `weekly_goal` becomes a default for `weekly_days` in onboarding; table kept |
@@ -135,6 +135,8 @@ Rules the schema enforces:
 | `notifications` | New `type`s: `task_reminder`, `milestone_due`, `plan_behind` (opt-in) |
 
 **Hardening status (Phase 02A).** [`20261221000200_legacy_security_hardening.sql`](../../supabase/migrations/20261221000200_legacy_security_hardening.sql) adds `user_id` alongside email on `porch`, comments, `sources`, `notifications` and `user_activity`; replaces `likes text[]` (emails) with `porch_likes` and `source_likes`; enables RLS on every legacy table, with per-column grants that publish display fields only; and adds `private.backfill_legacy_owners()`, which links a row only when its email matches exactly one account. It is tested against an **inferred** baseline on the local stack; production is not changed until the inventory is reconciled ([17 §2–3](./17-phase-02a-database-readiness-report.md)).
+
+**Public author names (Phase 02B.2, migration 0500, on production since 22 Dec).** [`20261222000500_public_identity.sql`](../../supabase/migrations/20261222000500_public_identity.sql) adds three read-only views, `porch_public`, `porch_comments_public` and `comments_public`. They publish each row's display fields plus `author_name` (the username, else the email before the @) and `author_email` (only when `share_email`). They run with owner rights to read `auth.users`; anon and authenticated may only `select`. The app reads the Porch and both comment lists only through them. Pre-flight: `docs/slavo-3.0/sql/release-02b-0500-preflight.sql`.
 
 ## 6. Row-level security
 

@@ -104,9 +104,9 @@ export const OpenAI: FC = () => {
       <div className="bg-white shadow-inner rounded px-6 pt-6 pb-6 w-full lg:max-w-full">
         <div className="mb-5 flex flex-col gap-4">
           <div>
-            <h2 className="text-3xl font-bold text-primary">
+            <h1 className="text-3xl font-bold text-primary">
               AI Mentor
-            </h2>
+            </h1>
             <p className="text-secondary mt-1">
               Choose a mode and ask about engineering, learning AI,
               or your career.

@@ -100,16 +100,19 @@ Delivered (see [18](./18-phase-02b1-implementation-report.md)):
 
 Blocked: the production inventory and staging. The code and migrations 0200–0400 must ship together.
 
-## Phase 02B.2 — Persistent learning engine ⛔ (stopped at the readiness gate)
+## Phase 02B.2 — Persistent learning engine ⛔ (Part A: awaiting the coordinated deploy)
 
-Part A ([19](./19-phase-02b2-implementation-report.md)):
+Part A ([19](./19-phase-02b2-implementation-report.md), [19b](./19b-production-release-report.md), [19d](./19d-phase-02b2-part-a-readiness-report.md)):
 - the production inventory was reconciled, finding seven migration defects, now fixed;
 - 0200–0400 were validated on a production-faithful Postgres 15 local schema, with no staging by owner decision;
-- the `like_count` regression now fails loudly.
+- the `like_count` regression now fails loudly;
+- the owner applied 0200–0400, the backfill and 0500 (author names) on production;
+- the AI Mentor moved to openai 7 and `gpt-6-luna` ([19c](./19c-openai-sdk-upgrade-report.md)), with a 50-second overall deadline;
+- `/mentor` no longer crashes.
 
-The inventory also showed that **production is exposed today**. An emergency lockdown, tested and safe for the live site, awaits approval. Part B (persistence, `/api/v1/me/*`) has **not** started.
+**Open, and urgent:** the live site still runs May's `main`, which the migrated database refuses (Stripe webhook, Porch). The coordinated deploy, post-check and live checks are in the [runbook](./sql/release-02b-runbook.md#release-from-here-coordinated-deploy-part-a-review-22-dec); results go in 19d §8. Part B (persistence, `/api/v1/me/*`) has **not** started.
 
-**Next:** run the lockdown, then the approved hardening release (0200–0400 with the `develop` code) and verify the auth flows on production; then Part B.
+**Next:** owner approval → deploy `develop` → post-check and live checks → Part B approval.
 
 ## Phase 1 — End-to-end slice (session preview)
 

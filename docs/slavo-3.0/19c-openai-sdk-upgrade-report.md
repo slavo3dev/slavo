@@ -10,11 +10,7 @@
 - **Logs:** failures record only the error class and HTTP status.
 - **Node.js 24** is now pinned in `package.json` (`engines`) and `.nvmrc`.
 - **Tests:** everything passes on this machine and the local stack: unit, smoke, integration, typecheck and lint.
-- **Not done (owner action):**
-  - The model's availability to our OpenAI project could not be checked.
-  - No real OpenAI request was made.
-
-  The reason: OpenAI rejects the `OPENAI_API_KEY` in the local `.env` (HTTP 401 `invalid_api_key`). See §6.
+- **Verified with OpenAI:** the owner replaced the local key that OpenAI had rejected (HTTP 401). With the new key, `gpt-6-luna` is available to the project, and one controlled real request with the route's exact parameters succeeded (§5).
 
 ## 1. PR #185 (outside contribution), closed
 
@@ -58,7 +54,7 @@ From OpenAI's model page and launch post (sources below):
 | `reasoning_effort` | – | `"low"` | Mentor answers are advice; lower effort is faster and cheaper than the `medium` default |
 | `messages` roles | `system`, `user` | unchanged | `system` is still accepted on Chat Completions |
 
-**Still to verify on a real request (§6):** that the API accepts these three parameters without a 400 error.
+**Confirmed on a real request (§5):** the API accepts these parameters.
 
 **`gpt-6-sol`:** allowed because it is the same family, launched together, but it has **not** been tried. To add any other model, check its parameters first.
 
@@ -66,12 +62,12 @@ From OpenAI's model page and launch post (sources below):
 
 - **Timeout:** 25 seconds per attempt. The SDK's default is 10 minutes.
 - **Retries:** at most one. The SDK retries only connection errors, 408, 409, 429 and 5xx, with backoff and honouring `Retry-After`. It never retries 400, 401, 403 or 404. A chat completion has no side effect besides cost, so one repeat is safe.
-- **Duration:** the worst case is two 25-second attempts plus backoff, which fits the route's 60-second `maxDuration`. A test checks this.
+- **Duration (corrected 22 Dec, [19d §4](./19d-phase-02b2-part-a-readiness-report.md#4-openai-overall-deadline)):** this report first said two 25-second attempts plus backoff fit the 60-second `maxDuration`. That was wrong. The SDK also honours a server `Retry-After` of up to 60 seconds, which makes the worst case about 110 seconds. The call now has an **overall deadline of 50 seconds**, which covers every attempt and every wait. Tests on the real SDK check it.
 - **Logs:** a failure is logged as `{ errorClass, status }` only. Provider messages are never logged, because OpenAI's 401 message quotes part of the key. The question, the answer and the key are never logged either. An unsupported `OPENAI_MODEL` logs a fixed line. Tests check all of this.
 
 ## 5. Test results
 
-All results come from this machine (Node 24.15.0) and the local Supabase stack, **not** production or Vercel. OpenAI is mocked in unit tests. No real OpenAI request was made.
+All results come from this machine (Node 24.15.0) and the local Supabase stack, **not** production or Vercel. OpenAI is mocked in unit tests. One real request was made with the local key (last row of the table).
 
 | Check | Result |
 |---|---|
@@ -80,11 +76,13 @@ All results come from this machine (Node 24.15.0) and the local Supabase stack, 
 | `yarn test` | 21 files, **256 passed** (was 247) |
 | `yarn test:smoke` | **102 passed**, including a production build on Node 24 |
 | `yarn test:integration` | **11 passed** |
-| Model listing with the `.env` key | **HTTP 401 `invalid_api_key`**: availability not verified |
+| `GET /v1/models/gpt-6-luna`, first `.env` key | HTTP 401 `invalid_api_key` (key replaced by the owner) |
+| `GET /v1/models/gpt-6-luna`, new key | **HTTP 200**: available to the project |
+| One real `POST /v1/chat/completions`: `gpt-6-luna`, `reasoning_effort: "low"`, `max_completion_tokens: 4000`, no `temperature`, `system` + `user`; one short test question, no learner data | **HTTP 200**, `finish_reason: stop`, 31 prompt + 22 completion tokens (0 reasoning). Only status and usage were inspected; the reply wasn't stored. |
 
 The new and updated mentor tests check:
 - request shape: model, `reasoning_effort`, `max_completion_tokens`, no `temperature`, no `max_tokens`;
-- client options: timeout and retries;
+- client options: timeout and retries (and, since 19d, the overall deadline);
 - answers: an empty answer, and the cut-short note;
 - failure logs: no key fragment, question or provider message;
 - `OPENAI_MODEL`: default, trimming, supported and unsupported values (the latter means no OpenAI call);
@@ -94,12 +92,8 @@ The new and updated mentor tests check:
 
 ## 6. Owner actions
 
-1. **Fix the OpenAI key.** The `OPENAI_API_KEY` in the local `.env` is rejected (401). Create a key in the OpenAI project that will pay for the mentor, and put it in `.env` and in Vercel (Production and Preview). The Vercel key may differ from the local one; check that it is still valid too.
-2. **Verify the model and make one controlled request.** Once the key works, Claude can:
-   - list models to confirm `gpt-6-luna` is available to the project;
-   - send one short question through the local app (`yarn dev:local`, local stack, a local test account).
-
-   This confirms the parameters in §3 are accepted. Its cost is a fraction of a cent.
+1. **Vercel key:** check that `OPENAI_API_KEY` on Vercel (Production and Preview) is a valid key from the same project. The local key was invalid until 22 Dec, so the Vercel one may be too.
+2. **Try the mentor** once in the app, signed in, with a longer question, to see the answer quality at `low` effort.
 3. **Vercel settings:**
    - Set `OPENAI_MODEL=gpt-6-luna`. It is optional; blank means the same.
    - Set Project Settings → Build and Deployment → Node.js Version to 24.x. `engines` in `package.json` overrides it anyway.
@@ -110,7 +104,7 @@ The new and updated mentor tests check:
 
 ## 7. Limitations
 
-- Model availability and parameter acceptance are documented but not yet confirmed against our project (§6).
+- Checked against OpenAI with the local key only. Vercel's key and the mentor on the hosted site are not checked yet.
 - The answer quality and length of `gpt-6-luna` at `low` effort haven't been reviewed. Raise `REASONING_EFFORT` or `MAX_COMPLETION_TOKENS` in one place if answers are too thin or are cut short.
 - A real OpenAI outage still gives the learner the polite message, after up to one retry.
 

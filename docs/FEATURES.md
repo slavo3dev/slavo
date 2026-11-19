@@ -232,7 +232,7 @@ All activity data comes from Porch post dates (`GET /api/getUserActivity`).
 
 A 24/7 AI mentor, available from the user menu.
 
-- **Signed out:** a landing section ("The AI Mentor is available 24/7!") with an animated typing effect showing example topics and a **Log in to use the AI Mentor** button.
+- **Signed out:** a landing section ("The AI Mentor is available 24/7!") listing three example topics and a **Log in to use the AI Mentor** button. (The animated typing effect was removed in 02B.2: its package renders React 16 elements and crashed the page under React 19.)
 - **Signed in:** a chat-style question box with a persona selector. Answers are rendered as Markdown with a loading state and error messages.
 
 ### Personas
@@ -243,7 +243,7 @@ A 24/7 AI mentor, available from the user menu.
 | **AI Mentor** (internal id `ari`; repositioned in Phase 01C) | Professional AI learning and career mentor | What to learn next, study planning, prompting, verifying AI output, safe use of confidential data, AI in your role and career | Concrete next steps sized to the learner's time; points to Slavo.io tracks without inventing content or links; no medical, psychological, legal or financial advice |
 | **Mimi** | Tech career coach | Role switching, senior/staff leveling, resumes, portfolios, interviews, salary negotiation | 30/60/90-day roadmap, resume/portfolio examples |
 
-Runs on OpenAI `gpt-6-luna` (set by the server-only `OPENAI_MODEL`; only models whose parameters were checked are accepted, see `lib/ai/mentor.server.ts`) through the openai SDK 7. As a reasoning model it gets no temperature, `reasoning_effort: "low"` and `max_completion_tokens: 4000`; each request has a 25-second timeout and at most one retry (connection errors, 408, 409, 429, 5xx only), within a 60-second route limit. An answer cut off at the cap says so. Empty questions, an unsupported model setting and API failures return friendly messages; failures are logged as error class and HTTP status only, never the key, the question, the answer or the provider's message. Rate limited to 5 questions a minute and 30 an hour per client, using the shared rate-limit store (Redis when configured; see [14 §3.6](./slavo-3.0/14-phase-01c-implementation-report.md#36-shared-rate-limit-store-libsecurityratelimitstorets)).
+Runs on OpenAI `gpt-6-luna` (set by the server-only `OPENAI_MODEL`; only models whose parameters were checked are accepted, see `lib/ai/mentor.server.ts`) through the openai SDK 7. As a reasoning model it gets no temperature, `reasoning_effort: "low"` and `max_completion_tokens: 4000`; each attempt has a 25-second timeout, with at most one retry (connection errors, 408, 409, 429, 5xx only), and the whole call, retry waits included, stops at a 50-second overall deadline within the 60-second route limit. An answer cut off at the cap says so. Empty questions, an unsupported model setting and API failures return friendly messages; failures are logged as error class and HTTP status only, never the key, the question, the answer or the provider's message. Rate limited to 5 questions a minute and 30 an hour per client, using the shared rate-limit store (Redis when configured; see [14 §3.6](./slavo-3.0/14-phase-01c-implementation-report.md#36-shared-rate-limit-store-libsecurityratelimitstorets)).
 
 ---
 

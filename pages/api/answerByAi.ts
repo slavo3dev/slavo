@@ -7,10 +7,11 @@ import {
   REASONING_EFFORT,
   mentorClientOptions,
   mentorFailureLog,
+  mentorRequestOptions,
   resolveMentorConfig,
 } from "lib/ai/mentor.server";
 
-// Two attempts of 25 s plus backoff (lib/ai/mentor.server.ts). Vercel reads this per route.
+// The OpenAI call stops at 50 s, retries and waits included (lib/ai/mentor.server.ts). Vercel reads this per route.
 export const config = { maxDuration: 60 };
 
 const MAX_QUESTION_LENGTH = 4000;
@@ -139,7 +140,7 @@ export default async function handler(
           ].join("\n"),
         },
       ],
-    });
+    }, mentorRequestOptions());
 
     // v4 and later return the completion itself, not an HTTP response wrapper (`.data`).
     const choice = response.choices[0];
