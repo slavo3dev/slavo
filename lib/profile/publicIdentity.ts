@@ -1,7 +1,8 @@
 /**
- * How a learner appears on the Porch and in comments (migration 0500, owner decision
- * 2026-12-22): their username; without one, the part of their email before the @; and their
- * full email only if they choose to share it. Pure functions, shared by the API and the page.
+ * How a learner appears on the Porch and in comments (migrations 0500 and 0600): their
+ * username, or "Community learner" without one; and their full email only if they choose to
+ * share it. No part of an email is shown otherwise (0600 removed the email-name fallback).
+ * Pure functions, shared by the API and the page.
  */
 
 /** Lower-case letters, digits, dot, dash and underscore; 3–30 characters; starts and ends with a letter or digit. */
@@ -20,15 +21,16 @@ export function parseUsername(value: unknown): string | null | undefined {
   return USERNAME_PATTERN.test(name) ? name : undefined;
 }
 
-/** The name shown when a learner has no username: the part of their email before the @. */
-export function emailName(email: string | null | undefined): string | null {
-  const local = (email ?? "").split("@")[0]?.trim();
-  return local ? local : null;
-}
-
 export interface PublicIdentity {
   username: string | null;
   shareEmail: boolean;
-  /** What posts show now: the username, else the email name. */
-  displayName: string | null;
+  /** What posts show now: the username, else "Community learner". */
+  displayName: string;
+}
+
+/** Shown for authors without a username, and for rows without an account. */
+export const ANONYMOUS_AUTHOR = "Community learner";
+
+export function displayNameFor(username: string | null | undefined): string {
+  return username ? username : ANONYMOUS_AUTHOR;
 }

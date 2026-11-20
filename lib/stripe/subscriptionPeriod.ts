@@ -31,3 +31,11 @@ export function grantsAccess(status: Stripe.Subscription.Status): boolean {
 export function isAuthorizedCron(authorization: string | undefined, secret: string | undefined): boolean {
   return !!secret && secret.length >= 16 && authorization === `Bearer ${secret}`;
 }
+
+/**
+ * The expiry job runs only when explicitly switched on (SUBSCRIPTION_EXPIRY_ENABLED=true).
+ * It stays off until `invoice.paid` renewals are verified on production.
+ */
+export function isExpiryJobEnabled(flag: string | undefined): boolean {
+  return flag === "true";
+}

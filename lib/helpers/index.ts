@@ -1,9 +1,12 @@
 
 
+// Formatted in UTC: the server renders in UTC (Vercel), so the browser must too, or React
+// reports a hydration mismatch (error 418) and date-only post dates show the day before.
 export const formattedDate = (data: any) => new Date( data ).toLocaleDateString( "en-US", {
 	day: "numeric",
 	month: "long",
-	year: "numeric"
+	year: "numeric",
+	timeZone: "UTC"
 } );
 
 

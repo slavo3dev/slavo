@@ -104,7 +104,7 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
   - the local stack runs Postgres 15, like production. Production has no CLI migration history, so approved production changes are applied in the SQL editor, after a backup, with the rollbacks ready;
   - a production change that can't wait for a release goes in `docs/slavo-3.0/sql/` with an undo file and a local rehearsal script (see `emergency-lockdown-1.sql` and `scripts/db/rehearse-lockdown-local.sh`);
   - run `yarn test:db` on a fresh database and `scripts/db/rehearse-local.sh` after a schema change. Say which environment the results come from; a local pass is not a staging pass ([17](docs/slavo-3.0/17-phase-02a-database-readiness-report.md)).
-- **The subscription expiry job stays off** until Stripe renewal handling (`invoice.paid`) and existing subscription dates are verified.
+- **The subscription expiry job stays off** until Stripe renewal handling (`invoice.paid`) and existing subscription dates are verified on production. It does nothing unless `SUBSCRIPTION_EXPIRY_ENABLED=true`, and nothing schedules it; turning it on needs the owner's approval.
 - **No production deployment** and no commit or push unless the owner asks.
 
 ## 5. Web and mobile content-sharing rules

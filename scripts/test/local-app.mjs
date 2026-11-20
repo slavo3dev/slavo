@@ -35,6 +35,8 @@ const env = {
   NEXT_PUBLIC_SUPPABASE_KEY: stack.ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: stack.SERVICE_ROLE_KEY,
   NEXT_PUBLIC_BASE_URL: `http://localhost:${PORT}`,
+  // Vercel's servers run in UTC; so does the local server, so time-zone bugs show up in tests.
+  TZ: "UTC",
 };
 
 const run = (args) =>

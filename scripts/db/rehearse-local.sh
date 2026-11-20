@@ -31,7 +31,9 @@ psql_c "select * from private.backfill_legacy_owners()" > /dev/null
 LINKED=$(psql_c "select count(*) from public.porch where user_id is not null")
 AFTER_SUITE=$(psql_c "$LEGACY_COUNTS")
 
-step "3. Roll back public identity, the auth integration and the learning foundation"
+step "3. Roll back stabilization, public identity, the auth integration and the learning foundation"
+psql_f supabase/rollback/20261223000600_stabilization.down.sql
+expect "deletion triggers removed" "$(psql_c "select count(*) from pg_trigger where tgname in ('slavo_scrub_deleted_account','profile_archive_billing')")" "0"
 psql_f supabase/rollback/20261222000500_public_identity.down.sql
 expect "public author views removed" "$(psql_c "select count(*) from pg_views where schemaname = 'public' and viewname in ('porch_public','porch_comments_public','comments_public')")" "0"
 psql_f supabase/rollback/20261221000400_auth_integration.down.sql
@@ -58,6 +60,7 @@ expect "email hidden from anon again" "$(psql_c "select has_column_privilege('an
 expect "RLS on again on profile" "$(psql_c "select relrowsecurity from pg_class where oid = 'public.profile'::regclass")" "t"
 expect "legacy permissive policies gone again" "$(psql_c "select count(*) from pg_policies where schemaname = 'public' and policyname like 'Enable %'")" "0"
 expect "public author views back, read-only for anon" "$(psql_c "select has_table_privilege('anon', 'public.porch_public', 'SELECT')||','||has_table_privilege('anon', 'public.porch_public', 'UPDATE')")" "true,false"
+expect "deletion triggers and profile cascade back" "$(psql_c "select (select count(*) from pg_trigger where tgname in ('slavo_scrub_deleted_account','profile_archive_billing'))||','||(select confdeltype::text from pg_constraint where conrelid = 'public.profile'::regclass and conname = 'profile_id_fkey')")" "2,c"
 expect "learning tables back" "$(psql_c "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('learning_plans','scheduled_sessions','completion_events')")" "3"
 expect "backfilled owners kept" "$(psql_c "select count(*) from public.porch where user_id is not null")" "$LINKED"
 expect "legacy rows untouched" "$(psql_c "$LEGACY_COUNTS")" "$AFTER_SUITE"

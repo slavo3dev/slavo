@@ -100,7 +100,7 @@ Delivered (see [18](./18-phase-02b1-implementation-report.md)):
 
 Blocked: the production inventory and staging. The code and migrations 0200–0400 must ship together.
 
-## Phase 02B.2 — Persistent learning engine ⛔ (Part A: awaiting the coordinated deploy)
+## Phase 02B.2 — Persistent learning engine ⛔ (Part A: released; production acceptance open)
 
 Part A ([19](./19-phase-02b2-implementation-report.md), [19b](./19b-production-release-report.md), [19d](./19d-phase-02b2-part-a-readiness-report.md)):
 - the production inventory was reconciled, finding seven migration defects, now fixed;
@@ -110,9 +110,17 @@ Part A ([19](./19-phase-02b2-implementation-report.md), [19b](./19b-production-r
 - the AI Mentor moved to openai 7 and `gpt-6-luna` ([19c](./19c-openai-sdk-upgrade-report.md)), with a 50-second overall deadline;
 - `/mentor` no longer crashes.
 
-**Open, and urgent:** the live site still runs May's `main`, which the migrated database refuses (Stripe webhook, Porch). The coordinated deploy, post-check and live checks are in the [runbook](./sql/release-02b-runbook.md#release-from-here-coordinated-deploy-part-a-review-22-dec); results go in 19d §8. Part B (persistence, `/api/v1/me/*`) has **not** started.
+**Released 22 Dec** as `RC/3.0.0` (#186). **Final stabilization, 23 Dec** ([19e](./19e-phase-02b2-final-stabilization-report.md)):
+- an order-safe Stripe webhook, verified in Stripe test mode;
+- the expiry job behind an explicit flag;
+- migration 0600 (username-only author names, account deletion with a billing archive), not yet on production;
+- the `API_ROUTE_SECRET` audit and removal plan;
+- the date hydration fix;
+- the production acceptance checklist ([19f](./19f-production-acceptance-checklist.md)).
 
-**Next:** owner approval → deploy `develop` → post-check and live checks → Part B approval.
+Part B (persistence, `/api/v1/me/*`) has **not** started.
+
+**Next:** the owner works through [runbook S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production) and 19f. Part A then passes, and Part B needs the owner's approval.
 
 ## Phase 1 — End-to-end slice (session preview)
 

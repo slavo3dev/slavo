@@ -133,6 +133,11 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - [x] Migration 0500 pre-flight (`docs/slavo-3.0/sql/release-02b-0500-preflight.sql`, read-only) rehearsed at production's post-0400 state: ready, then refuses once applied (`scripts/db/rehearse-release-local.sh`, local).
 - [x] AI Mentor: request shape, model allow-list, safe logs (`tests/unit/ai-mentor.test.ts`); retry policy and the 50-second overall deadline on the real SDK with a fake `fetch` (`tests/unit/ai-mentor-deadline.test.ts`); `/mentor` signed out at 390 and 1440 px with no console errors (`tests/smoke/mentor.spec.ts`); signed in (`tests/integration/mentor-live.spec.ts`).
 - [x] AI Mentor through the app with a real OpenAI answer, opt-in only (`SLAVO_LIVE_OPENAI=1`, local stack, test learner; 2 passes on 22 Dec, [19d §5](./19d-phase-02b2-part-a-readiness-report.md#5-the-ai-mentor-through-the-app)).
+- [x] Stripe webhook: signature, idempotency, out-of-order delivery, renewals and cancellations (`tests/unit/stripe-webhook.test.ts`); end to end in Stripe **test mode** with a test clock: checkout, renewal, duplicates, a bad signature, cancellation, a late `invoice.paid` (`tests/integration/stripe-test-mode.spec.ts`, opt-in `SLAVO_STRIPE_TEST=1`, refuses a live key).
+- [x] Expiry job off unless `SUBSCRIPTION_EXPIRY_ENABLED=true`, and not scheduled (`tests/unit/stripe-webhook.test.ts`).
+- [x] Migration 0600: username-only author views; account deletion refused while a subscription is live, then profile cascade, billing archive, community content unlinked, email copies removed (`yarn test:db`); pre-flight, apply, post-check, deletion, rollback and re-apply at production's state (`scripts/db/rehearse-release-local.sh`).
+- [x] Server-rendered pages hydrate in other time zones and locales (`tests/smoke/hydration.spec.ts`; the local server runs in UTC like Vercel).
+- [ ] Production acceptance ([19f](./19f-production-acceptance-checklist.md)).
 - [ ] Production post-check passes after the deploy ([runbook R1.2](./sql/release-02b-runbook.md#release-from-here-coordinated-deploy-part-a-review-22-dec); results in 19d §8).
 - [ ] Real OAuth, confirmation and recovery, Porch, Stripe and the AI Mentor verified on production right after the approved deploy (runbook R3.9, 14 checks).
 

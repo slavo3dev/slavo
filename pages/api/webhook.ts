@@ -3,7 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import supabaseAdmin from "@/lib/supabase/supabaseAdmin";
-import { grantsAccess, invoiceSubscriptionId, periodEndIso } from "@/lib/stripe/subscriptionPeriod";
+import { handleStripeEvent, type BillingProfile, type WebhookDeps } from "@/lib/stripe/webhookSync";
 
 export const config = {
   api: {
@@ -12,147 +12,66 @@ export const config = {
 };
 
 /**
- * Stripe webhook. Every event is signature-verified. Profile writes use the
- * server-only service role, so they don't depend on the public key being
- * allowed to update `profile`.
- *
- * Renewal fix (Phase 01A): `invoice.paid` now extends `interval` to the new
- * period end. Before, `interval` was only set at checkout, so the expiry cron
- * switched paying subscribers off after their first period.
+ * Stripe webhook. Every event is signature-verified against STRIPE_WEBHOOK_SECRET; an unsigned
+ * or tampered request gets 400 and changes nothing. Profile writes use the server-only service
+ * role. The logic (lib/stripe/webhookSync.ts) re-reads each subscription from Stripe, so
+ * duplicate, late and out-of-order deliveries are safe to process and to resend.
+ * Logs carry the event type and outcome only: no ids, emails or amounts.
  */
-async function profileIdForCustomer(customerId: string): Promise<string | null> {
-  const { data, error } = await supabaseAdmin.from("profile").select("id").eq("stripe_customer", customerId).maybeSingle();
-  if (error) console.error("Profile lookup failed:", error.message);
-  return data?.id ?? null;
-}
+const BILLING_COLUMNS = "id, subscription_id, is_subscribed, interval";
 
-const customerIdOf = (customer: string | Stripe.Customer | Stripe.DeletedCustomer | null) =>
-  !customer ? null : typeof customer === "string" ? customer : customer.id;
+const deps: WebhookDeps = {
+  retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
+  async profileById(id) {
+    const { data, error } = await supabaseAdmin.from("profile").select(BILLING_COLUMNS).eq("id", id).maybeSingle();
+    if (error) throw new Error(`profile lookup failed (${error.code})`);
+    return (data as BillingProfile | null) ?? null;
+  },
+  async profileByCustomer(customerId) {
+    const { data, error } = await supabaseAdmin.from("profile").select(BILLING_COLUMNS).eq("stripe_customer", customerId).limit(2);
+    if (error) throw new Error(`profile lookup failed (${error.code})`);
+    if ((data?.length ?? 0) > 1) throw new Error("more than one profile for a Stripe customer");
+    return (data?.[0] as BillingProfile | undefined) ?? null;
+  },
+  async updateProfile(id, patch) {
+    const { error } = await supabaseAdmin.from("profile").update(patch).eq("id", id);
+    if (error) throw new Error(`profile update failed (${error.code})`);
+  },
+};
 
 const webhookHandler = async (req: NextApiRequest, res: NextApiResponse) => {
-  if (req.method !== "POST") return res.status(405).end("Method Not Allowed");
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).end("Method Not Allowed");
+  }
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) {
+    // Not 400: Stripe should keep retrying until the deployment is configured.
+    console.error("Stripe webhook: STRIPE_WEBHOOK_SECRET is not configured");
+    return res.status(500).end("Webhook not configured");
+  }
 
-  const buf = await buffer(req);
-  const sig = req.headers["stripe-signature"] as string;
-
+  const signature = req.headers["stripe-signature"];
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(buf.toString(), sig, process.env.STRIPE_WEBHOOK_SECRET!);
+    const body = await buffer(req);
+    event = stripe.webhooks.constructEvent(body, typeof signature === "string" ? signature : "", secret);
+  } catch {
+    console.error("Stripe webhook: signature verification failed");
+    return res.status(400).end("Webhook signature verification failed");
+  }
+
+  try {
+    const outcome = await handleStripeEvent(event, deps);
+    if (outcome.status !== 200) console.error(`Stripe webhook ${event.type}: ${outcome.result}`);
+    return res.status(outcome.status).end(outcome.status === 200 ? "ok" : outcome.result);
   } catch (err) {
-    console.error("Webhook signature verification failed:", (err as Error).message);
-    return res.status(400).send("Webhook signature verification failed");
+    // Stripe retries non-2xx answers, with backoff, for up to three days.
+    // Our own errors carry only a fixed text and a database code; Stripe's may quote ids.
+    const message = err instanceof Error && /^(profile|more than one)/.test(err.message) ? err.message : (err as Error)?.name;
+    console.error(`Stripe webhook ${event.type} failed: ${message}`);
+    return res.status(500).end("Webhook processing failed");
   }
-
-  switch (event.type) {
-    case "checkout.session.completed": {
-      const session = event.data.object as Stripe.Checkout.Session;
-      const userId = session.metadata?.userId || session.client_reference_id;
-      if (!userId) {
-        console.error("Checkout session without a user id:", session.id);
-        return res.status(400).send("Missing userId");
-      }
-
-      const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id ?? null;
-      let interval: string | null = "unlimited"; // one-time payment
-      if (subscriptionId) {
-        try {
-          interval = periodEndIso(await stripe.subscriptions.retrieve(subscriptionId));
-        } catch (err) {
-          console.error("Failed to read subscription period:", (err as Error).message);
-          interval = null;
-        }
-      }
-
-      const { error } = await supabaseAdmin
-        .from("profile")
-        .update({ is_subscribed: true, stripe_customer: customerIdOf(session.customer), subscription_id: subscriptionId, interval })
-        .eq("id", userId);
-      if (error) {
-        console.error("Profile update failed:", error.message);
-        return res.status(500).send("Profile update failed");
-      }
-      break;
-    }
-
-    case "invoice.paid": {
-      const invoice = event.data.object as Stripe.Invoice;
-      const subscriptionId = invoiceSubscriptionId(invoice);
-      const customerId = customerIdOf(invoice.customer);
-      if (!subscriptionId || !customerId) break; // not a subscription invoice
-
-      const profileId = await profileIdForCustomer(customerId);
-      if (!profileId) {
-        console.error("No profile for Stripe customer on invoice.paid");
-        return res.status(404).end();
-      }
-
-      const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-      const { error } = await supabaseAdmin
-        .from("profile")
-        .update({ is_subscribed: true, subscription_id: subscriptionId, interval: periodEndIso(subscription) })
-        .eq("id", profileId);
-      if (error) {
-        console.error("Renewal update failed:", error.message);
-        return res.status(500).send("Update failed");
-      }
-      break;
-    }
-
-    case "invoice.payment_failed": {
-      // Stripe retries failed renewals. Access is kept until the paid period
-      // ends (`interval`); the subscription ending or the expiry cron removes it.
-      console.warn("Invoice payment failed; access stays until the paid period ends.");
-      break;
-    }
-
-    case "customer.subscription.deleted": {
-      const subscription = event.data.object as Stripe.Subscription;
-      const customerId = customerIdOf(subscription.customer);
-      const profileId = customerId ? await profileIdForCustomer(customerId) : null;
-      if (!profileId) {
-        console.error("No profile for Stripe customer on subscription.deleted");
-        return res.status(404).end();
-      }
-      const { error } = await supabaseAdmin
-        .from("profile")
-        .update({ is_subscribed: false, subscription_id: null, interval: null })
-        .eq("id", profileId);
-      if (error) {
-        console.error("Deactivation failed:", error.message);
-        return res.status(500).send("Update failed");
-      }
-      break;
-    }
-
-    case "customer.subscription.updated": {
-      const subscription = event.data.object as Stripe.Subscription;
-      const customerId = customerIdOf(subscription.customer);
-      const profileId = customerId ? await profileIdForCustomer(customerId) : null;
-      if (!profileId) {
-        console.error("No profile for Stripe customer on subscription.updated");
-        return res.status(404).end();
-      }
-      const periodEnd = periodEndIso(subscription);
-      const { error } = await supabaseAdmin
-        .from("profile")
-        .update({
-          cancel_at: subscription.cancel_at ? new Date(subscription.cancel_at * 1000) : null,
-          cancel_at_period_end: subscription.cancel_at_period_end,
-          ...(grantsAccess(subscription.status) && periodEnd ? { interval: periodEnd } : {}),
-        })
-        .eq("id", profileId);
-      if (error) {
-        console.error("Subscription update failed:", error.message);
-        return res.status(500).send("Update failed");
-      }
-      break;
-    }
-
-    default:
-      break;
-  }
-
-  return res.status(200).end();
 };
 
 export default webhookHandler;

@@ -29,10 +29,11 @@ const formatDate = (value: string) => {
 
   if (Number.isNaN(date.getTime())) return "";
 
-  return `${(date.getMonth() + 1).toString().padStart(2, "0")}-${date
-    .getDate()
+  // UTC, like the server render, so the static HTML and the browser agree (React error 418).
+  return `${(date.getUTCMonth() + 1).toString().padStart(2, "0")}-${date
+    .getUTCDate()
     .toString()
-    .padStart(2, "0")}-${date.getFullYear()}`;
+    .padStart(2, "0")}-${date.getUTCFullYear()}`;
 };
 
 const relativeDate = (value: string, now: number | null) => {

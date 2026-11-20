@@ -138,13 +138,16 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
 
 /* helpers */
 
+// A fixed locale and UTC (labelled), as the server renders, so the browser agrees (React error 418).
 function formatDate(d: Date) {
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString("en-US", {
     year: "numeric",
     month: "short",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short",
   });
 }
 
