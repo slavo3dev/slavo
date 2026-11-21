@@ -115,6 +115,20 @@ Rules the schema enforces:
 - `issue_session(...)`: idempotent per revision and date; only inside an active plan's current revision; stores answer keys and refuses a changed key without a lesson version bump;
 - both functions are executable by `service_role` only, and `service_role` loses insert, update, delete and truncate on all 14 learning tables.
 
+### 3.4 Mastery records (Phase 02B.2 Part B design, migration 0700; not written)
+
+Designed in [20 §14](./20-mastery-learning-design.md#14-data-model-migration-0700-design-local-stack-first). Additive, RLS on, owner-stamped, rollback provided:
+
+| Object | Purpose | Learner can |
+|---|---|---|
+| `private.lesson_check_keys.purpose` | `practice` or `recall` keys | nothing |
+| `recall_results` | Append-only recall answers, graded by `submit_recall` | read |
+| `skill_mastery` | Append-only; source `placement`, `demonstrated`, `test_out` or `reviewed`; written only by `evaluate_mastery` (inside `complete_session`) and the issuer | read |
+| `journal_entries` | Practical evidence: text, code, `https` link, four-part explanation; attachments in 02B.3 | read, insert, edit while the session is open |
+| `review_schedules` + `step`, `outcome`, `next_id` | The adaptive 1/3/7/14/30 ladder | read |
+
+Mastery is never removed. A missed review changes only review state (*refresh due*).
+
 ## 4. How the signals map
 
 | Signal | Source tables | Never derived from |

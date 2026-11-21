@@ -145,6 +145,20 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 
 `yarn test:integration` ([`tests/integration/auth.spec.ts`](../../tests/integration/auth.spec.ts), 10 tests) and `yarn test:smoke` run a production build against the **local stack** on port 3100 (`scripts/test/local-app.mjs`, which refuses a non-local stack). Run `supabase db reset` first. It covers two accounts in two browsers: cookie sign-in, the legacy session move, isolation of posts, comments, likes, notifications and activity, the direct REST API, CSRF, credential rejection, sign-out isolation, proxy refresh, recovery and sign-up links (single use) and callback errors. **Report database results only for the environment they ran on**; a local pass is not a staging or production pass.
 
+### 4.3 Mastery-based progression (planned for Part B; [20 §17](./20-mastery-learning-design.md#17-testing-plan))
+
+- [ ] `composeDay` determinism over random synthetic records
+- [ ] Capacity: required minutes ≤ session and ≤ 45; recall ≤ its budget; overflow reviews roll forward, never dropped
+- [ ] Recall first; no previous-lesson recall in the first session; remediation before new work
+- [ ] No issued task with an unmet hard prerequisite; parallel branches keep moving
+- [ ] Safety skills never credited by placement alone; their reviews never deferred past the next session
+- [ ] Missed-day gaps (1, 7, 30 days) give a valid session with no backlog beyond the recall budget
+- [ ] Monotonic: completion and mastery never removed; a failed review changes review state only
+- [ ] Review ladder steps, graduation after 30 days, safety maintenance; the §7 simulation as a regression test
+- [ ] Database: only definer functions write recall, mastery and review steps; revealed answers never count toward mastery; cross-account refused as not found; `clientEventId` replays idempotent; non-`https` links and oversized fields refused
+- [ ] Integration: two accounts, recall → failed mastery → remediation → pass → unlock; web and bearer clients get the same `today`
+- [ ] Smoke at 390 and 1440 px: recall step, Explain step, journal, Progress with four separate signals, locked-skill reason
+
 ## 5. End-to-end persona journeys
 
 Each journey runs on desktop and mobile viewports.

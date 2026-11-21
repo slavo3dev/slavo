@@ -134,6 +134,8 @@ All steps are deterministic. The same inputs and versions always produce the sam
 
 Retention is separate from completion (2.0 methodology). For each skill placed `learn` or `review`, schedule review tasks at **+2 days, +7 days, +21 days and +60 days** after its practice task, if they fall within the plan. Reviews are short (5–10 min) active-recall prompts. They use the 2.0 `ReviewSchedule` contract.
 
+**Proposed for Phase 02B.2 Part B (not built; [20 §7](./20-mastery-learning-design.md#7-spaced-repetition-the-evaluation)):** new microlearning plans stop placing reviews at generation time and reserve a recall slot each study day instead. A pure progression layer fills it from the learner's verified record: the last completed lesson first, then due reviews on a **1, 3, 7, 14, 30-day** ladder, which moves up one step on a recalled review and down one step on a missed one. Simulated on AI From Zero plans, the new ladder keeps 76 of 80 reviews inside the 3-month track (against 52–54 of 64 today). Legacy minutes-per-day plans keep +2, +7, +21 and +60.
+
 ## 6. Fitting the plan to time
 
 | Situation | Engine behavior | Learner sees |
@@ -192,6 +194,16 @@ Progress signals, never merged:
 - **Completion:** tasks and milestones done.
 - **Consistency:** adherence (Challenge Engine definition) and active days. The existing Porch-based streak becomes one input.
 - **Proficiency:** milestone-assessment and exercise criteria met, per skill.
+
+## 8a. Roadmap and progression (designed, not built)
+
+[20 §4](./20-mastery-learning-design.md#4-architecture-roadmap-and-progression): the engine stays the **roadmap**: order, prerequisites, safety topics, months, milestones, projects and the PDF. A new pure module, `lib/learning/progression/`, composes each day from *roadmap + verified learner record + date*:
+
+1. recall (budgeted);
+2. remediation for a skill not yet demonstrated;
+3. the next roadmap tasks whose hard prerequisites are demonstrated or credited.
+
+New material moves later when needed, never recall or safety topics. Same inputs, same session; the issued session is stored and never changes afterwards. When a learner falls behind the roadmap, the plan says so and offers re-planning (§9); it never re-plans by itself.
 
 ## 9. Regeneration and adaptation
 

@@ -135,6 +135,8 @@ Rules for every `/api/v1/me/*` route:
 
 ## 5. Review scheduling
 
+**Proposed for Part B** ([20 §7](./20-mastery-learning-design.md#7-spaced-repetition-the-evaluation), [20 §13](./20-mastery-learning-design.md#13-react-native-compatibility)): new plans use a 1, 3, 7, 14, 30-day ladder that moves up on a recalled review and down on a missed one; recall opens each session; new blocks (`recall_check`, `explanation`, `evidence`) and sync kinds stay in the shared shapes. The rules below hold until then.
+
 Each lesson has `review.offsets` (default `[2, 7, 21, 60]` days).
 
 - **Today, in the preview:** the engine schedules reviews into the plan as `review` tasks. In the session they become flashcards, or a `self_recall` block when the skill is still an outline.

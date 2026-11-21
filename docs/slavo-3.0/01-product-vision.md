@@ -154,6 +154,16 @@ Rules:
 
 See [15](./15-mobile-and-microlearning-architecture.md) and [16](./16-phase-01d-implementation-report.md).
 
+### 5.2 Mastery-based progression (designed for Phase 02B.2 Part B and 02B.3; not built)
+
+The method grows into **Recall → Learn → Practice → Explain → Reflect → Review → Progress** ([20](./20-mastery-learning-design.md)):
+
+- Every session after the first opens with retrieval practice on the last completed lesson and any reviews due, inside the same 12-, 24- or 45-minute session.
+- Every lesson ends with a practical activity, tied to the learner's work where possible, and a short explanation: what they did, how it works, what problem it solves and what they learned. Both go into a private learning journal.
+- Content that depends on a skill unlocks when the learner has **demonstrated** it: server-graded checks right first time, plus their own evidence. When they haven't yet, they get corrective explanations, focused practice and another try with new questions, as often as they need.
+- Completion, recall, practical evidence and demonstrated mastery are four separate signals. Earned progress is never taken away; forgetting only brings a review forward.
+- No AI decides a score. Gamification (goal-based XP, milestone achievements) comes after this cycle works.
+
 ## 6. Principles
 
 Carried from 2.0, plus new ones for 3.0:

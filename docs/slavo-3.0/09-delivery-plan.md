@@ -118,9 +118,29 @@ Part A ([19](./19-phase-02b2-implementation-report.md), [19b](./19b-production-r
 - the date hydration fix;
 - the production acceptance checklist ([19f](./19f-production-acceptance-checklist.md)).
 
-Part B (persistence, `/api/v1/me/*`) has **not** started.
+Part B (persistence, `/api/v1/me/*`) has **not** started. Migration 0600 was applied and the stabilization deployed on 23 Dec. Part B's scope now includes mastery-based progression (below).
 
 **Next:** the owner works through [runbook S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production) and 19f. Part A then passes, and Part B needs the owner's approval.
+
+### Phase 02B.2 Part B — Persistence and mastery-based progression (proposed; awaits approval)
+
+Design and plan: [20](./20-mastery-learning-design.md). Launch scope, AI From Zero only, behind `LEARNING_PERSISTENCE_ENABLED` (off until you approve):
+
+| Step | Work |
+|---|---|
+| B0 | Part A accepted (19f); design 20 approved |
+| B1 | v1 persistence routes (plan, today, checks, evidence, reflection, complete) |
+| B2 | Content: about 64 recall questions, explanation prompts, evidence kinds (preview, then owner review) |
+| B3 | Progression layer: recall first, recall budget, first-lesson exemption, 1/3/7/14/30 ladder |
+| B4 | Migration 0700 (recall, mastery, journal, review steps), local stack and rehearsals |
+| B5 | Player blocks, Progress screen, journal page |
+| B6 | Full tests, report 21, 0700 runbook; then production with approval |
+
+Fallback for 9 January: soft gating ("recommended after X") at launch, hard gating once the recall questions are reviewed.
+
+### Phase 02B.3 — After launch (proposed)
+
+Attachments, human evidence reviews, test-out, catch-up sessions, profession-specific goal hints, the `learning_events` view, the methodology for AI for Marketing. Then gamification design (goal-based XP and milestone achievements).
 
 ## Phase 1 — End-to-end slice (session preview)
 
