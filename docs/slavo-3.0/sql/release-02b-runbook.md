@@ -23,6 +23,9 @@ Database → Backups: confirm one from today. Don't run S3 or S4 without one.
 1. `release-02b-postcheck.sql`: `passed` should be `true`. If only `webhook_table_closed` is `false`, S4 closes it.
 2. `api-route-secret-audit.sql`: every value `false`, `0`, `[]` or `null`.
 3. `release-02b-0600-preflight.sql`: `ready` should be `true`. Keep its `info` counts.
+4. `release-02b-hooks-pgnet-review.sql` (added after the 23 Dec results): who can revoke on the webhook table, and whether pg_net is reachable from the API. How to read it: [19e §3](../19e-phase-02b2-final-stabilization-report.md#3-post-check-results).
+
+**Received 23 Dec:** 0600 pre-flight ready; post-check 14 of 15, with only `webhook_table_closed: false`; audit clear except the pg_net and webhook-table permissions. Step 4 is still to run.
 
 ### S3. Remove `API_ROUTE_SECRET` (no rotation needed)
 
@@ -40,9 +43,15 @@ Nothing in `main` or `develop` reads it. Its only consumer, `pages/api/create-st
 - **Author names:** posts and comments show the username, or "Community learner"; no part of an email is shown.
 - **Account deletion:** deleting an account now works. An account with a live subscription is refused until the subscription is cancelled in Stripe. Billing references are archived server-side. Posts and comments stay as "Community learner", and stored copies of the email are removed.
 - **Webhook table:** closes `supabase_functions.hooks` to API clients (lockdown A4).
-1. Only if S2.3 said `ready: true`: run the migration.
-2. Run `release-02b-0600-postcheck.sql` (`passed: true`) and `release-02b-postcheck.sql` again (`passed: true`).
-3. If anything fails: `supabase/rollback/20261223000600_stabilization.down.sql`. It keeps author names username-only and the webhook table closed, so it never reopens an exposure.
+No lockdown step is needed first: the lockdown items that production lacked (A4, the webhook table) are part of 0600. **Don't run 0200–0500, the backfill or `emergency-lockdown-1.sql` again.**
+
+1. **Backup (S1).** Database → Backups: a backup from today exists. If you're on a plan with point-in-time recovery, note the time just before step 4.
+2. **Pre-flight again,** straight before: `release-02b-0600-preflight.sql` → `ready: true`, and `not_yet_applied: true`. If `not_yet_applied` is `false`, 0600 is already in: skip to step 5.
+3. **Review (S2.4)** done. Act on what it says about exposed schemas.
+4. **Run the migration.** SQL editor → new query → paste the whole of `supabase/migrations/20261223000600_stabilization.sql` → Run, once. It runs as one transaction: an error changes nothing. A `WARNING: no privileges could be revoked` means the webhook revoke didn't apply (see 19e §3); everything else did.
+5. **Post-checks:** `release-02b-0600-postcheck.sql` → `passed: true`; then `release-02b-postcheck.sql` → `passed: true`, with the same `linked_after_backfill` counts as before. Send both JSON values to Claude.
+6. **If a check other than `webhook_table_closed` fails:** run `supabase/rollback/20261223000600_stabilization.down.sql` and send Claude the result. The rollback keeps author names username-only and the webhook table closed, so it never reopens an exposure.
+7. **Spot check:** `/porch` shows usernames or "Community learner", never part of an email.
 
 The code works with or without 0600. Deploy and migrate in either order.
 

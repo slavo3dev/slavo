@@ -71,13 +71,19 @@ Read-only checks: GET requests, anon-key reads with `limit=0` (no rows returned)
 
 ## 3. Post-check results
 
-The request said the owner's post-check results were supplied, but none came with it. Nothing has been reviewed, and nothing here is presented as if it had been. Please run runbook S2 and send:
+**Received from the owner on 23 Dec, as a summary** (the JSON itself wasn't attached; the counts below aren't recorded here):
 
-1. `release-02b-postcheck.sql` (`passed`, `checks`, `linked_after_backfill`);
-2. `api-route-secret-audit.sql`;
-3. `release-02b-0600-preflight.sql`.
+| Script | Result | Reading |
+|---|---|---|
+| `release-02b-0600-preflight.sql` | `ready: true`, every check true | 0600 can run; 0200–0500 stay as they are (never reapplied) |
+| `release-02b-postcheck.sql` | 14 of 15 pass; only `webhook_table_closed: false` | Expected: lockdown A4 never ran on production. 0600 closes it (S4). The backfill counts (`linked_after_backfill`) are confirmed. |
+| `api-route-secret-audit.sql` | No trigger, function or Vault entry uses the secret; pg_net and webhook-table permissions flagged | The table permission is the same finding as above. pg_net: see below. |
 
-**What the probes already show:** the anon-facing checks (`anon_cannot_read_profile`, `anon_cannot_read_contact_messages`, `porch_emails_hidden`, `author_views_read_only`) behave as passing from outside. Privileges for `authenticated`, triggers, RLS flags, like counts and `webhook_table_closed` can only be read inside the database.
+**pg_net and the webhook table.** On Supabase, `anon` and `authenticated` get `USAGE` on the `net` schema and `EXECUTE` on `net.http_get` and `net.http_post` by default (seen locally with pg_net installed). That's reachable from the outside only if `net` or `supabase_functions` is an exposed Data API schema, or if a public security-definer function calls pg_net. `sql/release-02b-hooks-pgnet-review.sql` (read-only) answers both, and also whether the SQL-editor role can revoke on the webhook table. Run it before S4.
+
+- If `api_exposed_schemas` lists neither `net` nor `supabase_functions`, and `public_functions_calling_pg_net` is `[]`, the pg_net grants are Supabase's defaults and not reachable. Leave them; note it in 19f.
+- If either schema is exposed: remove it under Settings → API → Exposed schemas. That's a dashboard setting, no SQL needed.
+- If `hooks.editor_can_revoke` is `false`: 0600 still applies, but its webhook revoke only warns. Then `webhook_table_closed` stays `false` in both post-checks. That alone isn't a reason to roll back. Close the table from the dashboard instead (Database → Webhooks → disable), or ask Supabase support.
 
 ## 4. Migration 0500 on production
 
@@ -258,11 +264,11 @@ There is no stored event-id table: state-sync makes one unnecessary, and it woul
 
 | Item | Result |
 |---|---|
-| Post-check `passed` | — |
-| `api-route-secret-audit` | — |
-| 0600 pre-flight / applied / post-check | — / — / — |
+| Post-check `passed` | 23 Dec: `false`, 14 of 15; only `webhook_table_closed` (0600 closes it) |
+| `api-route-secret-audit` | 23 Dec: no consumer of the secret; pg_net and webhook-table permissions under review (§3) |
+| 0600 pre-flight / applied / post-check | `ready: true` (23 Dec) / — / — |
 | `API_ROUTE_SECRET` removed; 2023 deployments handled | — |
-| Email confirmation on | — |
+| Email confirmation on | No: still `mailer_autoconfirm: true` (checked 23 Dec, after the results) |
 | Stripe failures resent; reconciliation counts | — |
 | Incident checklist (§7) completed | — |
 | 19f rows 1–33 | — |
@@ -323,6 +329,7 @@ All from this machine (Node 24.15.0) and the local Supabase stack (Postgres 15),
   - `release-02b-0600-preflight.sql`
   - `release-02b-0600-postcheck.sql`
   - `api-route-secret-audit.sql`
+  - `release-02b-hooks-pgnet-review.sql`
   - `stripe-reconciliation-counts.sql`
 - **Tests:**
   - `tests/unit/stripe-webhook.test.ts`
@@ -364,7 +371,7 @@ Every item that stands between today and "Part A passes":
 
 | # | Blocker | Severity | Who | Step |
 |---|---|---|---|---|
-| 1 | Post-check results not received | Required | You | S2 |
+| 1 | ~~Post-check results not received~~ Received 23 Dec: 0600 ready; 14/15 (only `webhook_table_closed`, fixed by 0600); pg_net review pending | Required | You | S2, S2.4 |
 | 2 | **Email confirmation off** (`mailer_autoconfirm: true`): sign-up with anyone's address | **High** | You | S5 |
 | 3 | `API_ROUTE_SECRET` still configured; 2023 deployments may serve the old route | High | You | S3 |
 | 4 | Migration 0600 not on production (author email names still shown; account deletion fails; webhook table maybe open) | High | You approve, then run | S4 |
@@ -375,7 +382,7 @@ Every item that stands between today and "Part A passes":
 | 9 | Supabase Auth URLs and templates unconfirmed | Required | You | S5 |
 | 10 | Live acceptance (19f) | Required | You | S8 |
 | 11 | Decisions: community content on deletion (kept, anonymised); contact messages and the mailing list on deletion | Decision | You | §9 |
-| 12 | Production backup before S4 | Required | You | S1 |
+| 12 | Production backup before S4: not yet confirmed | Required | You | S1 |
 | — | Expiry job | Stays off (not a blocker) | — | §8.5 |
 | — | Staging | None, by your decision; every database result is local | — | — |
 
@@ -383,13 +390,14 @@ Every item that stands between today and "Part A passes":
 
 - **Production database:** closed to the anon key everywhere it matters (verified). RLS is on everywhere (local post-check; production's own result pending).
 - **Open on production until you act:** email confirmation off; `API_ROUTE_SECRET` in Vercel and maybe in old deployments; partial email names on posts (until 0600); the webhook table, if lockdown A4 didn't run (0600 closes it).
+- **Email confirmation:** checked again on 23 Dec after the owner's results: still off (`mailer_autoconfirm: true`).
 - **Secrets:** no value was printed, logged or committed. The Stripe key was checked by its prefix only (test mode), and the `.env` anon key was used only for the read-only probes.
 - **Billing:** no live Stripe call, change or charge. Test mode only, cleaned up.
 - **Real learners' data:** none read. Every probe used `limit=0` or public, stateless endpoints.
 
 ## 18. Owner actions, in order
 
-1. S1 backup → S2: send the three JSON results.
+1. ~~S2: the three results~~ (received). S1 backup; S2.4 pg_net review.
 2. S5: turn on email confirmation; check URLs and templates.
 3. S3: remove `API_ROUTE_SECRET`; handle 2023 deployments.
 4. Approve and run S4 (migration 0600), with its post-checks.
