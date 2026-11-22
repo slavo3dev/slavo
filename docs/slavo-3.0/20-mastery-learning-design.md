@@ -1,6 +1,6 @@
 # 20. Mastery-based learning: design, implementation and testing plan
 
-26 Dec 2026 · for the owner · **design only: nothing here is built, migrated or deployed.** It extends the existing microlearning engine for Phase 02B.2 Part B and Phase 02B.3. Implementation starts only after Part A passes its production acceptance (19f) and you approve this plan (§19).
+26 Dec 2026 · for the owner · **Approved 26 Dec as the scope of Phase 02B.2 Part B and Phase 02B.3, with the decisions in §0, which override anything below that differs.** Nothing is built yet. Implementation starts only after Part A passes its production acceptance (19f). Migration 0700 and production persistence each need a separate explicit approval.
 
 ## Summary
 
@@ -28,6 +28,24 @@
   - Part B, for 9 January: persistence, recall-first sessions, mastery gating, the 1/3/7/14/30 ladder, and the text, code and link journal. AI From Zero only.
   - Phase 02B.3: attachments, human feedback, test-out, catch-up sessions, profession-specific variants and the XP-ready event view.
 - **The 9 January risk is real** (§18). Part A isn't accepted yet. Part B is the largest change since 01D, and AI From Zero needs about 64 new recall questions. If any of these slips, ship persistence with recall-first sessions and soft gating (a "recommended next" instead of a lock) on 9 January, and switch on hard gating a week later. §19 asks you to choose.
+
+## 0. Owner decisions (26 Dec)
+
+| # | Decision | What it changes in this design |
+|---|---|---|
+| 1 | Adaptive 1, 3, 7, 14, 30-day reviews for new plans; legacy plans unchanged | As §7 |
+| 2 | **Hard gating for reviewed and validated lessons; guided progression for unreviewed ones, clearly labelled** | The gate depends on the lesson's `status`. A `preview` lesson shows "Guided: this lesson isn't reviewed yet, so it doesn't lock what comes next", and its dependants open anyway. Its mastery is still recorded, so hard gating applies automatically once the lesson is reviewed. **Every AI From Zero lesson is `preview` today, so at launch all of them are guided until you review them.** |
+| 3 | 2 of 3 first-try recall questions plus submitted practical evidence | As §6. The UI and API label recall "Checked by Slavo.io" and practical work "Self-assessed" everywhere, never as one score. |
+| 4 | Pools toward **at least 9 distinct recall questions per lesson**; the first month of AI From Zero first | Replaces "at least 4" (§10, §17). 16 lessons × 9 = 144 new questions, separate from the 46 existing practice checks, whose answers learners may already have seen. Month 1 first: about 6 lessons, 54 questions. The validator requires 9 for a lesson to be `reviewed`, and 3 for it to be playable at all. |
+| 5 | A revealed answer never counts as independent evidence; alternatives or human review when the pool runs out | Replaces the "pool repeats" fallback in §6. A question whose answer was shown to this learner is never used for their mastery again. When no unseen question is left, the skill shows "Ask for a review" (human review, 02B.3); until then it stays *not yet demonstrated*. It is never downgraded, and never passed on reused questions. |
+| 6 | Successful checks required for critical safety and privacy concepts | Safety skills (`UNIVERSAL_ESSENTIALS` and every skill marked `safety`) are hard-gated **even when the lesson is still `preview`**: completing them needs a passed mastery check, not just a completed session. |
+| 7 | Every instructional lesson has practical work, an explanation and a reflection | Validator rule: an exercise, the four explanation prompts (defaults allowed) and a reflection in every lesson. |
+| 8 | Each new session starts with retrieval on the previous completed lesson and relevant due reviews | As §3 and §8; the first session is exempt. |
+| 9 | Completion history is permanent; failed recall creates a refresh requirement | As §5 and §9 |
+| 10 | A 6-month AI From Zero option for 12-minute sessions, if feasibility tests pass; recommend 24 minutes and 3 months | A new template version for AI From Zero with `durationsMonths: [3, 6]`, shown only if engine tests give a fitting plan at 12 minutes for 3, 4 and 5 study days. Onboarding marks "24 minutes, 3 months" as recommended. |
+| 11 | A lightweight personal learning goal in the profile, aligned with practical work | New optional `learner_profiles.learning_goal` (up to 200 characters, plain text). Exercises show it next to the profession hint ("Your goal: …"). It's a display string only: never used to choose content, never sent to AI, analytics or logs. Added by migration 0700. |
+| 12 | Out of launch scope: advanced XP, badges, leaderboards, attachments, automated AI grading | As §12 and §18 |
+| 13 | Use the existing progression, curriculum and review foundations; no duplicate engines | As §4. `composeDay` extends assembly's input; it isn't a second engine. |
 
 ## 1. Scope and constraints
 
@@ -237,7 +255,7 @@ New material is what moves later, never recall and never safety topics. Required
 - `ExerciseBlock.goalHint?: Partial<Record<ProfessionId, string>>`, plus a generic fallback: "Use a task from your own work as a {profession}." Plain text, no AI. Requirement 5.
 - `ExerciseBlock.evidence: ("text" | "code" | "link")[]`: what the learner may submit. Code is allowed only in technical lessons, as now.
 - `LessonContent.explain`: the four prompts, with minimum lengths (defaults supplied, so lessons don't all need custom text).
-- `LessonContent.recall: KnowledgeCheckBlock[]`: **at least 4 server-graded recall and mastery questions per lesson**, kept separate from the practice checks. Answers stay on the server, as now. The validator gains rules for each.
+- `LessonContent.recall: KnowledgeCheckBlock[]`: **server-graded recall and mastery questions: 9 per lesson for `reviewed`, at least 3 to be playable (§0, decision 4)**, kept separate from the practice checks. Answers stay on the server, as now. The validator gains rules for each.
 
 **Journal entry** (requirements 7 and 8):
 
@@ -330,7 +348,7 @@ Legacy fingerprints stay pinned. Microlearning plans issued before Part B keep t
 - **Missed days:** gaps of 1, 7 and 30 days produce a valid next session, with no backlog beyond the recall budget.
 - **Monotonicity:** no record change ever removes completion or mastery; a failed review only changes review state.
 - **Review ladder:** recalled → next step; missed → one step back; graduation after 30; safety maintenance.
-- **Content:** each AI From Zero lesson has at least 4 recall questions, explanation prompts and evidence kinds, and no links. `toPublicLesson` strips recall answers.
+- **Content:** each `reviewed` lesson has at least 9 distinct recall questions (3 for `preview`), explanation prompts and evidence kinds, and no links. `toPublicLesson` strips recall answers.
 - **Client boundary:** the progression layer and the recall pools are never imported by client components (the existing boundary test is extended).
 - The review simulation in §7 becomes a regression test with these thresholds.
 
@@ -365,7 +383,7 @@ Legacy fingerprints stay pinned. Microlearning plans issued before Part B keep t
 |---|---|---|
 | B0 | Part A accepted (19f) and this plan approved | You |
 | B1 | Persistence routes from [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built): plan, today, checks, evidence, reflection, complete, behind `LEARNING_PERSISTENCE_ENABLED` | B0 |
-| B2 | Content: about 64 recall questions (4 for each of the 16 AI From Zero lessons), explanation prompts and evidence kinds; drafted as `preview`, then your review | B0, in parallel with B1 |
+| B2 | Content: recall pools of 9 per lesson, month 1 first (about 54 questions), then the rest (about 90); explanation prompts, evidence kinds, goal hints; drafted as `preview`, then your review | B0, in parallel with B1 |
 | B3 | Progression layer (`composeDay`), recall-first order, recall budget, first-lesson exemption, the 1/3/7/14/30 ladder; engine reserves the recall slot | B1 |
 | B4 | Migration 0700 (recall, mastery, journal, review steps) and the new `complete_session`; local stack, rehearsals | B3 |
 | B5 | Player: `recall_check`, `explanation`, `evidence` blocks; Progress screen; journal page | B3, B4 |
@@ -389,7 +407,7 @@ Then gamification design: goal-based XP and milestone achievements over `learnin
 - Hard gating on 9 January holds only if Part A is accepted this week and the recall questions are reviewed by about 5 January.
 - The fallback keeps the launch date: ship B1, B2, B3 and B5 with **soft gating**. Locked skills show as "recommended after X" but can still be opened. The same records are kept, so switching hard gating on later is a configuration change, not a migration.
 
-## 19. Decisions for you
+## 19. Decisions for you (answered 26 Dec: see §0)
 
 1. **Approve this design** as the scope of Part B (launch) and 02B.3.
 2. **Review intervals:** 1, 3, 7, 14 and 30 days for new plans, with adaptive steps and legacy plans unchanged. *Recommended.*

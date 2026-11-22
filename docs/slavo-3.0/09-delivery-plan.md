@@ -122,7 +122,7 @@ Part B (persistence, `/api/v1/me/*`) has **not** started. Migration 0600 was app
 
 **Next:** the owner works through [runbook S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production) and 19f. Part A then passes, and Part B needs the owner's approval.
 
-### Phase 02B.2 Part B — Persistence and mastery-based progression (proposed; awaits approval)
+### Phase 02B.2 Part B — Persistence and mastery-based progression (approved 26 Dec; starts after Part A acceptance)
 
 Design and plan: [20](./20-mastery-learning-design.md). Launch scope, AI From Zero only, behind `LEARNING_PERSISTENCE_ENABLED` (off until you approve):
 
@@ -130,15 +130,15 @@ Design and plan: [20](./20-mastery-learning-design.md). Launch scope, AI From Ze
 |---|---|
 | B0 | Part A accepted (19f); design 20 approved |
 | B1 | v1 persistence routes (plan, today, checks, evidence, reflection, complete) |
-| B2 | Content: about 64 recall questions, explanation prompts, evidence kinds (preview, then owner review) |
+| B2 | Content: 9 recall questions per lesson, month 1 first (about 54), explanation prompts, evidence kinds (preview, then owner review) |
 | B3 | Progression layer: recall first, recall budget, first-lesson exemption, 1/3/7/14/30 ladder |
 | B4 | Migration 0700 (recall, mastery, journal, review steps), local stack and rehearsals |
 | B5 | Player blocks, Progress screen, journal page |
 | B6 | Full tests, report 21, 0700 runbook; then production with approval |
 
-Fallback for 9 January: soft gating ("recommended after X") at launch, hard gating once the recall questions are reviewed.
+Gating ([20 §0](./20-mastery-learning-design.md#0-owner-decisions-26-dec)): hard for reviewed lessons and for every safety skill; guided, clearly labelled, for lessons still in `preview`. Migration 0700 and production persistence each need explicit approval.
 
-### Phase 02B.3 — After launch (proposed)
+### Phase 02B.3 — After launch (approved scope)
 
 Attachments, human evidence reviews, test-out, catch-up sessions, profession-specific goal hints, the `learning_events` view, the methodology for AI for Marketing. Then gamification design (goal-based XP and milestone achievements).
 
