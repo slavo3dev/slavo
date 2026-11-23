@@ -37,6 +37,8 @@ const env = {
   NEXT_PUBLIC_BASE_URL: `http://localhost:${PORT}`,
   // Vercel's servers run in UTC; so does the local server, so time-zone bugs show up in tests.
   TZ: "UTC",
+  // Saved progress (Phase 02B.2 Part B) is on for the local stack only; production needs approval.
+  LEARNING_PERSISTENCE_ENABLED: "true",
 };
 
 const run = (args) =>

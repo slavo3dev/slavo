@@ -1,6 +1,6 @@
 import "server-only";
 import { getTrackById } from "../catalog";
-import { verifyPlacement, type HandoffError } from "../assessment/handoff.server";
+import { verifyPlacement, type HandoffClaims, type HandoffError } from "../assessment/handoff.server";
 import { generatePlan } from "./engine";
 import type { Plan, PlanOutcome } from "./types";
 import { professionLabel, type PlanRequest, type SessionRequest } from "./validate";
@@ -37,6 +37,12 @@ const handoffErrors: Record<HandoffError, { code: PlanError; message: string }> 
 };
 
 export function previewPlan(request: PlanRequest, nowSeconds?: number): { ok: true; data: PlanOutcome } | { ok: false; code: PlanError; message: string } {
+  const result = planWithClaims(request, nowSeconds);
+  return result.ok ? { ok: true, data: result.data } : result;
+}
+
+/** The plan outcome plus the verified placement claims it was built from (for saving the plan). */
+export function planWithClaims(request: PlanRequest, nowSeconds?: number): { ok: true; data: PlanOutcome; claims: HandoffClaims } | { ok: false; code: PlanError; message: string } {
   const verified = verifyPlacement(request.handoff, { trackId: request.plan.trackId, profile: request.profile }, nowSeconds);
   if (!verified.ok) return { ok: false, ...handoffErrors[verified.error] };
   const track = getTrackById(request.plan.trackId);
@@ -62,7 +68,7 @@ export function previewPlan(request: PlanRequest, nowSeconds?: number): { ok: tr
     scope: plan.scope,
     placement: { blueprintVersion: claims.blueprintVersion, bankVersion: claims.bankVersion, startingLevel: claims.startingLevel, skills: claims.skills },
   });
-  return { ok: true, data: outcome };
+  return { ok: true, data: outcome, claims };
 }
 
 // ── Phase 01D: Today's session and the PDF roadmap ──────────────────────

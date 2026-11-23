@@ -19,6 +19,7 @@ docker ps --format '{{.Names}}' | grep -qx "$DB" || { echo "Start the local stac
 
 step "1. Production's current state"
 supabase db reset > /dev/null 2>&1
+psql_f $R/20261227000700_mastery_progression.down.sql
 psql_f $R/20261223000600_stabilization.down.sql
 psql_f $R/20261222000500_public_identity.down.sql
 psql_c "alter table public.profile drop constraint profile_username_format; drop index public.profile_username_key; alter table public.profile drop column username, drop column share_email" > /dev/null
@@ -94,7 +95,16 @@ expect "deleted account's post kept, unlinked, without the email" "$(psql_c "sel
 expect "deleted account's email gone from like lists, comments and activity" "$(psql_c "select (select count(*) from public.porch where 'ana.legacy@example.test' = any(likes)) + (select count(*) from public.comments where \"userInfo\" = 'ana.legacy@example.test') + (select count(*) from public.user_activity where user_email = 'ana.legacy@example.test')")" "0"
 expect "release post-check passes after a deletion" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 
+step "5c. Migration 0700 (Part B persistence and mastery)"
+psql_f $M/20261227000700_mastery_progression.sql
+expect "0700 issuing signatures" "$(psql_c "select string_agg(proname || '/' || pronargs, ',' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('issue_plan', 'issue_session')")" "issue_plan/12,issue_session/11"
+expect "0700 issuing stays service-role only" "$(psql_c "select count(*) from pg_proc p where pronamespace = 'public'::regnamespace and proname in ('issue_plan', 'issue_session') and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))")" "0"
+expect "release post-check still passes with 0700" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+expect "0600 post-check still passes with 0700" "$(psql_q $S/release-02b-0600-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+
 step "6. Rollback, then re-apply"
+psql_f $R/20261227000700_mastery_progression.down.sql
+expect "0700 rollback restores the 0400 signatures" "$(psql_c "select string_agg(proname || '/' || pronargs, ',' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('issue_plan', 'issue_session')")" "issue_plan/11,issue_session/10"
 psql_f $R/20261223000600_stabilization.down.sql
 expect "0600 rollback keeps author views username-only" "$(psql_c "select count(*) from pg_views where viewname like '%_public' and definition ilike '%split_part%'")" "0"
 psql_f $R/20261222000500_public_identity.down.sql
@@ -110,6 +120,8 @@ psql_f $M/20261222000500_public_identity.sql
 psql_f $M/20261223000600_stabilization.sql
 expect "post-check passes after re-apply" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 expect "0600 post-check passes after re-apply" "$(psql_q $S/release-02b-0600-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+psql_f $M/20261227000700_mastery_progression.sql
+expect "0700 re-applies" "$(psql_c "select count(*) from information_schema.columns where table_schema = 'public' and ((table_name, column_name) in (('learner_profiles', 'learning_goal'), ('plan_revisions', 'client_event_id'), ('scheduled_sessions', 'script')))")" "3"
 
 step "7. Clean up"
 supabase db reset > /dev/null 2>&1

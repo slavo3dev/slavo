@@ -148,7 +148,7 @@ describe("the curriculum issuer", () => {
       calls.push({ fn, args });
       return { data: fn === "issue_plan" ? { planId: "p", revisionId: "r", revision: 1 } : { sessionId: "s", replayed: false }, error: null };
     };
-    await issuePlan({ user: { id: "user-1" }, plan: p, reason: "initial", inputs: { sessionMinutes: 24 }, effectiveFrom: p.startDate }, rpc);
+    await issuePlan({ user: { id: "user-1" }, plan: p, reason: "initial", inputs: { sessionMinutes: 24 }, effectiveFrom: p.startDate, clientEventId: "00000000-0000-4000-8000-000000000001" }, rpc);
     const issued = await issueSession({ user: { id: "user-1" }, revisionId: "r", plan: p, date: (day as { date: string }).date }, rpc);
     expect(calls.map((call) => call.fn)).toEqual(["issue_plan", "issue_session"]);
     expect(calls.every((call) => call.args.p_user_id === "user-1")).toBe(true);

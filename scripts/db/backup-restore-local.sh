@@ -29,7 +29,7 @@ echo "== 1. Fresh database with data"
 supabase db reset > /dev/null 2>&1
 q postgres "insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000a001', 'ana.legacy@example.test'), ('00000000-0000-0000-0000-00000000b001', 'ben.legacy@example.test')" > /dev/null
 q postgres "select count(*) from private.backfill_legacy_owners()" > /dev/null
-q postgres "select public.issue_plan('00000000-0000-0000-0000-00000000a001', 'ai-from-zero', '2027-01-04', '2027-04-04', 'UTC', null, 'initial', '{}', '{\"engine\":1,\"template\":1,\"skillGraph\":1,\"lessons\":1,\"catalog\":1,\"assessment\":1}', '{}', '2027-01-04')" > /dev/null
+q postgres "select public.issue_plan('00000000-0000-0000-0000-00000000a001', 'ai-from-zero', '2027-01-04', '2027-04-04', 'UTC', null, 'initial', '{}', '{\"engine\":1,\"template\":1,\"skillGraph\":1,\"lessons\":1,\"catalog\":1,\"assessment\":1}', '{}', '2027-01-04', '00000000-0000-4000-8000-00000000c001')" > /dev/null
 BEFORE=$(q postgres "$FINGERPRINT")
 echo "source fingerprint: $BEFORE ($(q postgres "select count(*) from public.porch_likes") like rows, $(q postgres "select count(*) from public.learning_plans") plan)"
 

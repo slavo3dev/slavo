@@ -31,7 +31,9 @@ psql_c "select * from private.backfill_legacy_owners()" > /dev/null
 LINKED=$(psql_c "select count(*) from public.porch where user_id is not null")
 AFTER_SUITE=$(psql_c "$LEGACY_COUNTS")
 
-step "3. Roll back stabilization, public identity, the auth integration and the learning foundation"
+step "3. Roll back mastery progression, stabilization, public identity, the auth integration and the learning foundation"
+psql_f supabase/rollback/20261227000700_mastery_progression.down.sql
+expect "0700 columns removed" "$(psql_c "select count(*) from information_schema.columns where table_schema = 'public' and ((table_name = 'learner_profiles' and column_name = 'learning_goal') or (table_name = 'scheduled_sessions' and column_name = 'script'))")" "0"
 psql_f supabase/rollback/20261223000600_stabilization.down.sql
 expect "deletion triggers removed" "$(psql_c "select count(*) from pg_trigger where tgname in ('slavo_scrub_deleted_account','profile_archive_billing')")" "0"
 psql_f supabase/rollback/20261222000500_public_identity.down.sql
@@ -55,7 +57,8 @@ expect "legacy rows untouched" "$(psql_c "$LEGACY_COUNTS")" "$AFTER_SUITE"
 step "5. Re-apply the migrations"
 supabase migration up --local > /dev/null 2>&1
 expect "four migrations recorded" "$(psql_c "select count(*) from supabase_migrations.schema_migrations where version like '20261221%'")" "4"
-expect "issuer functions back, service role only" "$(psql_c "select has_function_privilege('authenticated', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')||','||has_function_privilege('service_role', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')")" "false,true"
+expect "issuer functions back, service role only" "$(psql_c "select has_function_privilege('authenticated', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')||','||has_function_privilege('service_role', 'public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb, jsonb)', 'EXECUTE')")" "false,true"
+expect "0700 back: learner goal, stored scripts, idempotent plans" "$(psql_c "select count(*) from information_schema.columns where table_schema = 'public' and ((table_name = 'learner_profiles' and column_name = 'learning_goal') or (table_name = 'scheduled_sessions' and column_name = 'script') or (table_name = 'plan_revisions' and column_name = 'client_event_id'))")" "3"
 expect "email hidden from anon again" "$(psql_c "select has_column_privilege('anon', 'public.porch', 'email', 'SELECT')")" "f"
 expect "RLS on again on profile" "$(psql_c "select relrowsecurity from pg_class where oid = 'public.profile'::regclass")" "t"
 expect "legacy permissive policies gone again" "$(psql_c "select count(*) from pg_policies where schemaname = 'public' and policyname like 'Enable %'")" "0"

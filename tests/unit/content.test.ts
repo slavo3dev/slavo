@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tracks } from "lib/learning/catalog/tracks";
 import { getSkill } from "lib/learning/curriculum/skills";
 import { getTemplate } from "lib/learning/curriculum/templates";
-import { checkAnswer, findCheck, statesStatistic, toPublicLesson, validateLesson, type LessonContent } from "lib/learning/content/model";
+import { checkAnswer, evidenceKindsFor, explainPromptsFor, findCheck, findRecallCheck, RECALL_FOR_REVIEWED, statesStatistic, toPublicLesson, validateLesson, type LessonContent } from "lib/learning/content/model";
 import { lessonContentForSkill, lessonLibrary } from "lib/learning/content/lessons";
 
 const context = { skill: getSkill, trackIds: tracks.map((track) => track.id) };
@@ -132,8 +132,65 @@ describe("lesson validation and answer checks", () => {
     ["components", "app", "pages", "lib"].forEach(walk);
     const offenders = files.filter((file) => {
       const text = readFileSync(file, "utf8");
-      return /^["']use client["']/.test(text.trimStart()) && /content\/(lessons|library)|curriculum\/(engine|service\.server)|microlearning\/assemble|roadmap\//.test(text);
+      return /^["']use client["']/.test(text.trimStart()) && /content\/(lessons|library|recall)|curriculum\/(engine|service\.server)|microlearning\/assemble|roadmap\/|persistence\/|\.server["']/.test(text);
     });
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("recall pools and practical work (Phase 02B.2 Part B, B2)", () => {
+  const afz = lessonLibrary.filter((lesson) => lesson.module.trackIds.includes("ai-from-zero"));
+
+  it("gives every AI From Zero lesson nine independent recall questions", () => {
+    expect(afz.length).toBe(16);
+    for (const lesson of afz) {
+      expect(lesson.recall?.length, lesson.id).toBe(RECALL_FOR_REVIEWED);
+      const practice = new Set(lesson.sections.flatMap((section) => section.blocks).flatMap((block) => (block.type === "knowledge_check" ? [block.id, block.question] : [])));
+      for (const check of lesson.recall ?? []) {
+        expect(practice.has(check.id), check.id).toBe(false);
+        expect(practice.has(check.question), check.id).toBe(false);
+      }
+    }
+  });
+
+  it("spreads the right answers across options, so the position gives nothing away", () => {
+    for (const lesson of afz) {
+      const answers = new Set((lesson.recall ?? []).map((check) => check.answer));
+      expect(answers.size, lesson.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("never sends recall questions to clients, and the open preview check can't grade them", () => {
+    for (const lesson of afz) {
+      const json = JSON.stringify(toPublicLesson(lesson));
+      expect(json).not.toContain('"recall"');
+      for (const check of lesson.recall ?? []) {
+        expect(json).not.toContain(check.question);
+        expect(findCheck(lesson, check.id)).toBeUndefined();
+        expect(findRecallCheck(lesson, check.id)).toBe(check);
+      }
+    }
+  });
+
+  it("has practical work, explain prompts and a reflection in every AI From Zero lesson", () => {
+    for (const lesson of afz) {
+      const blocks = lesson.sections.flatMap((section) => section.blocks);
+      expect(blocks.some((block) => block.type === "exercise"), lesson.id).toBe(true);
+      expect(explainPromptsFor(lesson).map((prompt) => prompt.id).sort()).toEqual(["how", "learned", "problem", "what"]);
+      expect(lesson.reflection.prompt.length, lesson.id).toBeGreaterThan(10);
+      for (const block of blocks) if (block.type === "exercise") expect(evidenceKindsFor(block, lesson.technical)).not.toContain(lesson.technical ? "none" : "code");
+    }
+  });
+
+  it("refuses short or repeated recall pools and recall copied from a practice check", () => {
+    const lesson = afz[1];
+    const practice = lesson.sections.flatMap((section) => section.blocks).find((block) => block.type === "knowledge_check");
+    if (!practice || practice.type !== "knowledge_check") throw new Error("no practice check");
+    const copied: LessonContent = { ...lesson, recall: [...(lesson.recall ?? []).slice(1), { ...practice, id: "recall-copied" }] };
+    expect(validateLesson(copied, context).join(" ")).toMatch(/repeats a practice check/);
+    expect(validateLesson({ ...lesson, recall: (lesson.recall ?? []).slice(0, 2) }, context).join(" ")).toMatch(/at least 3 recall questions/);
+    expect(validateLesson({ ...lesson, status: "reviewed", recall: (lesson.recall ?? []).slice(0, 5) }, context).join(" ")).toMatch(/reviewed lesson needs 9/);
+    const badId = { ...(lesson.recall ?? [])[0], id: "not-prefixed" };
+    expect(validateLesson({ ...lesson, recall: [badId, ...(lesson.recall ?? []).slice(1)] }, context).join(" ")).toMatch(/must start with "recall-"/);
   });
 });

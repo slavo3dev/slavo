@@ -5,9 +5,10 @@
  * Status:
  * - The preview routes (`/api/plans/preview`, `/api/sessions/preview`, `/api/plans/roadmap`,
  *   `/api/lessons/check`) are live and unversioned. They keep working unchanged.
- * - The `/api/v1/me/*` routes are SPECIFIED here and built in Phase 02B, after the database
- *   readiness gate passes. Identity always comes from the verified session (bearer token on
- *   mobile, cookie session on web: lib/auth/requestIdentity.ts), never from a body or query.
+ * - The `/api/v1/me/*` routes are built (Phase 02B.2 Part B) and answer 503 `NOT_READY` unless
+ *   `LEARNING_PERSISTENCE_ENABLED=true` (off in production until the owner approves). Identity
+ *   always comes from the verified session (bearer token on mobile, cookie session on web:
+ *   lib/auth/requestIdentity.ts), never from a body or query.
  */
 import type { CheckResult, PublicLesson } from "../content/model";
 import type { Plan, PlanVersions } from "../curriculum/types";
@@ -51,6 +52,41 @@ export interface ActivePlanResponse {
 }
 
 // ── POST /api/v1/me/plan (create or regenerate from the saved placement) ─
+/** Part B: the first saved plan comes from the signed placement handoff, as in the preview. */
+export interface SavePlanRequest {
+  clientEventId: string;
+  handoff: string;
+  profile: { profession: string; aiExperience: string; technicalExperience: string; codingPreference: string };
+  plan: Record<string, unknown>;
+  /** Optional personal goal (up to 200 characters); display only. */
+  learningGoal?: string | null;
+}
+
+export interface SavePlanResponse {
+  planId: string;
+  revisionId: string;
+  revision: number;
+  replayed: boolean;
+}
+
+// ── GET/PUT /api/v1/me/profile ───────────────────────────────────────────
+export interface ProfileResponse {
+  professionId: string;
+  roleLevel: string | null;
+  careerObjective: string | null;
+  outcomes: string[];
+  codingPreference: string;
+  sessionMinutes: number | null;
+  studyDays: string[];
+  timeZone: string;
+  learningGoal: string | null;
+}
+
+export interface ProfileUpdateRequest {
+  clientEventId: string;
+  learningGoal: string | null;
+}
+
 export interface PlanSettingsRequest {
   clientEventId: string;
   sessionMinutes: SessionMinutes;
@@ -69,12 +105,14 @@ export interface TodayResponse extends SessionPreview {
 }
 
 export interface SessionProgress {
-  /** checkId -> state, from the server's verified results. */
+  /** Script block id -> state, from the server's verified results. */
   checks: Record<string, { attempts: number; correct: boolean; revealed: boolean }>;
   /** blockId -> items done (exercise criteria, checklist items, flashcards rated). */
   items: Record<string, number>;
-  /** blockIds with a saved written answer (text itself via the reflection or evidence API). */
+  /** blockIds with a saved written answer. */
   written: string[];
+  /** blockId -> the learner's own saved text, so any device can resume (added in Part B). */
+  texts?: Record<string, string>;
 }
 
 // ── GET /api/v1/lessons/:id ─────────────────────────────────────────────

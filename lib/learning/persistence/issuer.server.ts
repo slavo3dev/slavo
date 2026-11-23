@@ -20,8 +20,8 @@ import { requirementsFor, reviewsFor, tasksFor } from "./requirements";
  * Ordinary learner operations (reading their plan, answering checks, saving evidence,
  * completing a session) never come here: they use `supabaseAsLearner`, under RLS.
  *
- * Learning persistence stays OFF in production until the readiness gate passes and the
- * owner approves (AGENTS.md §4); no route calls this module yet.
+ * Called by the `/api/v1/me/*` routes (Phase 02B.2 Part B), which stay off unless
+ * `LEARNING_PERSISTENCE_ENABLED=true`; production needs the owner's approval for that.
  */
 
 let client: SupabaseClient | null = null;
@@ -68,9 +68,11 @@ export interface IssuePlanInput {
   inputs: Record<string, unknown>;
   /** Work before this date stays as history. */
   effectiveFrom: string;
+  /** Idempotency: the same id returns the revision it created (migration 0700). */
+  clientEventId: string;
 }
 
-export async function issuePlan(input: IssuePlanInput, rpc: Rpc = defaultRpc): Promise<{ planId: string; revisionId: string; revision: number }> {
+export async function issuePlan(input: IssuePlanInput, rpc: Rpc = defaultRpc): Promise<{ planId: string; revisionId: string; revision: number; replayed: boolean }> {
   const { plan } = input;
   const { data, error } = await rpc("issue_plan", {
     p_user_id: input.user.id,
@@ -84,9 +86,10 @@ export async function issuePlan(input: IssuePlanInput, rpc: Rpc = defaultRpc): P
     p_versions: plan.versions,
     p_plan: plan,
     p_effective_from: input.effectiveFrom,
+    p_client_event_id: input.clientEventId,
   });
   if (error) throw new IssueError("The plan could not be saved.", error.code);
-  return data as { planId: string; revisionId: string; revision: number };
+  return data as { planId: string; revisionId: string; revision: number; replayed: boolean };
 }
 
 /** Answer keys for the checks in a script, from the reviewed lesson library. Server-only. */
@@ -134,6 +137,7 @@ export async function issueSession(input: IssueSessionInput, rpc: Rpc = defaultR
     p_reviews: payload.reviews,
     p_tasks: payload.tasks,
     p_check_keys: payload.checkKeys,
+    p_script: payload.script,
   });
   if (error) throw new IssueError("The session could not be issued.", error.code);
   return { ...(data as { sessionId: string; replayed: boolean }), script: payload.script };

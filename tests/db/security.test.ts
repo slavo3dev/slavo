@@ -225,7 +225,7 @@ describe("learning records", () => {
     p_user_id: ana.id, p_revision_id: revisionId, p_local_date: date, p_session_minutes: 24, p_planned_minutes: 22, p_script_id: `session:test:${date}`,
     p_requirements: requirements, p_reviews: [{ skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, offsets: [2, 7, 21, 60] }],
     p_tasks: [{ task_key: `${date}-1`, kind: "lesson", skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, minutes: 12 }],
-    p_check_keys: keys, ...extra,
+    p_check_keys: keys, p_script: { id: `session:test:${date}`, kind: "session", steps: [] }, ...extra,
   });
 
   beforeAll(async () => {
@@ -233,7 +233,7 @@ describe("learning records", () => {
     const plan = await admin.rpc("issue_plan", {
       p_user_id: ana.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
       p_placement: { blueprint_version: "bp.test", bank_version: "bank.test", starting_level: "foundations", skills: {}, item_ids: [] },
-      p_reason: "initial", p_inputs: { sessionMinutes: 24 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04",
+      p_reason: "initial", p_inputs: { sessionMinutes: 24 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04", p_client_event_id: randomUUID(),
     });
     expect(plan.error).toBeNull();
     ({ planId, revisionId } = plan.data as { planId: string; revisionId: string });
@@ -323,7 +323,7 @@ describe("learning records", () => {
   it("lets only the service role issue, and only through the issuing functions", async () => {
     for (const client of [anon, ana.client]) {
       expect((await client.rpc("issue_session", issueArgs("2027-01-05"))).error?.code, "issue_session").toBe("42501");
-      expect((await client.rpc("issue_plan", { p_user_id: ana.id, p_track_id: "x", p_start_date: "2027-01-04", p_end_date: "2027-02-04", p_time_zone: "UTC", p_placement: null, p_reason: "initial", p_inputs: {}, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04" })).error?.code, "issue_plan").toBe("42501");
+      expect((await client.rpc("issue_plan", { p_user_id: ana.id, p_track_id: "x", p_start_date: "2027-01-04", p_end_date: "2027-02-04", p_time_zone: "UTC", p_placement: null, p_reason: "initial", p_inputs: {}, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04", p_client_event_id: randomUUID() })).error?.code, "issue_plan").toBe("42501");
     }
     // Direct writes by the service role are refused: it can't forge a session, a result or a completion.
     expect((await admin.from("scheduled_sessions").insert({ user_id: ana.id, plan_id: planId, revision_id: revisionId, local_date: "2027-01-06", planned_minutes: 1, script_id: "x", requirements: [] })).error?.code).toBe("42501");
@@ -349,7 +349,7 @@ describe("learning records", () => {
     const openId = (open.data as { sessionId: string }).sessionId;
     const revised = await admin.rpc("issue_plan", {
       p_user_id: ana.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
-      p_placement: null, p_reason: "schedule_change", p_inputs: { sessionMinutes: 45 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-05",
+      p_placement: null, p_reason: "schedule_change", p_inputs: { sessionMinutes: 45 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-05", p_client_event_id: randomUUID(),
     });
     expect(revised.data).toMatchObject({ planId, revision: 2 });
     const sessions = await ana.client.from("scheduled_sessions").select("id, status").in("id", [sessionId, openId]);

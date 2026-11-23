@@ -12,7 +12,7 @@
  */
 import type { SessionMinutes } from "../microlearning/sessions";
 
-export const CONTENT_MODEL_VERSION = "content-model.2026-12-21.1";
+export const CONTENT_MODEL_VERSION = "content-model.2026-12-27.1";
 
 /** `preview`: written, awaiting the content owner's review. `reviewed`: approved. */
 export type ContentStatus = "preview" | "reviewed";
@@ -63,6 +63,10 @@ export interface CalloutBlock {
   illustration?: Illustration;
 }
 
+/** What a learner may submit as practical evidence for an exercise (Phase 02B.2 Part B). */
+export type EvidenceKind = "text" | "code" | "link";
+export const EVIDENCE_KINDS: readonly EvidenceKind[] = ["text", "code", "link"];
+
 /** A hands-on task. Self-assessed against `criteria`; never auto-graded. */
 export interface ExerciseBlock {
   type: "exercise";
@@ -71,7 +75,14 @@ export interface ExerciseBlock {
   instructions: string;
   steps: string[];
   criteria: string[];
+  /** Evidence the learner may submit; defaults to text and link (plus code in technical lessons). */
+  evidence?: EvidenceKind[];
   illustration?: Illustration;
+}
+
+export function evidenceKindsFor(block: Pick<ExerciseBlock, "evidence">, technical: boolean): EvidenceKind[] {
+  if (block.evidence?.length) return block.evidence.filter((kind) => kind !== "code" || technical);
+  return technical ? ["text", "code", "link"] : ["text", "link"];
 }
 
 export interface KnowledgeCheckOption {
@@ -106,6 +117,28 @@ export interface LessonSection {
   blocks: LessonBlock[];
 }
 
+/**
+ * One of the four Explain prompts (doc 20 §3): what you did, how it works, what problem it
+ * solves, what you learned. Lessons use the defaults unless they need lesson-specific wording.
+ */
+export interface ExplainPrompt {
+  id: "what" | "how" | "problem" | "learned";
+  prompt: string;
+  minLength: number;
+}
+
+export const DEFAULT_EXPLAIN_PROMPTS: readonly ExplainPrompt[] = [
+  { id: "what", prompt: "What did you do? Describe the task and what you produced.", minLength: 20 },
+  { id: "how", prompt: "How does it work? Explain the steps or the idea behind your result.", minLength: 20 },
+  { id: "problem", prompt: "What problem does it solve, at work or for your goal?", minLength: 20 },
+  { id: "learned", prompt: "What did you learn, and what would you do differently next time?", minLength: 20 },
+];
+
+/** Recall questions a lesson needs before it can be `reviewed` (owner decision 4, doc 20 §0). */
+export const RECALL_FOR_REVIEWED = 9;
+/** Recall questions a lesson needs before mastery can be checked at all. */
+export const RECALL_MIN_PLAYABLE = 3;
+
 export interface Flashcard {
   id: string;
   prompt: string;
@@ -128,8 +161,16 @@ export interface LessonContent {
   /** True only for lessons whose skill requires coding; only these may contain code blocks. */
   technical: boolean;
   sections: LessonSection[];
-  /** Recall prompts for the Recall stage and spaced reviews. */
+  /** Recall prompts for the Recall stage and spaced reviews (self-rated, formative). */
   flashcards: Flashcard[];
+  /**
+   * Server-graded recall and mastery questions (Phase 02B.2 Part B), separate from the
+   * practice checks, whose answers a learner may already have seen. Never sent to clients
+   * with answers, never checkable through the open preview check API.
+   */
+  recall?: KnowledgeCheckBlock[];
+  /** Lesson-specific Explain prompts; `DEFAULT_EXPLAIN_PROMPTS` when absent. */
+  explain?: ExplainPrompt[];
   reflection: { prompt: string; minLength: number };
   summary: string[];
   /** Practical completion criteria. Elapsed time never counts as completion. */
@@ -160,7 +201,8 @@ export interface PublicLessonSection extends Omit<LessonSection, "blocks"> {
   blocks: PublicLessonBlock[];
 }
 
-export interface PublicLesson extends Omit<LessonContent, "sections"> {
+/** Recall questions are left out entirely: they reach clients only inside issued sessions. */
+export interface PublicLesson extends Omit<LessonContent, "sections" | "recall"> {
   sections: PublicLessonSection[];
 }
 
@@ -180,7 +222,18 @@ export function toPublicBlock(block: LessonBlock, lesson: Pick<LessonContent, "i
 
 /** Strips knowledge-check answers, per-option feedback and explanations. `illustration` labels pass through. */
 export function toPublicLesson(lesson: LessonContent): PublicLesson {
-  return { ...lesson, sections: lesson.sections.map((section) => ({ ...section, blocks: section.blocks.map((block) => toPublicBlock(block, lesson)) })) };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { recall, ...rest } = lesson;
+  return { ...rest, sections: lesson.sections.map((section) => ({ ...section, blocks: section.blocks.map((block) => toPublicBlock(block, lesson)) })) };
+}
+
+export function explainPromptsFor(lesson: Pick<LessonContent, "explain">): readonly ExplainPrompt[] {
+  return lesson.explain?.length ? lesson.explain : DEFAULT_EXPLAIN_PROMPTS;
+}
+
+/** A recall question by id. Server-only use: graded by the database, never by the preview API. */
+export function findRecallCheck(lesson: LessonContent, checkId: string): KnowledgeCheckBlock | undefined {
+  return lesson.recall?.find((check) => check.id === checkId);
 }
 
 export function stageMinutes(lesson: Pick<LessonContent, "sections">, stage: "learn" | "practice"): number {
@@ -205,6 +258,7 @@ export interface CheckResult {
 
 export const REVEAL_AFTER_ATTEMPTS = 2;
 
+/** A practice check by id. Recall questions are deliberately not found here. */
 export function findCheck(lesson: LessonContent, blockId: string): KnowledgeCheckBlock | undefined {
   for (const section of lesson.sections) for (const block of section.blocks) if (block.type === "knowledge_check" && block.id === blockId) return block;
   return undefined;
@@ -269,6 +323,17 @@ function strings(value: unknown, out: string[] = []): string[] {
 const LEARN_TYPES = new Set(["text", "worked_example", "code", "callout"]);
 const PRACTICE_TYPES = new Set(["exercise", "knowledge_check", "callout", "text"]);
 
+const normalized = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+function validateCheck(block: KnowledgeCheckBlock, at: (message: string) => void) {
+  const optionIds = block.options.map((option) => option.id);
+  if (block.options.length < 3 || block.options.length > 4) at(`check ${block.id} needs three or four options`);
+  if (new Set(optionIds).size !== optionIds.length) at(`check ${block.id} has duplicate options`);
+  if (!optionIds.includes(block.answer)) at(`check ${block.id} answer isn't an option`);
+  if (block.options.some((option) => !option.text.trim() || !option.feedback.trim())) at(`check ${block.id} needs text and feedback for every option`);
+  if (!block.explanation.trim()) at(`check ${block.id} needs an explanation`);
+}
+
 /** Returns every problem with a lesson; empty when it's valid. */
 export function validateLesson(lesson: LessonContent, context: LessonValidationContext): string[] {
   const problems: string[] = [];
@@ -324,12 +389,11 @@ export function validateLesson(lesson: LessonContent, context: LessonValidationC
       }
       if (block.type === "knowledge_check") {
         checks += 1;
-        const optionIds = block.options.map((option) => option.id);
-        if (block.options.length < 3 || block.options.length > 4) at(`check ${block.id} needs three or four options`);
-        if (new Set(optionIds).size !== optionIds.length) at(`check ${block.id} has duplicate options`);
-        if (!optionIds.includes(block.answer)) at(`check ${block.id} answer isn't an option`);
-        if (block.options.some((option) => !option.text.trim() || !option.feedback.trim())) at(`check ${block.id} needs text and feedback for every option`);
-        if (!block.explanation.trim()) at(`check ${block.id} needs an explanation`);
+        validateCheck(block, at);
+      }
+      if (block.type === "exercise" && block.evidence) {
+        if (!block.evidence.length || block.evidence.some((kind) => !EVIDENCE_KINDS.includes(kind))) at(`exercise ${block.id} has unknown evidence kinds`);
+        if (block.evidence.includes("code") && !lesson.technical) at(`exercise ${block.id} asks for code in a non-technical lesson`);
       }
       if (block.type === "text" && !block.paragraphs.length) at(`text ${block.id} is empty`);
     }
@@ -344,6 +408,27 @@ export function validateLesson(lesson: LessonContent, context: LessonValidationC
   if (!lesson.reflection.prompt.trim() || lesson.reflection.minLength < 20 || lesson.reflection.minLength > 200) at("needs a reflection prompt with a 20–200 character minimum");
   if (lesson.summary.length < 2 || lesson.summary.length > 5) at("needs two to five summary points");
   if (lesson.completion.length < 2 || lesson.completion.length > 5) at("needs two to five completion criteria");
+  // Recall pools (doc 20 §0, decision 4): independent of the practice checks.
+  const recall = lesson.recall ?? [];
+  const practiceQuestions = new Set(lesson.sections.flatMap((section) => section.blocks).filter((block): block is KnowledgeCheckBlock => block.type === "knowledge_check").map((block) => normalized(block.question)));
+  const recallQuestions = new Set<string>();
+  for (const check of recall) {
+    unique(check.id, "recall");
+    if (!check.id.startsWith("recall-")) at(`recall ${check.id} must start with "recall-"`);
+    validateCheck(check, at);
+    if (!check.illustration && strings(check).some(statesStatistic)) at(`recall ${check.id} states a figure; label it with illustration "fictional" or "hypothetical", or reword it`);
+    const question = normalized(check.question);
+    if (practiceQuestions.has(question)) at(`recall ${check.id} repeats a practice check; recall questions must be independent`);
+    if (recallQuestions.has(question)) at(`recall ${check.id} repeats another recall question`);
+    recallQuestions.add(question);
+  }
+  if (lesson.status === "reviewed" && lesson.module.trackIds.includes("ai-from-zero") && recall.length < RECALL_FOR_REVIEWED) at(`a reviewed lesson needs ${RECALL_FOR_REVIEWED} recall questions (has ${recall.length})`);
+  if (recall.length > 0 && recall.length < RECALL_MIN_PLAYABLE) at(`needs at least ${RECALL_MIN_PLAYABLE} recall questions, or none`);
+  if (lesson.explain) {
+    const ids = lesson.explain.map((entry) => entry.id).sort().join(",");
+    if (ids !== "how,learned,problem,what") at("explain needs exactly the four prompts: what, how, problem, learned");
+    if (lesson.explain.some((entry) => !entry.prompt.trim() || entry.minLength < 10 || entry.minLength > 200)) at("explain prompts need text and a 10–200 character minimum");
+  }
   if (!lesson.review.offsetsDays.length || lesson.review.offsetsDays.some((day, index) => day <= (lesson.review.offsetsDays[index - 1] ?? 0))) at("review offsets must be increasing");
   if (strings(lesson).some((text) => LINK.test(text))) at("contains a link; external resources need a curator first");
   return problems;
