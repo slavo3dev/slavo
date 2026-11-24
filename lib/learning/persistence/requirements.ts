@@ -16,7 +16,11 @@ import type { LessonContent } from "../content/model";
 export type SessionRequirement =
   | { kind: "check"; block_id: string; lesson_id: string; lesson_version: string; check_id: string }
   | { kind: "exercise" | "checklist" | "flashcards"; block_id: string; count: number }
-  | { kind: "project" | "self_recall" | "reflection"; block_id: string; min_length: number };
+  | { kind: "project" | "self_recall" | "reflection"; block_id: string; min_length: number }
+  /** Part B: a server-graded recall question, answered once (mastery check or review). */
+  | { kind: "recall"; block_id: string; purpose: "mastery" | "review"; skill_id: string; lesson_id: string; lesson_version: string; check_id: string; review_id: number | null }
+  /** Part B: the four "explain your work" answers, each at least `min_length` characters. */
+  | { kind: "explanation"; block_id: string; skill_id: string; lesson_id: string; min_length: number; prompts: string[] };
 
 export function requirementsFor(script: PlayerScript): SessionRequirement[] {
   const out: SessionRequirement[] = [];
@@ -44,6 +48,12 @@ export function requirementsFor(script: PlayerScript): SessionRequirement[] {
           break;
         case "project":
           out.push({ kind: "project", block_id: block.id, min_length: PROJECT_NOTE_MIN });
+          break;
+        case "recall_check":
+          out.push({ kind: "recall", block_id: block.id, purpose: block.purpose, skill_id: block.skillId, lesson_id: block.lessonId, lesson_version: block.lessonVersion, check_id: block.checkId, review_id: block.reviewId ?? null });
+          break;
+        case "explanation":
+          out.push({ kind: "explanation", block_id: block.id, skill_id: block.skillId, lesson_id: block.lessonId, min_length: Math.max(...block.prompts.map((prompt) => prompt.minLength)), prompts: block.prompts.map((prompt) => prompt.id) });
           break;
         default:
           break;
@@ -98,4 +108,13 @@ export function tasksFor(day: PlanDay, lessonForSkill: (skillId: string) => Less
       minutes: task.minutes,
     };
   });
+}
+
+/** Composed sessions (Part B): the lessons this session finishes, for the first review step. */
+export function composedReviews(tasks: readonly PlanDay["tasks"][number][], lessonForSkill: (skillId: string) => LessonContent | undefined): SessionReview[] {
+  return reviewsFor({ date: "", weekday: "mon", minutes: 0, buffer: false, tasks: [...tasks] }, lessonForSkill).filter((review) => (lessonForSkill(review.skill_id)?.recall?.length ?? 0) >= 3);
+}
+
+export function composedTasks(tasks: readonly PlanDay["tasks"][number][], lessonForSkill: (skillId: string) => LessonContent | undefined): IssuedTask[] {
+  return tasksFor({ date: "", weekday: "mon", minutes: 0, buffer: false, tasks: [...tasks] }, lessonForSkill);
 }

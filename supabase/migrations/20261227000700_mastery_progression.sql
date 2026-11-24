@@ -68,6 +68,14 @@ begin
     values (v_plan_id, p_user_id, next_revision, p_reason, v_placement_id, p_inputs, p_versions, p_plan, p_effective_from, p_client_event_id)
     returning id into v_revision_id;
   update public.learning_plans set current_revision_id = v_revision_id where id = v_plan_id;
+  -- B3: prior knowledge. A skill the verified placement marked `skip` is credited (it unlocks its
+  -- dependants but is never shown as demonstrated). Safety topics are never credited.
+  insert into public.skill_mastery (user_id, skill_id, source, plan_revision_id)
+    select p_user_id, s ->> 'skillId', 'placement', v_revision_id
+    from jsonb_array_elements(coalesce(p_plan -> 'skills', '[]'::jsonb)) s
+    where coalesce((s ->> 'safety')::boolean, false) = false
+      and p_placement -> 'skills' ->> (s ->> 'skillId') = 'skip'
+    on conflict (user_id, skill_id, source) do nothing;
   update public.scheduled_sessions set status = 'superseded'
     where scheduled_sessions.plan_id = v_plan_id and status = 'issued' and local_date >= p_effective_from and scheduled_sessions.revision_id <> v_revision_id;
   update public.task_occurrences t set status = 'superseded'
@@ -116,18 +124,21 @@ begin
   -- Answer keys: a lesson version's keys never change. A different key for a stored version
   -- means content changed without a version bump, so issuing stops.
   for k in select value from jsonb_array_elements(coalesce(p_check_keys, '[]'::jsonb)) loop
-    insert into private.lesson_check_keys (lesson_id, lesson_version, check_id, option_ids, answer_option_id)
-      values (k ->> 'lesson_id', k ->> 'lesson_version', k ->> 'check_id', array(select jsonb_array_elements_text(k -> 'option_ids')), k ->> 'answer_option_id')
+    insert into private.lesson_check_keys (lesson_id, lesson_version, check_id, option_ids, answer_option_id, purpose)
+      values (k ->> 'lesson_id', k ->> 'lesson_version', k ->> 'check_id', array(select jsonb_array_elements_text(k -> 'option_ids')), k ->> 'answer_option_id',
+        coalesce(k ->> 'purpose', 'practice'))
       on conflict do nothing;
     select * into stored from private.lesson_check_keys
       where lesson_id = k ->> 'lesson_id' and lesson_version = k ->> 'lesson_version' and check_id = k ->> 'check_id';
-    if stored.answer_option_id <> k ->> 'answer_option_id' or stored.option_ids <> array(select jsonb_array_elements_text(k -> 'option_ids')) then
+    if stored.answer_option_id <> k ->> 'answer_option_id' or stored.option_ids <> array(select jsonb_array_elements_text(k -> 'option_ids'))
+        or stored.purpose <> coalesce(k ->> 'purpose', 'practice') then
       raise exception 'lesson % % changed without a version bump', k ->> 'lesson_id', k ->> 'lesson_version' using errcode = '23514';
     end if;
   end loop;
   for req in select value from jsonb_array_elements(p_requirements) loop
-    if req ->> 'kind' = 'check' and not exists (select 1 from private.lesson_check_keys c
-        where c.lesson_id = req ->> 'lesson_id' and c.lesson_version = req ->> 'lesson_version' and c.check_id = req ->> 'check_id') then
+    if req ->> 'kind' in ('check', 'recall') and not exists (select 1 from private.lesson_check_keys c
+        where c.lesson_id = req ->> 'lesson_id' and c.lesson_version = req ->> 'lesson_version' and c.check_id = req ->> 'check_id'
+          and c.purpose = case when req ->> 'kind' = 'recall' then 'recall' else 'practice' end) then
       raise exception 'missing answer key for %', req ->> 'check_id' using errcode = '23514';
     end if;
   end loop;
@@ -147,3 +158,321 @@ end
 $$;
 revoke all on function public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb, jsonb) to service_role;
+
+
+-- ═════════════════════════════════════════════════════════════════════════
+-- B3/B4. Mastery-based progression (doc 20 §5–§7, §14). Four signals kept apart:
+--   completion (completion_events, unchanged), recall performance (recall_results),
+--   practical evidence (exercise_evidence + journal_entries) and mastery (skill_mastery).
+-- Every verified table is written only by SECURITY DEFINER functions; learners can read
+-- their own rows. Nothing here ever deletes or downgrades earned history.
+-- ═════════════════════════════════════════════════════════════════════════
+
+-- Recall keys sit next to practice keys; the purpose keeps them apart.
+alter table private.lesson_check_keys add column if not exists purpose text not null default 'practice'
+  check (purpose in ('practice', 'recall'));
+
+-- One row per recall answer. A question is answered once per session; `counts` (decided here,
+-- from this learner's history) is false when they'd answered it before, so a revealed answer
+-- is never independent evidence.
+create table public.recall_results (
+  id bigint generated always as identity primary key,
+  user_id uuid not null,
+  session_id uuid not null,
+  block_id text not null check (char_length(block_id) <= 160),
+  purpose text not null check (purpose in ('mastery', 'review')),
+  skill_id text not null check (char_length(skill_id) <= 160),
+  lesson_id text not null check (char_length(lesson_id) <= 160),
+  lesson_version text not null check (char_length(lesson_version) <= 40),
+  check_id text not null check (char_length(check_id) <= 160),
+  review_id bigint,
+  option_id text not null check (char_length(option_id) <= 40),
+  correct boolean not null,
+  counts boolean not null,
+  created_at timestamptz not null default now(),
+  unique (session_id, block_id),
+  unique (session_id, lesson_id, check_id),
+  foreign key (session_id, user_id) references public.scheduled_sessions (id, user_id) on delete cascade
+);
+create index recall_results_user_check on public.recall_results (user_id, lesson_id, check_id);
+create trigger recall_results_append_only before update on public.recall_results for each row execute function private.forbid_update();
+
+-- Mastery history: append-only, one row per user, skill and source. Never removed by a failed
+-- review (that only sets "refresh due"); never downgraded by a new plan.
+create table public.skill_mastery (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  skill_id text not null check (char_length(skill_id) <= 160),
+  source text not null check (source in ('placement', 'demonstrated', 'reviewed', 'test_out')),
+  lesson_id text,
+  lesson_version text,
+  session_id uuid,
+  plan_revision_id uuid,
+  created_at timestamptz not null default now(),
+  unique (user_id, skill_id, source),
+  foreign key (session_id, user_id) references public.scheduled_sessions (id, user_id) on delete cascade,
+  foreign key (plan_revision_id, user_id) references public.plan_revisions (id, user_id) on delete cascade
+);
+create trigger skill_mastery_append_only before update on public.skill_mastery for each row execute function private.forbid_update();
+
+-- "Explain your work": four short answers per finished lesson, the learner's journal. Edited
+-- only while the session is open, through submit_explanation.
+create table public.journal_entries (
+  id bigint generated always as identity primary key,
+  user_id uuid not null,
+  session_id uuid not null,
+  block_id text not null check (char_length(block_id) <= 160),
+  skill_id text not null check (char_length(skill_id) <= 160),
+  lesson_id text not null check (char_length(lesson_id) <= 160),
+  explanation jsonb not null check (jsonb_typeof(explanation) = 'object' and pg_column_size(explanation) <= 8192),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (session_id, block_id),
+  foreign key (session_id, user_id) references public.scheduled_sessions (id, user_id) on delete cascade
+);
+create index journal_entries_user_skill on public.journal_entries (user_id, skill_id);
+
+-- The adaptive ladder (1, 3, 7, 14, 30 days): one open row per skill; each review closes its row
+-- and schedules the next step from the day the learner actually did it.
+alter table public.review_schedules
+  add column if not exists step smallint check (step between 0 and 4),
+  add column if not exists outcome text check (outcome in ('recalled', 'not_recalled')),
+  add column if not exists next_id bigint,
+  add column if not exists closed_session_id uuid,
+  add column if not exists closed_at timestamptz;
+create index if not exists review_schedules_open on public.review_schedules (user_id, due_date) where status = 'due';
+
+alter table public.recall_results enable row level security;
+alter table public.skill_mastery enable row level security;
+alter table public.journal_entries enable row level security;
+revoke all on public.recall_results, public.skill_mastery, public.journal_entries from public, anon, authenticated;
+grant select on public.recall_results, public.skill_mastery, public.journal_entries to authenticated;
+create policy recall_results_owner_read on public.recall_results for select to authenticated using (user_id = (select auth.uid()));
+create policy skill_mastery_owner_read on public.skill_mastery for select to authenticated using (user_id = (select auth.uid()));
+create policy journal_entries_owner_read on public.journal_entries for select to authenticated using (user_id = (select auth.uid()));
+
+-- ── submit_recall: one graded attempt per question per session ──────────
+-- The client names the block and the option; everything else comes from the issued session.
+create or replace function public.submit_recall(p_session_id uuid, p_block_id text, p_option_id text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  sess public.scheduled_sessions;
+  req jsonb;
+  k private.lesson_check_keys;
+  prior public.recall_results;
+  v_correct boolean;
+  v_counts boolean;
+begin
+  if uid is null then raise exception 'sign in required' using errcode = '28000'; end if;
+  select * into sess from public.scheduled_sessions where id = p_session_id and user_id = uid;
+  if not found then raise exception 'session not found' using errcode = 'P0002'; end if;
+  select value into req from jsonb_array_elements(sess.requirements) where value ->> 'kind' = 'recall' and value ->> 'block_id' = p_block_id limit 1;
+  if req is null then raise exception 'question is not part of this session' using errcode = '22023'; end if;
+  -- Serialize per learner and question: two sessions answering it at once can't both count.
+  perform pg_advisory_xact_lock(hashtextextended('recall:' || uid::text || ':' || (req ->> 'lesson_id') || ':' || (req ->> 'check_id'), 0));
+  select * into k from private.lesson_check_keys
+    where lesson_id = req ->> 'lesson_id' and lesson_version = req ->> 'lesson_version' and check_id = req ->> 'check_id' and purpose = 'recall';
+  if not found then raise exception 'lesson changed' using errcode = '22023'; end if;
+  select * into prior from public.recall_results where session_id = p_session_id and block_id = p_block_id;
+  if found then
+    -- One attempt only: a repeat returns the recorded result.
+    return jsonb_build_object('correct', prior.correct, 'counts', prior.counts, 'correctOptionId', k.answer_option_id, 'replayed', true);
+  end if;
+  if sess.status <> 'issued' then raise exception 'session is not open' using errcode = '55000'; end if;
+  if not (p_option_id = any (k.option_ids)) then raise exception 'unknown option' using errcode = '22023'; end if;
+  v_correct := p_option_id = k.answer_option_id;
+  v_counts := not exists (select 1 from public.recall_results x where x.user_id = uid and x.lesson_id = req ->> 'lesson_id' and x.check_id = req ->> 'check_id')
+    and not exists (select 1 from public.knowledge_check_results x where x.user_id = uid and x.lesson_id = req ->> 'lesson_id' and x.check_id = req ->> 'check_id');
+  insert into public.recall_results (user_id, session_id, block_id, purpose, skill_id, lesson_id, lesson_version, check_id, review_id, option_id, correct, counts)
+    values (uid, p_session_id, p_block_id, req ->> 'purpose', req ->> 'skill_id', req ->> 'lesson_id', req ->> 'lesson_version', req ->> 'check_id',
+      nullif(req ->> 'review_id', '')::bigint, p_option_id, v_correct, v_counts);
+  return jsonb_build_object('correct', v_correct, 'counts', v_counts, 'correctOptionId', k.answer_option_id, 'replayed', false);
+end
+$$;
+
+-- ── submit_explanation: the four "explain your work" answers ─────────────
+create or replace function public.submit_explanation(p_session_id uuid, p_block_id text, p_answers jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  sess public.scheduled_sessions;
+  req jsonb;
+  key text;
+  val jsonb;
+begin
+  if uid is null then raise exception 'sign in required' using errcode = '28000'; end if;
+  select * into sess from public.scheduled_sessions where id = p_session_id and user_id = uid;
+  if not found then raise exception 'session not found' using errcode = 'P0002'; end if;
+  if sess.status <> 'issued' then raise exception 'session is not open' using errcode = '55000'; end if;
+  select value into req from jsonb_array_elements(sess.requirements) where value ->> 'kind' = 'explanation' and value ->> 'block_id' = p_block_id limit 1;
+  if req is null then raise exception 'explanation is not part of this session' using errcode = '22023'; end if;
+  if p_answers is null or jsonb_typeof(p_answers) <> 'object' then raise exception 'invalid answers' using errcode = '22023'; end if;
+  for key, val in select * from jsonb_each(p_answers) loop
+    if not (req -> 'prompts') ? key or jsonb_typeof(val) <> 'string' or char_length(val #>> '{}') > 1000
+        or (val #>> '{}') ~ '[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]' then
+      raise exception 'invalid answers' using errcode = '22023';
+    end if;
+  end loop;
+  insert into public.journal_entries (user_id, session_id, block_id, skill_id, lesson_id, explanation)
+    values (uid, p_session_id, p_block_id, req ->> 'skill_id', req ->> 'lesson_id', p_answers)
+    on conflict (session_id, block_id) do update set explanation = excluded.explanation, updated_at = now();
+  return jsonb_build_object('saved', true);
+end
+$$;
+
+-- ── complete_session: completion, then reviews and mastery, all verified here ──
+create or replace function public.complete_session(p_session_id uuid, p_client_event_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  sess public.scheduled_sessions;
+  req jsonb;
+  missing text[] := '{}';
+  prior public.completion_events;
+  review jsonb;
+  ladder int[] := array[1, 3, 7, 14, 30];
+  v_tz text;
+  v_done date;
+  r public.review_schedules;
+  v_recalled boolean;
+  v_safety boolean;
+  v_next int;
+  v_next_id bigint;
+  v_skill text;
+  v_lesson jsonb;
+  v_demonstrated text[] := '{}';
+  v_outcomes jsonb := '[]';
+begin
+  if uid is null then raise exception 'sign in required' using errcode = '28000'; end if;
+  select * into prior from public.completion_events where user_id = uid and client_event_id = p_client_event_id;
+  if found then
+    if prior.session_id <> p_session_id then raise exception 'client_event_id already used' using errcode = '23505'; end if;
+    return jsonb_build_object('status', 'completed', 'replayed', true, 'completionId', prior.id);
+  end if;
+  select * into sess from public.scheduled_sessions where id = p_session_id and user_id = uid for update;
+  if not found then raise exception 'session not found' using errcode = 'P0002'; end if;
+  if sess.status = 'completed' then
+    return jsonb_build_object('status', 'completed', 'replayed', true);
+  end if;
+  if sess.status <> 'issued' then raise exception 'session is not open' using errcode = '55000'; end if;
+
+  for req in select value from jsonb_array_elements(sess.requirements) loop
+    if req ->> 'kind' = 'check' then
+      if not exists (select 1 from public.knowledge_check_results x where x.user_id = uid and x.session_id = sess.id
+          and x.lesson_id = req ->> 'lesson_id' and x.lesson_version = req ->> 'lesson_version' and x.check_id = req ->> 'check_id' and (x.correct or x.revealed)) then
+        missing := missing || (req ->> 'check_id');
+      end if;
+    elsif req ->> 'kind' in ('exercise', 'checklist', 'flashcards') then
+      if not exists (select 1 from public.exercise_evidence e where e.user_id = uid and e.session_id = sess.id
+          and e.block_id = req ->> 'block_id' and e.items_done >= (req ->> 'count')::int) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    elsif req ->> 'kind' in ('project', 'self_recall') then
+      if not exists (select 1 from public.exercise_evidence e where e.user_id = uid and e.session_id = sess.id
+          and e.block_id = req ->> 'block_id' and char_length(trim(coalesce(e.note, ''))) >= (req ->> 'min_length')::int) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    elsif req ->> 'kind' = 'reflection' then
+      if not exists (select 1 from public.reflections x where x.user_id = uid and x.session_id = sess.id
+          and char_length(trim(x.text)) >= (req ->> 'min_length')::int) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    elsif req ->> 'kind' = 'recall' then
+      if not exists (select 1 from public.recall_results x where x.user_id = uid and x.session_id = sess.id and x.block_id = req ->> 'block_id') then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    elsif req ->> 'kind' = 'explanation' then
+      if not exists (select 1 from public.journal_entries j where j.user_id = uid and j.session_id = sess.id and j.block_id = req ->> 'block_id'
+          and (select coalesce(bool_and(char_length(trim(coalesce(j.explanation ->> p, ''))) >= (req ->> 'min_length')::int), false)
+               from jsonb_array_elements_text(req -> 'prompts') p)) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    else
+      missing := missing || ('unknown:' || coalesce(req ->> 'kind', 'null'));
+    end if;
+  end loop;
+
+  if cardinality(missing) > 0 then
+    return jsonb_build_object('status', 'incomplete', 'missing', to_jsonb(missing));
+  end if;
+
+  insert into public.completion_events (user_id, session_id, client_event_id, requirements_digest)
+    values (uid, sess.id, p_client_event_id, md5(sess.requirements::text));
+  update public.scheduled_sessions set status = 'completed', completed_at = now() where id = sess.id;
+  update public.task_occurrences set status = 'completed' where session_id = sess.id and status = 'pending';
+
+  -- Review dates follow the learner's actual activity: the later of the session's date and today
+  -- in the plan's time zone (a session opened yesterday and finished today counts from today).
+  select lp.time_zone into v_tz from public.learning_plans lp where lp.id = sess.plan_id;
+  v_done := greatest(sess.local_date, (now() at time zone coalesce(v_tz, 'UTC'))::date);
+  select pr.plan into v_lesson from public.plan_revisions pr where pr.id = sess.revision_id;
+
+  -- Reviews answered here: close each one once (a row locked by another completion is skipped
+  -- after it closes), then schedule the next step. Missing a review never closes it.
+  for r in select rs.* from public.review_schedules rs
+      where rs.user_id = uid and rs.status = 'due' and rs.step is not null
+        and rs.id in (select (x ->> 'review_id')::bigint from jsonb_array_elements(sess.requirements) x
+                      where x ->> 'kind' = 'recall' and x ->> 'purpose' = 'review' and nullif(x ->> 'review_id', '') is not null)
+      for update loop
+    select coalesce(bool_and(x.correct), false) into v_recalled from public.recall_results x where x.session_id = sess.id and x.review_id = r.id;
+    v_safety := exists (select 1 from jsonb_array_elements(coalesce(v_lesson -> 'skills', '[]'::jsonb)) s
+      where s ->> 'skillId' = r.skill_id and coalesce((s ->> 'safety')::boolean, false));
+    update public.review_schedules set status = 'done', outcome = case when v_recalled then 'recalled' else 'not_recalled' end,
+      closed_session_id = sess.id, closed_at = now() where id = r.id;
+    v_outcomes := v_outcomes || jsonb_build_object('skillId', r.skill_id, 'recalled', v_recalled);
+    if v_recalled and r.step >= 4 and not v_safety then continue; end if; -- graduated
+    v_next := case when v_recalled then least(r.step + 1, 4) else greatest(r.step - 1, 0) end;
+    v_next_id := null;
+    insert into public.review_schedules (user_id, skill_id, lesson_id, lesson_version, source_session_id, offset_days, due_date, step)
+      values (uid, r.skill_id, r.lesson_id, r.lesson_version, sess.id, ladder[v_next + 1], v_done + ladder[v_next + 1], v_next)
+      on conflict (user_id, skill_id, source_session_id, offset_days) do nothing
+      returning id into v_next_id;
+    update public.review_schedules set next_id = v_next_id where id = r.id;
+  end loop;
+
+  -- Lessons finished here start the ladder at step 0 (tomorrow's recall), once per skill.
+  for review in select value from jsonb_array_elements(sess.reviews) loop
+    if not exists (select 1 from public.review_schedules rs where rs.user_id = uid and rs.skill_id = review ->> 'skill_id' and rs.step is not null) then
+      insert into public.review_schedules (user_id, skill_id, lesson_id, lesson_version, source_session_id, offset_days, due_date, step)
+        values (uid, review ->> 'skill_id', review ->> 'lesson_id', review ->> 'lesson_version', sess.id, ladder[1], v_done + ladder[1], 0)
+        on conflict do nothing;
+    end if;
+  end loop;
+
+  -- Mastery: at least 2 mastery questions right on the first and only try, each one never
+  -- answered by this learner before (counts), plus their explanation of their own work.
+  for v_skill in select distinct x ->> 'skill_id' from jsonb_array_elements(sess.requirements) x
+      where x ->> 'kind' = 'recall' and x ->> 'purpose' = 'mastery' loop
+    if (select count(*) from public.recall_results x where x.session_id = sess.id and x.skill_id = v_skill and x.purpose = 'mastery' and x.correct and x.counts) >= 2
+        and exists (select 1 from public.journal_entries j where j.user_id = uid and j.skill_id = v_skill
+          and char_length(trim(coalesce(j.explanation ->> 'what', ''))) >= 20 and char_length(trim(coalesce(j.explanation ->> 'how', ''))) >= 20
+          and char_length(trim(coalesce(j.explanation ->> 'problem', ''))) >= 20 and char_length(trim(coalesce(j.explanation ->> 'learned', ''))) >= 20) then
+      insert into public.skill_mastery (user_id, skill_id, source, lesson_id, lesson_version, session_id)
+        select uid, v_skill, 'demonstrated', x ->> 'lesson_id', x ->> 'lesson_version', sess.id
+        from jsonb_array_elements(sess.requirements) x where x ->> 'kind' = 'recall' and x ->> 'skill_id' = v_skill limit 1
+        on conflict (user_id, skill_id, source) do nothing;
+      v_demonstrated := v_demonstrated || v_skill;
+    end if;
+  end loop;
+
+  return jsonb_build_object('status', 'completed', 'replayed', false, 'demonstrated', to_jsonb(v_demonstrated), 'reviews', v_outcomes);
+end
+$$;
+
+revoke all on function public.submit_recall(uuid, text, text) from public, anon;
+revoke all on function public.submit_explanation(uuid, text, jsonb) from public, anon;
+revoke all on function public.complete_session(uuid, uuid) from public, anon;
+grant execute on function public.submit_recall(uuid, text, text) to authenticated;
+grant execute on function public.submit_explanation(uuid, text, jsonb) to authenticated;
+grant execute on function public.complete_session(uuid, uuid) to authenticated;
+
+-- Mentor review (02B.3 tooling; for now the owner, in the SQL editor): records that a person
+-- confirmed the learner's understanding, e.g. after the question pool ran out. Not callable by
+-- any API role.
+create or replace function private.record_mentor_review(p_user_id uuid, p_skill_id text)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.skill_mastery (user_id, skill_id, source) values (p_user_id, p_skill_id, 'reviewed')
+  on conflict (user_id, skill_id, source) do nothing;
+$$;
+revoke all on function private.record_mentor_review(uuid, text) from public, anon, authenticated, service_role;

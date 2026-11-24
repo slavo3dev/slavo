@@ -105,22 +105,26 @@ Every activity carries an `availability`:
 
 In the preview, the placement reaches these routes only as the server-signed, 2-hour handoff token. Mobile can use these routes unchanged for an anonymous preview.
 
-### 4.2 Version 1 for saved progress (Phase 02A contract, not built)
+### 4.2 Version 1 for saved progress (contract 02A; built in 02B.2 Part B, local stack only)
 
-These replace the handoff with the signed-in learner's saved placement and plan. The request and response types are fixed in [`lib/learning/api/contracts.ts`](../../lib/learning/api/contracts.ts) (`API_VERSION = "v1"`). The routes are **not built**: persistence is blocked by the readiness gate ([17](./17-phase-02a-database-readiness-report.md)).
+These replace the handoff with the signed-in learner's saved placement and plan. The request and response types are fixed in [`lib/learning/api/contracts.ts`](../../lib/learning/api/contracts.ts) (`API_VERSION = "v1"`). Built in Phase 02B.2 Part B ([21](./21-phase-02b2-part-b-implementation-report.md)) behind `LEARNING_PERSISTENCE_ENABLED`, which is off on production until the owner approves migration 0700 and persistence. `GET /api/v1/lessons/:id`, `POST /study-time` and `POST /sync` are **not built** yet.
 
 | Route | Purpose | Notes |
 |---|---|---|
 | `GET /api/v1/me/plan` | The active plan, its revision and pinned versions | `NOT_FOUND` if none |
 | `POST /api/v1/me/plan` | Create or regenerate from the saved placement and new settings | A new append-only revision; completed history is kept (§6) |
-| `GET /api/v1/me/today?date=` | The issued session for the date, with the player script and progress merged in | Issues the session on first request; same `buildToday` and `buildSessionScript` |
+| `GET /api/v1/me/today?date=` | The issued session for the date, with the player script, progress and `composition` | Today's session is composed by `composeDay` (recall first, remediation, new work, mastery check) and issued on first request; a missed past day is never issued; a future day is a preview |
 | `GET /api/v1/lessons/:id` | `PublicLesson` + `PlayerScript` for one lesson | Public content; `ETag` = lesson version |
 | `POST /api/v1/me/sessions/:sessionId/checks` | `{ lessonId, lessonVersion, checkId, optionId }` | Graded in the database (`submit_knowledge_check`) against server-only keys. Each answer is a new attempt; explanation and answer only when right or from attempt 2 |
 | `PUT /api/v1/me/sessions/:sessionId/evidence/:blockId` | `{ kind, itemsDone, note?, clientEventId }` | Practice, checklist, flashcard, project and self-recall evidence; self-assessed, never mastery |
 | `PUT /api/v1/me/sessions/:sessionId/reflection` | `{ text, clientEventId }` | 20–1,000 characters; never sent to AI or analytics |
 | `POST /api/v1/me/sessions/:sessionId/complete` | `{ clientEventId }` | **No** done flag, score or duration. `complete_session` verifies the recorded evidence against the issued requirements, then writes the completion and review schedule in one transaction |
 | `POST /api/v1/me/study-time` | `{ sessionId, localDate, activeSeconds, source, clientEventId }` | Informational only; never evidence of learning or completion |
-| `GET /api/v1/me/progress` | Completion, consistency and milestones, kept separate | None of them implies mastery |
+| `POST /api/v1/me/sessions/:sessionId/recall` | `{ blockId, optionId }` | One attempt per recall question, graded by `submit_recall`; `counts` is false for a question seen before |
+| `PUT /api/v1/me/sessions/:sessionId/explanation/:blockId` | `{ clientEventId, answers }` | The four-part explanation, each answer ≤ 1,000 characters; self-assessed |
+| `GET /api/v1/me/skills` | Each skill's state and lock reason | `locked`, `available`, `completed`, `practise_again`, `needs_mentor_review`, `demonstrated`, `credited` |
+| `GET /api/v1/me/journal` | The learner's explanations | Owner only |
+| `GET /api/v1/me/progress` | Completion, consistency, milestones, recall, mastery, reviews, days behind, kept separate | Completion never implies mastery |
 | `GET /api/v1/me/reviews?from=&to=` | Due spaced reviews | Created on verified completion |
 | `POST /api/v1/me/sync` | Up to 50 queued events, applied in order (§7) | Idempotent by `clientEventId`; returns accepted and rejected IDs and the new `today` |
 
@@ -135,12 +139,9 @@ Rules for every `/api/v1/me/*` route:
 
 ## 5. Review scheduling
 
-**Proposed for Part B** ([20 §7](./20-mastery-learning-design.md#7-spaced-repetition-the-evaluation), [20 §13](./20-mastery-learning-design.md#13-react-native-compatibility)): new plans use a 1, 3, 7, 14, 30-day ladder that moves up on a recalled review and down on a missed one; recall opens each session; new blocks (`recall_check`, `explanation`, `evidence`) and sync kinds stay in the shared shapes. The rules below hold until then.
+**Built in Part B** ([21 §1 B3](./21-phase-02b2-part-b-implementation-report.md#b3-mastery-based-progression-liblearningprogression-pure)) for saved plans: a 1, 3, 7, 14, 30-day ladder that moves up a step on a recalled review and back one on a not-recalled one, counted from the day the session was actually done in the plan's time zone. Recall opens each session after the first. A missed review is never dropped and never counts as a failure; it comes back in the next session's recall, within the recall budget. Safety skills keep a 30-day maintenance review after the ladder. The shared blocks `recall_check` and `explanation` are in `PlayerScript`, so a mobile client renders the same sessions.
 
-Each lesson has `review.offsets` (default `[2, 7, 21, 60]` days).
-
-- **Today, in the preview:** the engine schedules reviews into the plan as `review` tasks. In the session they become flashcards, or a `self_recall` block when the skill is still an outline.
-- **Phase 2:** when a lesson is completed, due dates are computed from the completion date in the learner's time zone. A review is due on the first study day on or after that date. A missed review rolls forward; it is never dropped.
+The unsaved preview still uses each lesson's `review.offsets` (default `[2, 7, 21, 60]` days): the engine schedules reviews into the plan as `review` tasks, and the PDF shows them. In a saved plan those planned days are informational; the ladder decides when reviews are due.
 
 ## 6. Plans changing over time
 

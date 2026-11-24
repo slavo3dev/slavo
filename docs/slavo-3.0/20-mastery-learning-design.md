@@ -1,6 +1,6 @@
 # 20. Mastery-based learning: design, implementation and testing plan
 
-26 Dec 2026 · for the owner · **Approved 26 Dec as the scope of Phase 02B.2 Part B and Phase 02B.3, with the decisions in §0, which override anything below that differs.** Nothing is built yet. Implementation starts only after Part A passes its production acceptance (19f). Migration 0700 and production persistence each need a separate explicit approval.
+26 Dec 2026 · for the owner · **Approved 26 Dec as the scope of Phase 02B.2 Part B and Phase 02B.3, with the decisions in §0, which override anything below that differs.** B1–B5 are built on the local stack ([21](./21-phase-02b2-part-b-implementation-report.md)); differences are in §18a. Migration 0700 and production persistence each need a separate explicit approval.
 
 ## Summary
 
@@ -50,7 +50,7 @@
 ## 1. Scope and constraints
 
 - AI From Zero only for the launch; other tracks keep the current preview behaviour.
-- No new infrastructure: the same Next.js app, Supabase project, issuer and `/api/v1/me/*` pattern ([02](./02-system-architecture.md), [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built)).
+- No new infrastructure: the same Next.js app, Supabase project, issuer and `/api/v1/me/*` pattern ([02](./02-system-architecture.md), [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-contract-02a-built-in-02b2-part-b-local-stack-only)).
 - No AI-generated curriculum, no AI grading, no paid AI in planning or progression.
 - The database readiness gate holds. Persistent progress is switched on only by a server flag, `LEARNING_PERSISTENCE_ENABLED`, which defaults to off and needs your approval.
 - Advanced gamification is deferred. This design only makes XP and milestones possible later (§12).
@@ -382,7 +382,7 @@ Legacy fingerprints stay pinned. Microlearning plans issued before Part B keep t
 | Step | Work | Depends on |
 |---|---|---|
 | B0 | Part A accepted (19f) and this plan approved | You |
-| B1 | Persistence routes from [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built): plan, today, checks, evidence, reflection, complete, behind `LEARNING_PERSISTENCE_ENABLED` | B0 |
+| B1 | Persistence routes from [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-contract-02a-built-in-02b2-part-b-local-stack-only): plan, today, checks, evidence, reflection, complete, behind `LEARNING_PERSISTENCE_ENABLED` | B0 |
 | B2 | Content: recall pools of 9 per lesson, month 1 first (about 54 questions), then the rest (about 90); explanation prompts, evidence kinds, goal hints; drafted as `preview`, then your review | B0, in parallel with B1 |
 | B3 | Progression layer (`composeDay`), recall-first order, recall budget, first-lesson exemption, the 1/3/7/14/30 ladder; engine reserves the recall slot | B1 |
 | B4 | Migration 0700 (recall, mastery, journal, review steps) and the new `complete_session`; local stack, rehearsals | B3 |
@@ -406,6 +406,18 @@ Then gamification design: goal-based XP and milestone achievements over `learnin
 - B1–B6 is roughly two weeks of focused work, plus your content review, and today is 26 December.
 - Hard gating on 9 January holds only if Part A is accepted this week and the recall questions are reviewed by about 5 January.
 - The fallback keeps the launch date: ship B1, B2, B3 and B5 with **soft gating**. Locked skills show as "recommended after X" but can still be opened. The same records are kept, so switching hard gating on later is a configuration change, not a migration.
+
+## 18a. Implementation notes (26 Dec, B1–B5 built on the local stack)
+
+What was built is recorded in [21](./21-phase-02b2-part-b-implementation-report.md). Where it differs from this design:
+
+1. **The engine was not changed.** §18 B3 said the engine would reserve the recall slot. Instead, `composeDay` (`lib/learning/progression/`) reserves it when composing saved sessions, and ignores the engine's planned review tasks. No `ENGINE_VERSION` bump; legacy fingerprints unchanged. The roadmap and PDF still show the planned review days (limitation in 21 §7).
+2. **No new `evidence` block.** Practical work uses the existing exercise and project evidence (`exercise_evidence`); `journal_entries` holds only the four-part explanation. Text, code and link evidence kinds as separate journal fields are deferred with attachments (02B.3).
+3. **No separate `evaluate_mastery` function.** The mastery rule runs inside `complete_session`; `issue_plan` writes placement credit.
+4. **Exhausted pools** go to *Needs a mentor review*; the sign-off is the owner-only SQL function `private.record_mentor_review` (no screen yet).
+5. **Missed past days are never issued.** Catch-up sessions stay in 02B.3; today's session takes overdue recall within its budget.
+6. **Decision 10 (6-month, 12-minute AI From Zero option) is not built.** It needs a new template version and the feasibility tests in §0; it is open for B6 or 02B.3, as you prefer.
+7. All 16 lessons are still `preview`, so at launch only the three safety skills hard-gate (decision 6). Their questions need your review first.
 
 ## 19. Decisions for you (answered 26 Dec: see §0)
 

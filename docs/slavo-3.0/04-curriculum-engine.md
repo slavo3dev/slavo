@@ -18,7 +18,9 @@
 > - Projects can wait (`after: { skillId, days }`), with a fallback to the month's last 5 study days. A **sessions-only** project, such as AI From Zero's two-week value log, is left out when the plan fits only without it.
 > - Legacy `dailyMinutes` plans are unchanged (fingerprints pinned). See [17 §8](./17-phase-02a-database-readiness-report.md#8-independent-improvements).
 >
-> Not yet built: persistence, re-planning after missed days and milestone assessments. See [14](./14-phase-01c-implementation-report.md); differences from this spec are in [14 §3.3](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets) and [14 §9](./14-phase-01c-implementation-report.md#9-known-limitations).
+> **Phase 02B.2 Part B (2026-12-26):** saved plans and mastery-based progression (`lib/learning/progression/`, §5 and §8a) on the local stack; the engine is unchanged. See [21](./21-phase-02b2-part-b-implementation-report.md).
+>
+> Not yet built: re-planning after missed days, catch-up sessions and milestone assessments. See [14](./14-phase-01c-implementation-report.md); differences from this spec are in [14 §3.3](./14-phase-01c-implementation-report.md#33-engine-liblearningcurriculumenginets) and [14 §9](./14-phase-01c-implementation-report.md#9-known-limitations).
 
 ## 1. Purpose
 
@@ -134,7 +136,7 @@ All steps are deterministic. The same inputs and versions always produce the sam
 
 Retention is separate from completion (2.0 methodology). For each skill placed `learn` or `review`, schedule review tasks at **+2 days, +7 days, +21 days and +60 days** after its practice task, if they fall within the plan. Reviews are short (5–10 min) active-recall prompts. They use the 2.0 `ReviewSchedule` contract.
 
-**Proposed for Phase 02B.2 Part B (not built; [20 §7](./20-mastery-learning-design.md#7-spaced-repetition-the-evaluation)):** new microlearning plans stop placing reviews at generation time and reserve a recall slot each study day instead. A pure progression layer fills it from the learner's verified record: the last completed lesson first, then due reviews on a **1, 3, 7, 14, 30-day** ladder, which moves up one step on a recalled review and down one step on a missed one. Simulated on AI From Zero plans, the new ladder keeps 76 of 80 reviews inside the 3-month track (against 52–54 of 64 today). Legacy minutes-per-day plans keep +2, +7, +21 and +60.
+**Built in Phase 02B.2 Part B, for saved plans ([21](./21-phase-02b2-part-b-implementation-report.md); design [20 §7](./20-mastery-learning-design.md#7-spaced-repetition-the-evaluation)):** the pure progression layer (`lib/learning/progression/`) reserves a recall slot at the start of each study day after the first and fills it from the learner's verified record: the last completed lesson first, then safety skills, then the most overdue reviews, on a **1, 3, 7, 14, 30-day** ladder that moves up one step on a recalled review and back one on a not-recalled one, counted from the day the session was actually done. **One difference from the design:** the engine was not changed (no `ENGINE_VERSION` bump), so plans still contain the planned +2/+7/+21/+60 review tasks and the PDF shows them. Composition ignores those tasks for saved plans; the ladder decides what's due. Legacy minutes-per-day plans are unchanged.
 
 ## 6. Fitting the plan to time
 
@@ -195,15 +197,16 @@ Progress signals, never merged:
 - **Consistency:** adherence (Challenge Engine definition) and active days. The existing Porch-based streak becomes one input.
 - **Proficiency:** milestone-assessment and exercise criteria met, per skill.
 
-## 8a. Roadmap and progression (designed, not built)
+## 8a. Roadmap and progression (built in Phase 02B.2 Part B)
 
-[20 §4](./20-mastery-learning-design.md#4-architecture-roadmap-and-progression): the engine stays the **roadmap**: order, prerequisites, safety topics, months, milestones, projects and the PDF. A new pure module, `lib/learning/progression/`, composes each day from *roadmap + verified learner record + date*:
+[20 §4](./20-mastery-learning-design.md#4-architecture-roadmap-and-progression), as built ([21 §1 B3](./21-phase-02b2-part-b-implementation-report.md#b3-mastery-based-progression-liblearningprogression-pure)): the engine stays the **roadmap**: order, prerequisites, safety topics, months, milestones, projects and the PDF. `composeDay` (`lib/learning/progression/compose.ts`, `PROGRESSION_VERSION = progression.2026-12-27.1`) composes each saved study day from *roadmap + verified learner record + date*:
 
-1. recall (budgeted);
-2. remediation for a skill not yet demonstrated;
-3. the next roadmap tasks whose hard prerequisites are demonstrated or credited.
+1. recall (budgeted: 3/5/8 minutes and 2/3/5 items for 12/24/45-minute sessions; none in the first session);
+2. *Practise again* for the oldest skill whose mastery check failed (safety first), with unseen questions only; with fewer than 3 unseen questions left, the skill needs a mentor review instead;
+3. the next roadmap tasks whose hard prerequisites are demonstrated or credited (hard: reviewed lessons and safety skills; guided and labelled: preview lessons);
+4. after a lesson's last practice part, 3 mastery questions and the four-part explanation; then reflection.
 
-New material moves later when needed, never recall or safety topics. Same inputs, same session; the issued session is stored and never changes afterwards. When a learner falls behind the roadmap, the plan says so and offers re-planning (§9); it never re-plans by itself.
+Recall that doesn't fit moves to the next session (never safety). New material stops at the first task that doesn't fit. Same inputs, same session; the issued session is stored and never changes. A missed past day is never issued; today's session says how many study days the learner is behind. Re-planning stays manual (§9).
 
 ## 9. Regeneration and adaptation
 

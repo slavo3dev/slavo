@@ -3,10 +3,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { VerifiedUser } from "lib/auth/requestIdentity";
 import type { Plan, PlanDay } from "../curriculum/types";
 import { getLesson, lessonContentForSkill } from "../content/lessons";
-import { findCheck } from "../content/model";
+import { findCheck, findRecallCheck } from "../content/model";
 import { buildSessionScript, type LessonSource } from "../microlearning/assemble";
 import type { PlayerScript } from "../microlearning/player";
-import { requirementsFor, reviewsFor, tasksFor } from "./requirements";
+import { composeDay, type LearnerRecord } from "../progression/compose";
+import { buildComposedScript } from "../progression/script";
+import { composedReviews, composedTasks, requirementsFor, reviewsFor, tasksFor } from "./requirements";
 
 /**
  * The curriculum issuer (Phase 02B.1, approved in report 17 §10, decision 2).
@@ -92,16 +94,27 @@ export async function issuePlan(input: IssuePlanInput, rpc: Rpc = defaultRpc): P
   return data as { planId: string; revisionId: string; revision: number; replayed: boolean };
 }
 
-/** Answer keys for the checks in a script, from the reviewed lesson library. Server-only. */
-export function checkKeysFor(script: PlayerScript): { lesson_id: string; lesson_version: string; check_id: string; option_ids: string[]; answer_option_id: string }[] {
-  const keys = new Map<string, { lesson_id: string; lesson_version: string; check_id: string; option_ids: string[]; answer_option_id: string }>();
+export interface CheckKey {
+  lesson_id: string;
+  lesson_version: string;
+  check_id: string;
+  option_ids: string[];
+  answer_option_id: string;
+  /** Practice checks and recall questions are kept apart (migration 0700). */
+  purpose: "practice" | "recall";
+}
+
+/** Answer keys for the checks and recall questions in a script, from the lesson library. Server-only. */
+export function checkKeysFor(script: PlayerScript): CheckKey[] {
+  const keys = new Map<string, CheckKey>();
   for (const block of script.steps.flatMap((step) => step.blocks)) {
-    if (block.type !== "knowledge_check") continue;
+    if (block.type !== "knowledge_check" && block.type !== "recall_check") continue;
     const lesson = getLesson(block.lessonId);
     if (!lesson || lesson.version !== block.lessonVersion) throw new IssueError(`Lesson ${block.lessonId} changed while issuing.`);
-    const check = findCheck(lesson, block.checkId);
+    const purpose = block.type === "recall_check" ? "recall" : "practice";
+    const check = purpose === "recall" ? findRecallCheck(lesson, block.checkId) : findCheck(lesson, block.checkId);
     if (!check) throw new IssueError(`Check ${block.checkId} not found in ${block.lessonId}.`);
-    keys.set(`${lesson.id}|${lesson.version}|${check.id}`, { lesson_id: lesson.id, lesson_version: lesson.version, check_id: check.id, option_ids: check.options.map((option) => option.id), answer_option_id: check.answer });
+    keys.set(`${lesson.id}|${lesson.version}|${check.id}`, { lesson_id: lesson.id, lesson_version: lesson.version, check_id: check.id, option_ids: check.options.map((option) => option.id), answer_option_id: check.answer, purpose });
   }
   return [...keys.values()];
 }
@@ -141,4 +154,40 @@ export async function issueSession(input: IssueSessionInput, rpc: Rpc = defaultR
   });
   if (error) throw new IssueError("The session could not be issued.", error.code);
   return { ...(data as { sessionId: string; replayed: boolean }), script: payload.script };
+}
+
+/**
+ * Part B: the session for `date`, composed from the roadmap and the learner's verified record
+ * (recall first, remediation, gated new work). Returns null when there's nothing to do.
+ */
+export function composedPayload(plan: Plan, record: LearnerRecord, date: string, lessons: LessonSource = serverLessonSource) {
+  const composition = composeDay(plan, record, date, lessons);
+  const script = buildComposedScript(plan, composition, lessons);
+  if (!script) return { composition, payload: null };
+  return {
+    composition,
+    payload: { script, plannedMinutes: composition.minutes.total, requirements: requirementsFor(script), reviews: composedReviews(composition.tasks, lessons.forSkill), tasks: composedTasks(composition.tasks, lessons.forSkill), checkKeys: checkKeysFor(script) },
+  };
+}
+
+export type ComposedPayload = NonNullable<ReturnType<typeof composedPayload>["payload"]>;
+
+/** Issues a composed session. Idempotent per revision and date: a concurrent or repeated call returns the stored session. */
+export async function issueComposedSession(input: { user: Pick<VerifiedUser, "id">; revisionId: string; plan: Plan; date: string; payload: ComposedPayload }, rpc: Rpc = defaultRpc): Promise<{ sessionId: string; replayed: boolean }> {
+  const { payload } = input;
+  const { data, error } = await rpc("issue_session", {
+    p_user_id: input.user.id,
+    p_revision_id: input.revisionId,
+    p_local_date: input.date,
+    p_session_minutes: input.plan.session?.minutes ?? null,
+    p_planned_minutes: payload.plannedMinutes,
+    p_script_id: payload.script.id,
+    p_requirements: payload.requirements,
+    p_reviews: payload.reviews,
+    p_tasks: payload.tasks,
+    p_check_keys: payload.checkKeys,
+    p_script: payload.script,
+  });
+  if (error) throw new IssueError("The session could not be issued.", error.code);
+  return data as { sessionId: string; replayed: boolean };
 }

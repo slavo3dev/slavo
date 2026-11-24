@@ -21,7 +21,44 @@ export type PlayerBlock =
   | { type: "project"; id: string; title: string; brief: string; tailoring: string; requirements: string[]; completion: string[]; part?: { index: number; of: number } }
   | { type: "checklist"; id: string; title: string; items: string[] }
   | { type: "self_recall"; id: string; title: string; prompt: string; minLength: number }
-  | { type: "unavailable"; id: string; title: string; reason: string; objectives: string[] };
+  | { type: "unavailable"; id: string; title: string; reason: string; objectives: string[] }
+  | RecallCheckPlayerBlock
+  | ExplanationPlayerBlock;
+
+/**
+ * A server-graded recall question (Phase 02B.2 Part B). Public shape only: the answer and
+ * explanation stay on the server and come back after the single attempt. `fresh` is false when
+ * this learner has answered the question before: it is still asked, but it can't count as
+ * independent evidence of mastery (the database decides that, not this flag).
+ */
+export interface RecallCheckPlayerBlock {
+  type: "recall_check";
+  id: string;
+  purpose: "mastery" | "review";
+  skillId: string;
+  lessonId: string;
+  lessonVersion: string;
+  checkId: string;
+  /** For review questions: the review this answer closes. */
+  reviewId?: number;
+  context: string;
+  question: string;
+  options: { id: string; text: string }[];
+  fresh: boolean;
+}
+
+/** "Explain your work": four short answers saved to the learner's journal. */
+export interface ExplanationPlayerBlock {
+  type: "explanation";
+  id: string;
+  skillId: string;
+  lessonId: string;
+  title: string;
+  prompts: { id: "what" | "how" | "problem" | "learned"; prompt: string; minLength: number }[];
+}
+
+/** Where an explanation answer lives in `PlayerState.texts`. */
+export const explanationKey = (blockId: string, promptId: string): string => `${blockId}:${promptId}`;
 
 export interface PlayerStep {
   id: string;
@@ -48,6 +85,17 @@ export interface PlayerScript {
   summary: string[];
   completion: string[];
   notes: string[];
+  /** Part B: how a saved learner's session was composed (stored with the issued session). */
+  composition?: SessionComposition;
+}
+
+export interface SessionComposition {
+  version: string;
+  recall: { skillId: string; title: string; kind: "last_lesson" | "review"; overdueDays: number; safety: boolean }[];
+  deferredReviews: number;
+  remediation: { skillId: string; title: string; attempt: number } | null;
+  locked: { skillId: string; title: string; lockedBy: { skillId: string; title: string }[] }[];
+  behindDays: number;
 }
 
 export const LESSON_RECALL_MINUTES = 2;
@@ -110,10 +158,21 @@ export interface PlayerState {
   ticks: Record<string, string[]>;
   cards: Record<string, Record<string, "again" | "got_it">>;
   texts: Record<string, string>;
+  /** Recall answers: one attempt each, graded by the server (Part B). */
+  recall?: Record<string, RecallState>;
+}
+
+export interface RecallState {
+  optionId: string;
+  correct: boolean;
+  correctOptionId?: string;
+  explanation?: string;
+  /** Whether the database counted it as independent evidence. */
+  counts?: boolean;
 }
 
 export function initialPlayerState(script: PlayerScript): PlayerState {
-  return { scriptId: script.id, step: -1, checks: {}, ticks: {}, cards: {}, texts: {} };
+  return { scriptId: script.id, step: -1, checks: {}, ticks: {}, cards: {}, texts: {}, recall: {} };
 }
 
 export const PROJECT_NOTE_MIN = 20;
@@ -136,6 +195,12 @@ export function blockStatus(block: PlayerBlock, state: PlayerState): { done: boo
       return (state.texts[block.id]?.trim().length ?? 0) >= block.minLength ? { done: true } : { done: false, hint: `Write at least ${block.minLength} characters.` };
     case "project":
       return (state.texts[block.id]?.trim().length ?? 0) >= PROJECT_NOTE_MIN ? { done: true } : { done: false, hint: `Note what you did on the project today (at least ${PROJECT_NOTE_MIN} characters).` };
+    case "recall_check":
+      return state.recall?.[block.id] ? { done: true } : { done: false, hint: "Answer from memory, without looking anything up." };
+    case "explanation":
+      return block.prompts.every((prompt) => (state.texts[explanationKey(block.id, prompt.id)]?.trim().length ?? 0) >= prompt.minLength)
+        ? { done: true }
+        : { done: false, hint: `Answer each question in at least ${block.prompts[0]?.minLength ?? 20} characters.` };
     default:
       return { done: true };
   }

@@ -23,7 +23,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ ses
     if (!["P0002", "55000", "23505"].includes(error.code ?? "")) logFailure("POST complete", error);
     return dbErrorResponse(error);
   }
-  const result = data as { status: "completed" | "incomplete"; replayed?: boolean; missing?: string[] };
-  const response: CompleteResponse = result.status === "completed" ? { status: "completed", replayed: Boolean(result.replayed) } : { status: "incomplete", missing: result.missing ?? [] };
+  const result = data as { status: "completed" | "incomplete"; replayed?: boolean; missing?: string[]; demonstrated?: string[]; reviews?: { skillId: string; recalled: boolean }[] };
+  const response: CompleteResponse =
+    result.status === "completed"
+      ? { status: "completed", replayed: Boolean(result.replayed), ...(result.replayed ? {} : { demonstrated: result.demonstrated ?? [], reviews: result.reviews ?? [] }) }
+      : { status: "incomplete", missing: result.missing ?? [] };
   return v1Ok(response);
 }

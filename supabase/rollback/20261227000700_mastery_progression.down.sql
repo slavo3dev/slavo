@@ -119,6 +119,90 @@ $$;
 revoke all on function public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.issue_session(uuid, uuid, date, smallint, smallint, text, jsonb, jsonb, jsonb, jsonb) to service_role;
 
+-- B3/B4: mastery progression. complete_session back to its 0300 body (verbatim).
+drop function if exists private.record_mentor_review(uuid, text);
+drop function if exists public.submit_recall(uuid, text, text);
+drop function if exists public.submit_explanation(uuid, text, jsonb);
+create or replace function public.complete_session(p_session_id uuid, p_client_event_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  sess public.scheduled_sessions;
+  req jsonb;
+  missing text[] := '{}';
+  prior public.completion_events;
+  review jsonb;
+  offset_days int;
+begin
+  if uid is null then raise exception 'sign in required' using errcode = '28000'; end if;
+  select * into prior from public.completion_events where user_id = uid and client_event_id = p_client_event_id;
+  if found then
+    if prior.session_id <> p_session_id then raise exception 'client_event_id already used' using errcode = '23505'; end if;
+    return jsonb_build_object('status', 'completed', 'replayed', true, 'completionId', prior.id);
+  end if;
+  select * into sess from public.scheduled_sessions where id = p_session_id and user_id = uid for update;
+  if not found then raise exception 'session not found' using errcode = 'P0002'; end if;
+  if sess.status = 'completed' then
+    return jsonb_build_object('status', 'completed', 'replayed', true);
+  end if;
+  if sess.status <> 'issued' then raise exception 'session is not open' using errcode = '55000'; end if;
+
+  for req in select value from jsonb_array_elements(sess.requirements) loop
+    if req ->> 'kind' = 'check' then
+      if not exists (select 1 from public.knowledge_check_results r where r.user_id = uid and r.session_id = sess.id
+          and r.lesson_id = req ->> 'lesson_id' and r.lesson_version = req ->> 'lesson_version' and r.check_id = req ->> 'check_id' and (r.correct or r.revealed)) then
+        missing := missing || (req ->> 'check_id');
+      end if;
+    elsif req ->> 'kind' in ('exercise', 'checklist', 'flashcards') then
+      if not exists (select 1 from public.exercise_evidence e where e.user_id = uid and e.session_id = sess.id
+          and e.block_id = req ->> 'block_id' and e.items_done >= (req ->> 'count')::int) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    elsif req ->> 'kind' in ('project', 'self_recall') then
+      if not exists (select 1 from public.exercise_evidence e where e.user_id = uid and e.session_id = sess.id
+          and e.block_id = req ->> 'block_id' and char_length(trim(coalesce(e.note, ''))) >= (req ->> 'min_length')::int) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    elsif req ->> 'kind' = 'reflection' then
+      if not exists (select 1 from public.reflections r where r.user_id = uid and r.session_id = sess.id
+          and char_length(trim(r.text)) >= (req ->> 'min_length')::int) then
+        missing := missing || (req ->> 'block_id');
+      end if;
+    else
+      missing := missing || ('unknown:' || coalesce(req ->> 'kind', 'null'));
+    end if;
+  end loop;
+
+  if cardinality(missing) > 0 then
+    return jsonb_build_object('status', 'incomplete', 'missing', to_jsonb(missing));
+  end if;
+
+  insert into public.completion_events (user_id, session_id, client_event_id, requirements_digest)
+    values (uid, sess.id, p_client_event_id, md5(sess.requirements::text));
+  update public.scheduled_sessions set status = 'completed', completed_at = now() where id = sess.id;
+  update public.task_occurrences set status = 'completed' where session_id = sess.id and status = 'pending';
+  for review in select value from jsonb_array_elements(sess.reviews) loop
+    for offset_days in select (jsonb_array_elements_text(review -> 'offsets'))::int loop
+      insert into public.review_schedules (user_id, skill_id, lesson_id, lesson_version, source_session_id, offset_days, due_date)
+        values (uid, review ->> 'skill_id', review ->> 'lesson_id', review ->> 'lesson_version', sess.id, offset_days, sess.local_date + offset_days)
+        on conflict do nothing;
+    end loop;
+  end loop;
+  return jsonb_build_object('status', 'completed', 'replayed', false);
+end
+$$;
+revoke all on function public.complete_session(uuid, uuid) from public, anon;
+grant execute on function public.complete_session(uuid, uuid) to authenticated;
+drop table if exists public.journal_entries;
+drop table if exists public.skill_mastery;
+drop table if exists public.recall_results;
+drop index if exists public.review_schedules_open;
+alter table public.review_schedules drop column if exists step, drop column if exists outcome, drop column if exists next_id,
+  drop column if exists closed_session_id, drop column if exists closed_at;
+-- Recall keys go with their purpose column (their sessions' recall results are dropped above).
+delete from private.lesson_check_keys where purpose = 'recall';
+alter table private.lesson_check_keys drop column if exists purpose;
+
 drop index if exists public.plan_revisions_client_event;
 alter table public.scheduled_sessions drop column if exists script;
 alter table public.plan_revisions drop column if exists client_event_id;

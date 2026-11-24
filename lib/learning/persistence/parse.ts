@@ -133,3 +133,30 @@ export function parseComplete(value: unknown): Parsed<{ clientEventId: string }>
 }
 
 export type { AssessmentProfile };
+
+/** POST …/recall: the block and the chosen option. No "correct" flag, no check id or skill from the client. */
+export function parseRecall(value: unknown): Parsed<{ blockId: string; optionId: string }> {
+  if (!isPlainObject(value) || !keysWithin(value, ["blockId", "optionId"])) return fail("Invalid request.");
+  if (!isBlockId(value.blockId)) return fail("Invalid question.");
+  if (typeof value.optionId !== "string" || !/^[a-z0-9-]{1,40}$/.test(value.optionId)) return fail("Invalid option.");
+  return { ok: true, value: { blockId: value.blockId, optionId: value.optionId } };
+}
+
+export const EXPLAIN_PROMPT_IDS = ["what", "how", "problem", "learned"] as const;
+export const MAX_EXPLANATION_LENGTH = 1000;
+
+/** PUT …/explanation/:blockId: up to four answers (partial saves allowed), each up to 1,000 characters. */
+export function parseExplanation(value: unknown): Parsed<{ clientEventId: string; answers: Partial<Record<(typeof EXPLAIN_PROMPT_IDS)[number], string>> }> {
+  if (!isPlainObject(value) || !keysWithin(value, ["clientEventId", "answers"])) return fail("Invalid request.");
+  if (!isUuid(value.clientEventId)) return fail("Invalid clientEventId.");
+  const answers = value.answers;
+  if (!isPlainObject(answers) || !keysWithin(answers, [], EXPLAIN_PROMPT_IDS) || !Object.keys(answers).length) return fail("Invalid answers.");
+  const out: Partial<Record<(typeof EXPLAIN_PROMPT_IDS)[number], string>> = {};
+  for (const id of EXPLAIN_PROMPT_IDS) {
+    if (answers[id] === undefined) continue;
+    const text = cleanText(answers[id], MAX_EXPLANATION_LENGTH);
+    if (text === null) return fail(`Each answer can be up to ${MAX_EXPLANATION_LENGTH} characters.`);
+    out[id] = text;
+  }
+  return { ok: true, value: { clientEventId: value.clientEventId, answers: out } };
+}

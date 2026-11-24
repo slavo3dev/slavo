@@ -13,7 +13,7 @@ import { addDaysIso, weekdayOf } from "../curriculum/dates";
 import { flashcardsBlock, stageTotals, type PlayerBlock, type PlayerScript, type PlayerStep } from "./player";
 import type { SessionStage } from "./sessions";
 
-export const ASSEMBLY_VERSION = "assembly.2026-12-20.1";
+export const ASSEMBLY_VERSION = "assembly.2026-12-27.1";
 
 export interface LessonSource {
   forSkill: (skillId: string) => LessonContent | undefined;
@@ -70,7 +70,7 @@ export interface TodaySession {
 
 const allDays = (plan: Plan): PlanDay[] => plan.months.flatMap((month) => month.weeks.flatMap((week) => week.days));
 
-function stageOf(task: PlanTask): SessionStage {
+export function stageOf(task: PlanTask): SessionStage {
   return STAGE_OF[task.kind];
 }
 
@@ -182,7 +182,7 @@ function unavailable(task: PlanTask, plan: Plan, prefix: string): PlayerBlock {
   };
 }
 
-function blocksForTask(task: PlanTask, plan: Plan, lessons: LessonSource, date: string): PlayerBlock[] {
+export function blocksForTask(task: PlanTask, plan: Plan, lessons: LessonSource, date: string): PlayerBlock[] {
   const prefix = task.id;
   const lesson = task.skillId ? lessons.forSkill(task.skillId) : undefined;
   switch (task.kind) {
@@ -226,7 +226,7 @@ function blocksForTask(task: PlanTask, plan: Plan, lessons: LessonSource, date: 
   }
 }
 
-const STEP_TITLE: Record<TaskKind, (task: PlanTask) => string> = {
+export const STEP_TITLE: Record<TaskKind, (task: PlanTask) => string> = {
   lesson: (task) => task.title,
   review_lesson: (task) => task.title,
   refresher: (task) => task.title,

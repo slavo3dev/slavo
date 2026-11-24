@@ -105,7 +105,7 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 - [ ] Composite owner FKs reject cross-owner child rows.
 - [ ] Attempt + feedback + progress writes are transactional.
 - [x] Rate limits on assessment start, plan generation and PDF export (01C/01D, shared limiter).
-- [ ] `/api/me/*` completion and sync routes are idempotent by `clientEventId` and recompute completion from evidence ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built)).
+- [ ] `/api/me/*` completion and sync routes are idempotent by `clientEventId` and recompute completion from evidence ([15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-contract-02a-built-in-02b2-part-b-local-stack-only)).
 - [x] Migrations apply and roll back cleanly on disposable Postgres and local Supabase (local only; staging pending).
 - [x] Backup and restore reproduce rows, RLS, policies and grants (`scripts/db/backup-restore-local.sh`, local only).
 - [x] Cookie sessions: cross-site mutations refused, invalid or conflicting credentials never downgraded, sign-out isolated per browser (`yarn test:integration`, local only).
@@ -145,19 +145,25 @@ Phase 01C closed these (`tests/unit/curriculum.test.ts`):
 
 `yarn test:integration` ([`tests/integration/auth.spec.ts`](../../tests/integration/auth.spec.ts), 10 tests) and `yarn test:smoke` run a production build against the **local stack** on port 3100 (`scripts/test/local-app.mjs`, which refuses a non-local stack). Run `supabase db reset` first. It covers two accounts in two browsers: cookie sign-in, the legacy session move, isolation of posts, comments, likes, notifications and activity, the direct REST API, CSRF, credential rejection, sign-out isolation, proxy refresh, recovery and sign-up links (single use) and callback errors. **Report database results only for the environment they ran on**; a local pass is not a staging or production pass.
 
-### 4.3 Mastery-based progression (planned for Part B; [20 §17](./20-mastery-learning-design.md#17-testing-plan))
+### 4.3 Mastery-based progression (Phase 02B.2 Part B; [21 §5](./21-phase-02b2-part-b-implementation-report.md#5-test-results-local-stack-only))
 
-- [ ] `composeDay` determinism over random synthetic records
-- [ ] Capacity: required minutes ≤ session and ≤ 45; recall ≤ its budget; overflow reviews roll forward, never dropped
-- [ ] Recall first; no previous-lesson recall in the first session; remediation before new work
-- [ ] No issued task with an unmet hard prerequisite; parallel branches keep moving
-- [ ] Safety skills never credited by placement alone; their reviews never deferred past the next session
-- [ ] Missed-day gaps (1, 7, 30 days) give a valid session with no backlog beyond the recall budget
-- [ ] Monotonic: completion and mastery never removed; a failed review changes review state only
-- [ ] Review ladder steps, graduation after 30 days, safety maintenance; the §7 simulation as a regression test
-- [ ] Database: only definer functions write recall, mastery and review steps; revealed answers never count toward mastery; cross-account refused as not found; `clientEventId` replays idempotent; non-`https` links and oversized fields refused
-- [ ] Integration: two accounts, recall → failed mastery → remediation → pass → unlock; web and bearer clients get the same `today`
-- [ ] Smoke at 390 and 1440 px: recall step, Explain step, journal, Progress with four separate signals, locked-skill reason
+Built and passing on the local stack. Files: `tests/unit/progression.test.ts`, `tests/db/security.test.ts` (migration 0700 block), `tests/integration/persistence.spec.ts`, `tests/integration/workspace.spec.ts`.
+
+- [x] `composeDay` determinism over random synthetic records
+- [x] Capacity: required minutes ≤ the session (12/24/45); recall ≤ its budget; overflow reviews roll forward and are counted, never dropped
+- [x] Recall first; no previous-lesson recall in the first session; remediation before new work
+- [x] No issued task with an unmet hard prerequisite; parallel branches keep moving
+- [x] Safety skills never credited by placement; their reviews never deferred
+- [x] Missed-day gaps (1, 7, 30 days) give a valid session with no backlog beyond the recall budget; time zones (Kiritimati, Los Angeles, DST)
+- [x] Monotonic: completion and mastery never removed; a failed review changes review state only
+- [x] Review ladder steps, graduation after 30 days, safety maintenance; next review counted from the day the session was done
+- [x] Exhausted question pool → *Needs a mentor review*, no automatic retry
+- [x] Database: only definer functions write recall, mastery, journal and review steps; revealed answers never count toward mastery; cross-account refused as not found; replays idempotent; concurrent answers and completions give one row; writes after completion refused; anon can't execute the new functions
+- [x] Integration: two accounts; recall (wrong first answer, one-attempt replay), explanation, completion with a demonstrated skill, progress signals, skills, journal; the second learner gets 404 and an empty journal; a past date has no session; no answer fields in any browser response
+- [x] Workspace at 390 and 1440 px (`/app/today`, `journey`, `review`, `progress`, `journal`, the saved player, the no-plan state): one `h1`, labelled controls, named buttons and links, no horizontal overflow
+- [ ] Owner content review of the 144 recall questions (the 18 flagged first) and the three safety lessons ([21a](./content-review/21a-recall-question-review.md))
+- [ ] Independent QA, 4–6 Jan, with the synthetic scenarios in [21 §9](./21-phase-02b2-part-b-implementation-report.md#9-owner-actions)
+- [ ] Bearer-token (mobile) client gets the same `today` as the web client (the API supports it; no mobile client exists yet)
 
 ## 5. End-to-end persona journeys
 
@@ -232,7 +238,8 @@ The release in [09 Phase 1](./09-delivery-plan.md) ships only when:
 | Gate | Evidence required |
 |---|---|
 | Design system (Phase 00) | §6.1 automated checks pass; screenshot review done |
-| Persistence | 2.0 readiness gate cleared; §4 passing on staging |
+| Persistence | 2.0 readiness gate cleared; §4 passing on the local stack (no staging, owner decision); 0700 pre-flight, migration and post-check on production with a backup ([runbook §0700](./sql/release-02b-runbook.md#migration-0700-part-b-not-approved-yet)); owner approval to turn on `LEARNING_PERSISTENCE_ENABLED` |
+| Mastery gating at launch | The three AI From Zero safety lessons and their recall questions reviewed by the owner ([21 §6](./21-phase-02b2-part-b-implementation-report.md#6-content-readiness)) |
 | New track goes `available` | Catalog validation passes; content QA complete; E-journey for that track passes |
 | Paid track | Stripe flow regression passes; access check tested for subscribed, unsubscribed and expired users |
 | AI personalization on | Works with AI off; consent flag respected; provider data handling reviewed |

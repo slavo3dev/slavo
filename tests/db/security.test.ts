@@ -293,16 +293,12 @@ describe("learning records", () => {
   it("completes once with verified evidence, idempotently, and schedules the spaced reviews", async () => {
     const eventId = randomUUID();
     const done = await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: eventId });
-    expect(done.data).toEqual({ status: "completed", replayed: false });
+    expect(done.data).toMatchObject({ status: "completed", replayed: false });
     const replay = await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: eventId });
     expect(replay.data).toMatchObject({ status: "completed", replayed: true });
-    const reviews = await ana.client.from("review_schedules").select("offset_days, due_date").order("offset_days");
-    expect(reviews.data).toEqual([
-      { offset_days: 2, due_date: "2027-01-06" },
-      { offset_days: 7, due_date: "2027-01-11" },
-      { offset_days: 21, due_date: "2027-01-25" },
-      { offset_days: 60, due_date: "2027-03-05" },
-    ]);
+    // Migration 0700: the adaptive ladder starts at step 0 (1 day after the actual activity); later steps follow each review.
+    const reviews = await ana.client.from("review_schedules").select("offset_days, due_date, step").order("offset_days");
+    expect(reviews.data).toEqual([{ offset_days: 1, due_date: "2027-01-05", step: 0 }]);
     expect((await ben.client.from("review_schedules").select("id")).data).toHaveLength(0);
     // Completed history can't be rewritten, even by the server: the service role has no write
     // grant (migration 0400), and the table is append-only for its owner too.
@@ -359,6 +355,146 @@ describe("learning records", () => {
     // The old revision can no longer issue sessions.
     expect((await admin.rpc("issue_session", issueArgs("2027-01-11"))).error?.message).toMatch(/not current/);
     expect((await ana.client.from("plan_revisions").select("revision").order("revision")).data).toEqual([{ revision: 1 }, { revision: 2 }]);
+  });
+});
+
+describe("Phase 02B.2 Part B: recall, mastery, journal and the review ladder (migration 0700)", () => {
+  const lesson = { id: "afz-test-lesson", version: "2026-12-27.1" };
+  const versions = { engine: "engine.2026-12-21.2", template: "t", skillGraph: "s", lessons: "lessons.2026-12-27.1", catalog: "c", assessment: {} };
+  const recallKey = (check: string) => ({ lesson_id: lesson.id, lesson_version: lesson.version, check_id: check, option_ids: ["a", "b", "c"], answer_option_id: "b", purpose: "recall" });
+  const recallReq = (block: string, check: string, purpose: "mastery" | "review", skill = "ai.limits", reviewId: number | null = null) => ({ kind: "recall", block_id: block, purpose, skill_id: skill, lesson_id: lesson.id, lesson_version: lesson.version, check_id: check, review_id: reviewId });
+  const explainReq = (block: string, skill = "ai.limits") => ({ kind: "explanation", block_id: block, skill_id: skill, lesson_id: lesson.id, min_length: 20, prompts: ["what", "how", "problem", "learned"] });
+  const goodAnswers = { what: "I summarised my own meeting notes.", how: "I compared each bullet with the notes.", problem: "It saves time on weekly updates.", learned: "Fluent output still needs checking." };
+  let revisionId = "";
+  const issue = async (date: string, requirements: unknown[], keys: unknown[], reviews: unknown[] = []) => {
+    const result = await admin.rpc("issue_session", {
+      p_user_id: cara.id, p_revision_id: revisionId, p_local_date: date, p_session_minutes: 24, p_planned_minutes: 20, p_script_id: `session:b:${date}`,
+      p_requirements: requirements, p_reviews: reviews, p_tasks: [], p_check_keys: keys, p_script: { id: `session:b:${date}`, kind: "session", steps: [] },
+    });
+    expect(result.error).toBeNull();
+    return (result.data as { sessionId: string }).sessionId;
+  };
+  const recall = (session: string, block: string, option: string, who: Learner = cara) => who.client.rpc("submit_recall", { p_session_id: session, p_block_id: block, p_option_id: option });
+
+  beforeAll(async () => {
+    const plan = await admin.rpc("issue_plan", {
+      p_user_id: cara.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
+      p_placement: { blueprint_version: "bp.test", bank_version: "bank.test", starting_level: "building", skills: { "ai.how-ai-answers": "skip", "data.confidentiality": "skip" }, item_ids: [] },
+      p_reason: "initial", p_inputs: {}, p_versions: versions,
+      p_plan: { skills: [{ skillId: "ai.limits", safety: false }, { skillId: "ai.how-ai-answers", safety: false }, { skillId: "data.confidentiality", safety: true }] },
+      p_effective_from: "2027-01-04", p_client_event_id: randomUUID(),
+    });
+    expect(plan.error).toBeNull();
+    revisionId = (plan.data as { revisionId: string }).revisionId;
+  });
+
+  it("credits placement skips at plan time, never for a safety topic", async () => {
+    const rows = await cara.client.from("skill_mastery").select("skill_id, source");
+    expect(rows.data).toEqual([{ skill_id: "ai.how-ai-answers", source: "placement" }]);
+  });
+
+  it("refuses an issued recall question without a recall-purpose key", async () => {
+    const practiceKey = { ...recallKey("recall-nokey"), purpose: "practice", check_id: "recall-nokey" };
+    const result = await admin.rpc("issue_session", {
+      p_user_id: cara.id, p_revision_id: revisionId, p_local_date: "2027-01-20", p_session_minutes: 24, p_planned_minutes: 20, p_script_id: "session:b:x",
+      p_requirements: [recallReq("r-x", "recall-nokey", "mastery")], p_reviews: [], p_tasks: [], p_check_keys: [practiceKey], p_script: { id: "session:b:x", kind: "session", steps: [] },
+    });
+    expect(result.error?.code).toBe("23514");
+  });
+
+  it("grades one attempt per question, decides 'counts' itself, and keeps learners and the API out of the verified tables", async () => {
+    const session = await issue("2027-01-04", [recallReq("m1", "recall-q1", "mastery"), recallReq("m2", "recall-q2", "mastery"), recallReq("m3", "recall-q3", "mastery"), explainReq("explain")],
+      ["recall-q1", "recall-q2", "recall-q3"].map(recallKey), [{ skill_id: "ai.limits", lesson_id: lesson.id, lesson_version: lesson.version, offsets: [1] }]);
+
+    // Another learner can't answer, explain or complete it; anon can't call anything.
+    expect((await recall(session, "m1", "b", ben)).error?.code).toBe("P0002");
+    expect((await ben.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: goodAnswers })).error?.code).toBe("P0002");
+    expect((await ben.client.rpc("complete_session", { p_session_id: session, p_client_event_id: randomUUID() })).error?.code).toBe("P0002");
+    expect((await anon.rpc("submit_recall", { p_session_id: session, p_block_id: "m1", p_option_id: "b" })).error).not.toBeNull();
+
+    // Forged writes are refused: no learner write grant on any verified table.
+    expect((await cara.client.from("recall_results").insert({ session_id: session, block_id: "m1", purpose: "mastery", skill_id: "ai.limits", lesson_id: lesson.id, lesson_version: lesson.version, check_id: "recall-q1", option_id: "b", correct: true, counts: true })).error?.code).toBe("42501");
+    expect((await cara.client.from("skill_mastery").insert({ skill_id: "ai.limits", source: "demonstrated" })).error?.code).toBe("42501");
+    expect((await cara.client.from("journal_entries").insert({ session_id: session, block_id: "explain", skill_id: "ai.limits", lesson_id: lesson.id, explanation: goodAnswers })).error?.code).toBe("42501");
+    expect((await cara.client.from("review_schedules").update({ step: 4 }).eq("user_id", cara.id)).error?.code).toBe("42501");
+
+    // Unknown blocks and options are refused.
+    expect((await recall(session, "not-in-session", "b")).error?.code).toBe("22023");
+    expect((await recall(session, "m1", "z")).error?.code).toBe("22023");
+
+    // Five concurrent answers to one question: exactly one attempt is recorded.
+    const burst = await Promise.all(["a", "a", "b", "a", "c"].map((option) => recall(session, "m1", option)));
+    expect(burst.every((result) => !result.error)).toBe(true);
+    const rows = await cara.client.from("recall_results").select("option_id, counts").eq("block_id", "m1");
+    expect(rows.data).toHaveLength(1);
+    expect(rows.data?.[0].counts).toBe(true);
+    // A repeat returns the recorded result: no second attempt.
+    const first = rows.data?.[0].option_id;
+    const replay = await recall(session, "m1", first === "b" ? "a" : "b");
+    expect(replay.data).toMatchObject({ replayed: true, correct: first === "b" });
+
+    expect((await recall(session, "m2", "b")).data).toMatchObject({ correct: true, counts: true, correctOptionId: "b" });
+    expect((await recall(session, "m3", "b")).data).toMatchObject({ correct: true, counts: true });
+
+    // Completion needs the explanation; invalid answers are refused.
+    expect((await cara.client.rpc("complete_session", { p_session_id: session, p_client_event_id: randomUUID() })).data).toMatchObject({ status: "incomplete", missing: ["explain"] });
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: { ...goodAnswers, extra: "no" } })).error?.code).toBe("22023");
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: { what: "x".repeat(1001) } })).error?.code).toBe("22023");
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: { what: "bell\u0007" } })).error?.code).toBe("22023");
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: { what: "too short" } })).error).toBeNull();
+    expect((await cara.client.rpc("complete_session", { p_session_id: session, p_client_event_id: randomUUID() })).data).toMatchObject({ status: "incomplete" });
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: goodAnswers })).data).toEqual({ saved: true });
+
+    // Three concurrent completions with different event ids: one completion, one mastery row.
+    const completions = await Promise.all([0, 1, 2].map(() => cara.client.rpc("complete_session", { p_session_id: session, p_client_event_id: randomUUID() })));
+    expect(completions.every((result) => !result.error)).toBe(true);
+    expect(completions.filter((result) => (result.data as { replayed: boolean }).replayed === false)).toHaveLength(1);
+    expect((await cara.client.from("completion_events").select("id").eq("session_id", session)).data).toHaveLength(1);
+    expect((await cara.client.from("skill_mastery").select("source").eq("skill_id", "ai.limits")).data).toEqual([{ source: "demonstrated" }]);
+    expect((await cara.client.from("review_schedules").select("step, offset_days, due_date, status").eq("skill_id", "ai.limits")).data).toEqual([{ step: 0, offset_days: 1, due_date: "2027-01-05", status: "due" }]);
+
+    // Closed: nothing more can be written.
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: session, p_block_id: "explain", p_answers: goodAnswers })).error?.code).toBe("55000");
+
+    // The other learner sees none of it.
+    for (const table of ["recall_results", "skill_mastery", "journal_entries"]) expect((await ben.client.from(table).select("id")).data, table).toHaveLength(0);
+  });
+
+  it("never counts a revealed answer, moves reviews down the ladder on failure and up on success", async () => {
+    const open = (await cara.client.from("review_schedules").select("id").eq("skill_id", "ai.limits").eq("status", "due")).data?.[0]?.id as number;
+    // Review (one wrong) + a mastery attempt for another skill reusing questions already answered.
+    const s2 = await issue("2027-01-05", [recallReq("r1", "recall-q4", "review", "ai.limits", open), recallReq("r2", "recall-q5", "review", "ai.limits", open),
+      recallReq("m1", "recall-q1", "mastery", "ai.other"), recallReq("m2", "recall-q2", "mastery", "ai.other"), recallReq("m3", "recall-q3", "mastery", "ai.other"), explainReq("explain", "ai.other")],
+      ["recall-q1", "recall-q2", "recall-q3", "recall-q4", "recall-q5"].map(recallKey));
+    expect((await recall(s2, "r1", "b")).data).toMatchObject({ correct: true });
+    expect((await recall(s2, "r2", "a")).data).toMatchObject({ correct: false });
+    for (const block of ["m1", "m2", "m3"]) expect((await recall(s2, block, "b")).data, block).toMatchObject({ correct: true, counts: false });
+    expect((await cara.client.rpc("submit_explanation", { p_session_id: s2, p_block_id: "explain", p_answers: goodAnswers })).error).toBeNull();
+    const done = await cara.client.rpc("complete_session", { p_session_id: s2, p_client_event_id: randomUUID() });
+    expect(done.data).toMatchObject({ status: "completed", demonstrated: [], reviews: [{ skillId: "ai.limits", recalled: false }] });
+    expect((await cara.client.from("skill_mastery").select("id").eq("skill_id", "ai.other")).data).toHaveLength(0);
+    const ladder = (await cara.client.from("review_schedules").select("id, step, offset_days, due_date, status, outcome").eq("skill_id", "ai.limits").order("id")).data ?? [];
+    expect(ladder.map(({ step, offset_days, due_date, status, outcome }) => ({ step, offset_days, due_date, status, outcome }))).toEqual([
+      { step: 0, offset_days: 1, due_date: "2027-01-05", status: "done", outcome: "not_recalled" },
+      { step: 0, offset_days: 1, due_date: "2027-01-06", status: "due", outcome: null },
+    ]);
+    // Mastery history stays after the failed review.
+    expect((await cara.client.from("skill_mastery").select("source").eq("skill_id", "ai.limits")).data).toEqual([{ source: "demonstrated" }]);
+
+    // Recalled: up one step, 3 days after the actual activity.
+    const next = ladder[1].id as number;
+    const s3 = await issue("2027-01-06", [recallReq("r1", "recall-q6", "review", "ai.limits", next), recallReq("r2", "recall-q7", "review", "ai.limits", next)], ["recall-q6", "recall-q7"].map(recallKey));
+    await recall(s3, "r1", "b");
+    await recall(s3, "r2", "b");
+    expect((await cara.client.rpc("complete_session", { p_session_id: s3, p_client_event_id: randomUUID() })).data).toMatchObject({ status: "completed", reviews: [{ recalled: true }] });
+    const open2 = (await cara.client.from("review_schedules").select("step, offset_days, due_date, status").eq("skill_id", "ai.limits").eq("status", "due")).data ?? [];
+    expect(open2).toEqual([{ step: 1, offset_days: 3, due_date: "2027-01-09", status: "due" }]);
+  });
+
+  it("keeps the mentor-review function away from every API role", () => {
+    expect(env.sql("select has_function_privilege('authenticated', 'private.record_mentor_review(uuid, text)', 'EXECUTE') or has_function_privilege('service_role', 'private.record_mentor_review(uuid, text)', 'EXECUTE') or has_function_privilege('anon', 'private.record_mentor_review(uuid, text)', 'EXECUTE')")).toBe("f");
+    expect(env.sql("select has_function_privilege('authenticated', 'public.submit_recall(uuid, text, text)', 'EXECUTE') and not has_function_privilege('anon', 'public.submit_recall(uuid, text, text)', 'EXECUTE')")).toBe("t");
+    expect(env.sql("select count(*) from pg_class where relname in ('recall_results', 'skill_mastery', 'journal_entries') and relrowsecurity")).toBe("3");
   });
 });
 

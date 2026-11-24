@@ -50,6 +50,11 @@ interface PlanViewProps {
   onBackToPlacement: () => void;
   onRetake: () => void;
   onStartOver: () => void;
+  /**
+   * Part B: saves this plan to the signed-in learner's account. Absent for guests. Resolves to
+   * "saved", "not_ready" (saving isn't switched on) or an error message.
+   */
+  onSave?: (learningGoal: string | null) => Promise<{ status: "saved" } | { status: "not_ready" } | { status: "error"; message: string }>;
 }
 
 function Section({ id, title, icon, children }: { id: string; title: string; icon?: ReactNode; children: ReactNode }) {
@@ -306,6 +311,51 @@ function Footer({ props }: { props: PlanViewProps }) {
   );
 }
 
+function SavePlan({ onSave }: { onSave: NonNullable<PlanViewProps["onSave"]> }) {
+  const [goal, setGoal] = useState("");
+  const [state, setState] = useState<{ status: "idle" | "busy" | "saved" | "not_ready" } | { status: "error"; message: string }>({ status: "idle" });
+  const save = async () => {
+    setState({ status: "busy" });
+    setState(await onSave(goal.trim() ? goal.trim() : null));
+  };
+  return (
+    <Card as="section" aria-labelledby="save-plan">
+      <h2 id="save-plan" className="text-base font-semibold text-primary">
+        Save this plan
+      </h2>
+      {state.status === "saved" ? (
+        <div role="status" className="mt-2 space-y-3 text-sm text-secondary">
+          <p>Your plan is saved. Your sessions, reviews, progress and journal now live in your workspace.</p>
+          <Link href="/app/today" className="font-medium">
+            Go to Today
+          </Link>
+        </div>
+      ) : state.status === "not_ready" ? (
+        <p role="status" className="mt-2 text-sm text-secondary">
+          Saving plans isn&rsquo;t switched on yet. Your preview still works: open Today or download the PDF below.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-secondary">Save it to your account so each day&rsquo;s session is built from what you&rsquo;ve actually done: recall first, practice where you need it, and new lessons when you&rsquo;re ready.</p>
+          <label htmlFor="plan-goal" className="mt-3 block text-sm font-medium text-primary">
+            Your goal (optional)
+          </label>
+          <input id="plan-goal" value={goal} maxLength={200} onChange={(event) => setGoal(event.target.value)} placeholder="For example: draft weekly updates faster, checked by me" className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-base text-primary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30" />
+          <p className="mt-1 text-xs text-muted">Up to 200 characters. Only you see it; it never changes what&rsquo;s taught.</p>
+          <Button className="mt-3" variant="accent" disabled={state.status === "busy"} onClick={() => void save()}>
+            {state.status === "busy" ? "Saving…" : "Save my plan"}
+          </Button>
+          {state.status === "error" ? (
+            <p role="alert" className="mt-2 text-sm font-medium text-danger">
+              {state.message}
+            </p>
+          ) : null}
+        </>
+      )}
+    </Card>
+  );
+}
+
 function TodayAndPdf({ props }: { props: PlanViewProps }) {
   const [pdf, setPdf] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const download = async () => {
@@ -383,6 +433,7 @@ function PlanBody({ plan, props }: { plan: Plan; props: PlanViewProps }) {
         <p className="mt-2 text-xs text-border">Dates follow your time zone ({plan.timeZone.replace(/_/g, " ")}).</p>
       </Card>
 
+      {props.onSave ? <SavePlan onSave={props.onSave} /> : null}
       <TodayAndPdf props={props} />
 
       <div role="note" className="flex gap-3 rounded-xl border border-border bg-white px-4 py-3 text-sm text-secondary">

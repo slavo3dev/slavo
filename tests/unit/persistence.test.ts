@@ -5,7 +5,7 @@ import { findCheck } from "lib/learning/content/model";
 import { generatePlan } from "lib/learning/curriculum/engine";
 import type { Plan, PlanInput } from "lib/learning/curriculum/types";
 import { buildSessionScript, type LessonSource } from "lib/learning/microlearning/assemble";
-import { initialPlayerState, scriptDone, scriptForLesson, type PlayerScript, type PlayerState } from "lib/learning/microlearning/player";
+import { explanationKey, initialPlayerState, scriptDone, scriptForLesson, type PlayerScript, type PlayerState } from "lib/learning/microlearning/player";
 import { requirementsFor, reviewsFor, tasksFor, type SessionRequirement } from "lib/learning/persistence/requirements";
 import { checkKeysFor, issuePlan, issueSession, sessionPayload } from "lib/learning/persistence/issuer.server";
 
@@ -54,6 +54,10 @@ function satisfy(state: PlayerState, requirement: SessionRequirement, script: Pl
       expect(cards.length).toBe(requirement.count);
       return { ...state, cards: { ...state.cards, [requirement.block_id]: Object.fromEntries(cards.map((card) => [card.id, "again" as const])) } };
     }
+    case "recall":
+      return { ...state, recall: { ...state.recall, [requirement.block_id]: { optionId: "a", correct: false } } };
+    case "explanation":
+      return { ...state, texts: { ...state.texts, ...Object.fromEntries(requirement.prompts.map((id) => [explanationKey(requirement.block_id, id), "x".repeat(requirement.min_length)])) } };
     default:
       return { ...state, texts: { ...state.texts, [requirement.block_id]: "x".repeat(requirement.min_length) } };
   }

@@ -84,6 +84,21 @@ Say "commit and deploy". Claude commits on `develop`, merges into `main` and pus
 
 Work through [19f](../19f-production-acceptance-checklist.md) and send the results. Claude records them in 19e §11. Part A passes when every required row passes.
 
+## Migration 0700 (Part B): not approved yet
+
+`supabase/migrations/20261227000700_mastery_progression.sql`: the learning goal, repeat-safe plan saving, stored session scripts, recall results, mastery records, the journal and the review ladder ([21 §1 B4](../21-phase-02b2-part-b-implementation-report.md#b4-migration-0700-supabasemigrations20261227000700_mastery_progressionsql-rollback-in-supabaserollback)). Rehearsed locally on production's schema (`scripts/db/rehearse-release-local.sh`: pre-flight, apply, post-check, rollback, re-apply); that is a local result.
+
+**Run it only after you approve 0700 for production.** Every step is yours.
+
+1. **Backup.** Database → Backups: one from today. With point-in-time recovery, note the time just before step 3.
+2. **Pre-flight:** `release-02b-0700-preflight.sql` → `ready: true`. Keep its `info` counts. If `no_0700_objects_yet` is `false`, 0700 is already in: skip to step 4.
+3. **Run the migration.** SQL editor → new query → paste the whole file → Run, once. It's one transaction: an error changes nothing.
+4. **Post-checks:** `release-02b-0700-postcheck.sql` → `passed: true`; then `release-02b-0600-postcheck.sql` and `release-02b-postcheck.sql` → `passed: true`. Send the three JSON values to Claude.
+5. **If a 0700 check fails:** run `supabase/rollback/20261227000700_mastery_progression.down.sql` and send Claude the result. It restores the 0300/0400 functions and grants exactly and drops only 0700's objects. While persistence is off, no learner rows exist in them yet.
+6. **Persistence stays off** (`LEARNING_PERSISTENCE_ENABLED` unset) until you approve turning it on, separately. The code is safe to deploy before or after 0700 while the flag is off; the flag needs 0700 first.
+
+**Recovery after persistence is on:** the rollback deletes recall, mastery and journal rows. Don't run it then; turn the flag off instead (the routes answer "not available" and nothing is lost) and send Claude the failing check.
+
 ## Release from here: coordinated deploy (Part A review, 22 Dec)
 
 **Where production stands.** Read-only probes on 22 Dec ([19d §2](../19d-phase-02b2-part-a-readiness-report.md#2-production-as-found)) showed:

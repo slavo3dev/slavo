@@ -139,7 +139,9 @@ Estimated 25 minutes. The lesson follows a **Learn → Practice → Reflect** lo
 
 ### Persistence status
 
-Learning is currently a **session-only preview** (`learningPersistence.available = false`). State lives in React context, clears on page reload, and is reset when the signed-in user changes (the provider is keyed by user ID). Nothing is sent to the server. Durable enrollment is gated on the Supabase schema, RLS and recovery work described in `slavo-2.0/07-supabase-readiness.md` and `08-learning-engine-design.md`.
+- **Production:** learning is an unsaved preview. `LEARNING_PERSISTENCE_ENABLED` is unset, so the saved-learning routes answer "not available" and `/start` shows only the unsaved plan. Turning it on needs migration 0700 first and the owner's approval for each.
+- **Built and tested on the local stack (Phase 02B.2 Part B):** saved plans, recall-first daily sessions, mastery gating, the adaptive review ladder and the student workspace (below). See [`slavo-3.0/21`](./slavo-3.0/21-phase-02b2-part-b-implementation-report.md).
+- The original Day 1 path (`/learn/ai-from-zero/day-1`) is still a session-only preview in React context.
 
 A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, module, lesson, exercise and persistence status.
 
@@ -167,7 +169,22 @@ A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, mod
   A session completes when its activities are done.
 - **Lessons** at `/lessons/<id>`: 18 preview lessons, covering all of AI From Zero's 3-month path (Day 1 is `/lessons/ai-zero-day-1`) and AI for Marketing month one. Later marketing months are labelled outlines.
 - **PDF roadmap** (`POST /api/plans/roadmap`): milestones, weekly objectives, every scheduled session, projects and versions, marked as an unsaved preview.
-- Everything is an unsaved preview. Details: [`slavo-3.0/14`](./slavo-3.0/14-phase-01c-implementation-report.md) and [`slavo-3.0/16`](./slavo-3.0/16-phase-01d-implementation-report.md).
+- For visitors everything is an unsaved preview. Details: [`slavo-3.0/14`](./slavo-3.0/14-phase-01c-implementation-report.md) and [`slavo-3.0/16`](./slavo-3.0/16-phase-01d-implementation-report.md).
+
+### Saved learning, mastery and the student workspace (Phase 02B.2 Part B; behind `LEARNING_PERSISTENCE_ENABLED`, off on production)
+
+- **Save this plan** on `/start` for a signed-in learner, with an optional learning goal (up to 200 characters).
+- **Daily sessions composed on the server** (`lib/learning/progression/`) for AI From Zero:
+  - **recall first** (from the second session): the last lesson, then safety skills, then overdue reviews, within a recall budget (3/5/8 minutes for 12/24/45-minute sessions);
+  - **Practise again** after a failed mastery check: a corrective explanation, the summary, a worked example, a practical retry and unseen questions; when unseen questions run out, the skill needs a mentor review;
+  - new lessons in roadmap order; a lesson whose prerequisite isn't demonstrated stays locked when that prerequisite is reviewed content or a safety skill, and is "recommended after" otherwise;
+  - **Show what you understood** after a lesson's practice: 3 one-try questions and a four-part explanation;
+  - reflection.
+- **Mastery (*Demonstrated*)**: 2 of 3 first-try questions right (a question seen before never counts) plus the explanation, decided in the database. Placement can credit non-safety skills.
+- **Reviews** on a 1 → 3 → 7 → 14 → 30-day ladder that moves with the learner's results, counted from the day they actually studied. Missed days are never issued late; today's session says how far behind the learner is.
+- **History is permanent**: completion and mastery are never removed.
+- **Workspace** (signed in): `/app/today`, `/app/journey` (months, skill states, lock reasons, PDF), `/app/review`, `/app/progress` (Completed, Recall, Demonstrated, Refresh due, kept separate), `/app/journal` (the learner's explanations).
+- Recall questions: 144 for AI From Zero, all in preview pending the owner's review. Answers never reach the browser.
 
 ---
 
@@ -477,6 +494,25 @@ All routes live in `pages/api/`.
 | POST | `/api/check-user-email` | Check if an email is registered (unused) |
 | GET | `/api/hello` | Placeholder |
 
+**Saved learning, API v1** (`app/api/v1/me/*`, App Router; signed-in learner by cookie or bearer token; `Slavo-Api-Version: v1`; behind `LEARNING_PERSISTENCE_ENABLED`; shapes in `lib/learning/api/contracts.ts`):
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET / PUT | `/api/v1/me/profile` | Profile and learning goal |
+| GET / POST | `/api/v1/me/plan` | The saved plan; save one from a signed placement handoff |
+| GET | `/api/v1/me/today?date=` | Today's composed session, progress and composition summary |
+| POST | `/api/v1/me/sessions/{id}/checks` | Answer a practice knowledge check |
+| POST | `/api/v1/me/sessions/{id}/recall` | Answer a recall question (one attempt) |
+| PUT | `/api/v1/me/sessions/{id}/evidence/{blockId}` | Exercise, checklist, flashcard and project evidence |
+| PUT | `/api/v1/me/sessions/{id}/explanation/{blockId}` | The four-part explanation |
+| PUT | `/api/v1/me/sessions/{id}/reflection` | Reflection |
+| POST | `/api/v1/me/sessions/{id}/complete` | Record the session; returns skills demonstrated and reviews scheduled |
+| GET | `/api/v1/me/progress` | Completion, consistency, recall, mastery, reviews, days behind |
+| GET | `/api/v1/me/reviews` | The review ladder |
+| GET | `/api/v1/me/skills` | Each skill's state and lock reason |
+| GET | `/api/v1/me/journal` | The learner's explanations |
+| GET | `/api/v1/me/roadmap` | The saved plan's PDF |
+
 ---
 
 ## 20. Data model (Supabase tables)
@@ -491,6 +527,8 @@ All routes live in `pages/api/`.
 | `notifications` | In-app notifications | `id`, `recipient_email`, `actor_email`, `type`, `source_id`, `message`, `is_read`, `created_at` |
 | `user_activity` | Habit goals | `user_email`, `weekly_goal`, `longest_streak` |
 | `contact_messages` | Contact form submissions | `name`, `email`, `department`, `subject`, `message`, `website` |
+
+Learning records (migrations 0300, 0400 and 0700; owner-only RLS, written only through database functions): `learner_profiles`, `learning_plans`, `plan_revisions`, `scheduled_sessions`, `knowledge_check_results`, `exercise_evidence`, `reflections`, `review_schedules`, and from 0700 `recall_results`, `skill_mastery`, `journal_entries`. Migration 0700 is on the local stack only. See [`slavo-3.0/06`](./slavo-3.0/06-data-model.md).
 
 Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (quotes), `posts/*.md` (blog).
 
@@ -507,6 +545,7 @@ Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (
 | Mailchimp | Newsletter | `MAILCHIMP_API_KEY`, `MAILCHIMP_API_SERVER`, `MAILCHIMP_AUDIENCE_ID` |
 | Google Analytics | Analytics | `NEXT_PUBLIC_GOOGLE_ANALYTICS` |
 | App URLs | Stripe redirect URLs | `NEXT_PUBLIC_BASE_URL` |
+| Saved learning | Turns on the `/api/v1/me/*` learning routes | `LEARNING_PERSISTENCE_ENABLED` (exactly `true`; unset on production until the owner approves) |
 
 ---
 
@@ -518,6 +557,8 @@ Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (
 | `yarn lint` | ESLint (TypeScript, React, hooks, a11y, Prettier) |
 | `yarn test` | Vitest unit tests |
 | `yarn test:smoke` | Playwright smoke tests against a production build on port 3100 |
+| `yarn test:integration` | Two-account auth, isolation, CSRF, saved learning and the student workspace (local Supabase stack) |
+| `yarn test:db` | Database security suite against the local stack |
 
 - **Unit tests** (`tests/unit`): 13 tests for the learning engine (no fake persistence, targeted feedback, passing ≠ mastery, re-check after answer changes, reflection limits, clean reset, no stale feedback) and newsletter email validation.
 - **Smoke tests** (`tests/smoke`): key routes stay reachable; the learning catalog is read-only; Day 1 feedback, completion and reset-on-reload work; the Day 1 layout is usable on mobile and desktop.
@@ -528,7 +569,7 @@ Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (
 
 Things noticed while documenting. Worth reviewing, but none of them were changed.
 
-- **Learning progress isn't saved.** AI From Zero is a session-only preview with one lesson; the other eight days and three paths are planned.
+- **Learning progress isn't saved on production yet.** Saved learning is built (Phase 02B.2 Part B) but off until the owner approves migration 0700 and persistence.
 - **The expiry cron isn't scheduled in this repo.** There is no `vercel.json`, so `/api/cron/expire-subscriptions` only runs if something external calls it. It requires `Authorization: Bearer $CRON_SECRET` (at least 16 characters) and refuses to run without it. It stays off until Stripe renewals are verified in test mode.
 - **Several API routes trust client input without auth checks**, e.g. `cancel-subscription` (any `userId`), `notifications?email=` (anyone's notifications), `getUserActivity?email=`, comment PUT/DELETE by `id`, and `updateSources` (writes any column name).
 - **`check-user-email` lists users with the public anon key**, which normally lacks admin rights, so it would likely fail if called.

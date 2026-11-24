@@ -13,6 +13,7 @@
 import type { CheckResult, PublicLesson } from "../content/model";
 import type { Plan, PlanVersions } from "../curriculum/types";
 import type { SessionPreview } from "../curriculum/service.types";
+import type { SessionComposition } from "../microlearning/player";
 import type { PlayerScript } from "../microlearning/player";
 import type { SessionMinutes } from "../microlearning/sessions";
 import type { Weekday } from "../onboarding/options";
@@ -102,7 +103,17 @@ export interface TodayResponse extends SessionPreview {
   sessionId: string | null;
   status: "issued" | "completed" | "none";
   progress: SessionProgress | null;
+  /** Part B: how today's session was put together from the learner's record (absent on previews). */
+  composition?: TodayComposition;
 }
+
+/** Part B (B3): why today's session holds what it holds. Explanatory only. */
+export type TodayComposition = SessionComposition & {
+  /** Past date with no issued session: missed days are never issued late; today continues where you stopped. */
+  missed?: boolean;
+  /** Nothing to learn or review today. */
+  caughtUp?: boolean;
+};
 
 export interface SessionProgress {
   /** Script block id -> state, from the server's verified results. */
@@ -113,6 +124,61 @@ export interface SessionProgress {
   written: string[];
   /** blockId -> the learner's own saved text, so any device can resume (added in Part B). */
   texts?: Record<string, string>;
+  /** Part B: recall answers by block id (one attempt each); explanation answers are in `texts` as "blockId:promptId". */
+  recall?: Record<string, { optionId: string; correct: boolean; counts: boolean; correctOptionId?: string; explanation?: string }>;
+}
+
+// ── POST /api/v1/me/sessions/:id/recall ─────────────────────────────────
+export interface RecallAnswerRequest {
+  blockId: string;
+  optionId: string;
+}
+export interface RecallAnswerResponse {
+  correct: boolean;
+  /** False when this learner had answered the question before: it can't count towards mastery. */
+  counts: boolean;
+  correctOptionId: string;
+  explanation: string;
+  replayed: boolean;
+}
+
+// ── PUT /api/v1/me/sessions/:id/explanation/:blockId ────────────────────
+export interface ExplanationRequest {
+  clientEventId: string;
+  answers: Partial<Record<"what" | "how" | "problem" | "learned", string>>;
+}
+
+// ── GET /api/v1/me/skills ───────────────────────────────────────────────
+export interface SkillsResponse {
+  skills: {
+    skillId: string;
+    title: string;
+    month: number;
+    safety: boolean;
+    gating: "hard" | "guided";
+    state: "locked" | "available" | "completed" | "practise_again" | "needs_mentor_review" | "demonstrated" | "credited";
+    lockedBy: { skillId: string; title: string }[];
+    recommendedAfter: { skillId: string; title: string }[];
+    refreshDue: boolean;
+    masteryAttempts: number;
+  }[];
+}
+
+// ── GET /api/v1/me/journal ──────────────────────────────────────────────
+export interface JournalEntry {
+  sessionId: string;
+  date: string;
+  skillId: string;
+  lessonId: string;
+  title: string;
+  explanation: Partial<Record<"what" | "how" | "problem" | "learned", string>>;
+  notes: { blockId: string; text: string }[];
+  reflection: string | null;
+}
+export interface JournalResponse {
+  entries: JournalEntry[];
+  /** Reflections from sessions without a lesson explanation (review-only days). */
+  reflections: { sessionId: string; date: string; text: string }[];
 }
 
 // ── GET /api/v1/lessons/:id ─────────────────────────────────────────────
@@ -151,7 +217,16 @@ export interface ReflectionRequest {
 export interface CompleteRequest {
   clientEventId: string;
 }
-export type CompleteResponse = { status: "completed"; replayed: boolean } | { status: "incomplete"; missing: string[] };
+export type CompleteResponse =
+  | {
+      status: "completed";
+      replayed: boolean;
+      /** Part B: skills demonstrated by this completion (empty on a replay). */
+      demonstrated?: string[];
+      /** Part B: reviews this session closed, and whether each was recalled. */
+      reviews?: { skillId: string; recalled: boolean }[];
+    }
+  | { status: "incomplete"; missing: string[] };
 
 // ── POST /api/v1/me/study-time (informational only, never evidence) ──────
 export interface StudyTimeRequest {
@@ -168,6 +243,11 @@ export interface ProgressResponse {
   completion: { sessionsCompleted: number; sessionsScheduledToDate: number; lessonsCompleted: number };
   consistency: { activeDaysLast28: number; studyDaysLast28: number };
   milestones: { month: number; milestone: string; date: string; checkedIn: boolean }[];
+  /** Part B: the four signals, kept separate. Completion never implies mastery. */
+  mastery?: { demonstrated: number; credited: number; practiseAgain: number; needsMentorReview: number; totalSkills: number };
+  recall?: { answered: number; correctFirstTry: number; last28Answered: number; last28Correct: number };
+  reviews?: { due: number; refreshDue: number; nextDue: string | null };
+  behindDays?: number;
 }
 
 // ── GET /api/v1/me/reviews?from=&to= ────────────────────────────────────

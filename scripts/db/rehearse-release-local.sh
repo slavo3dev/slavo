@@ -96,9 +96,11 @@ expect "deleted account's email gone from like lists, comments and activity" "$(
 expect "release post-check passes after a deletion" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 
 step "5c. Migration 0700 (Part B persistence and mastery)"
+expect "0700 pre-flight ready on production's current schema" "$(psql_q $S/release-02b-0700-preflight.sql | grep -o '"ready": [a-z]*')" '"ready": true'
 psql_f $M/20261227000700_mastery_progression.sql
 expect "0700 issuing signatures" "$(psql_c "select string_agg(proname || '/' || pronargs, ',' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('issue_plan', 'issue_session')")" "issue_plan/12,issue_session/11"
 expect "0700 issuing stays service-role only" "$(psql_c "select count(*) from pg_proc p where pronamespace = 'public'::regnamespace and proname in ('issue_plan', 'issue_session') and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))")" "0"
+expect "0700 postcheck passes" "$(psql_q $S/release-02b-0700-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 expect "release post-check still passes with 0700" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 expect "0600 post-check still passes with 0700" "$(psql_q $S/release-02b-0600-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 
@@ -121,6 +123,7 @@ psql_f $M/20261223000600_stabilization.sql
 expect "post-check passes after re-apply" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 expect "0600 post-check passes after re-apply" "$(psql_q $S/release-02b-0600-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 psql_f $M/20261227000700_mastery_progression.sql
+expect "0700 postcheck passes after re-apply" "$(psql_q $S/release-02b-0700-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 expect "0700 re-applies" "$(psql_c "select count(*) from information_schema.columns where table_schema = 'public' and ((table_name, column_name) in (('learner_profiles', 'learning_goal'), ('plan_revisions', 'client_event_id'), ('scheduled_sessions', 'script')))")" "3"
 
 step "7. Clean up"

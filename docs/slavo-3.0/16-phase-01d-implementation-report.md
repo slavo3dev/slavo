@@ -397,7 +397,7 @@ Knowledge-check answers, option feedback and explanations never leave the server
    - profiles, placements, plans and plan versions;
    - completions with evidence, reflections and review schedules;
    - owner-only RLS.
-4. **The `/api/me/*` routes** from [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-phase-02a-contract-not-built), with server-recomputed completion and idempotent sync.
+4. **The `/api/me/*` routes** from [15 §4.2](./15-mobile-and-microlearning-architecture.md#42-version-1-for-saved-progress-contract-02a-built-in-02b2-part-b-local-stack-only), with server-recomputed completion and idempotent sync.
 5. **`/app/today` and `/app/plan`** on saved plans; regeneration keeps completed history.
 
 **Out of scope:**

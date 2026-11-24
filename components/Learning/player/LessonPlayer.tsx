@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, CheckCircle2, Clock, Info, Lightbulb, ShieldCheck } from "lucide-react";
 import type { CheckResult, Illustration } from "lib/learning/content/model";
-import { blockStatus, initialPlayerState, stepDone, summarize, type PlayerBlock, type PlayerScript, type PlayerState } from "lib/learning/microlearning/player";
+import { blockStatus, explanationKey, initialPlayerState, stepDone, summarize, type PlayerBlock, type PlayerScript, type PlayerState, type RecallState } from "lib/learning/microlearning/player";
 import { SESSION_STAGES, stageLabels } from "lib/learning/microlearning/sessions";
 import { Badge, Button, Card, Checkbox, ProgressBar } from "@/components/ui";
 
@@ -22,13 +22,27 @@ export interface LessonPlayerProps {
   exit?: { label: string; onExit: () => void };
   /** Heading level for the player's title (the page may already have an h1). */
   headingLevel?: 1 | 2;
+  /**
+   * Saved sessions (Part B): answers are graded by the learner's own session API and the
+   * caller saves evidence as state changes. Without it, the player is an unsaved preview.
+   */
+  server?: PlayerServer;
 }
 
-type CheckPost = (body: { lessonId: string; version: string; checkId: string; optionId: string; attempt: number }) => Promise<{ ok: true; data: CheckResult } | { ok: false; message: string }>;
+export type CheckPost = (body: { lessonId: string; version: string; checkId: string; optionId: string; attempt: number; blockId: string }) => Promise<{ ok: true; data: CheckResult } | { ok: false; message: string }>;
+export type RecallPost = (body: { blockId: string; optionId: string }) => Promise<{ ok: true; data: RecallState } | { ok: false; message: string }>;
+export interface PlayerServer {
+  check: CheckPost;
+  recall: RecallPost;
+}
 
-const postCheck: CheckPost = async (body) => {
+const Mode = createContext<{ saved: boolean; check: CheckPost; recall?: RecallPost }>({ saved: false, check: (body) => postCheck(body) });
+
+type PreviewCheckPost = (body: { lessonId: string; version: string; checkId: string; optionId: string; attempt: number }) => Promise<{ ok: true; data: CheckResult } | { ok: false; message: string }>;
+
+const postCheck: PreviewCheckPost = async ({ lessonId, version, checkId, optionId, attempt }) => {
   try {
-    const response = await fetch("/api/lessons/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch("/api/lessons/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lessonId, version, checkId, optionId, attempt }) });
     const json = (await response.json()) as { ok: true; data: CheckResult } | { ok: false; message: string };
     return json;
   } catch {
@@ -36,7 +50,17 @@ const postCheck: CheckPost = async (body) => {
   }
 };
 
-export function LessonPlayer({ script, state: given, onStateChange, exit, headingLevel = 2 }: LessonPlayerProps) {
+export function LessonPlayer(props: LessonPlayerProps) {
+  const { server } = props;
+  return (
+    <Mode.Provider value={server ? { saved: true, check: server.check, recall: server.recall } : { saved: false, check: (body) => postCheck(body) }}>
+      <PlayerBody {...props} />
+    </Mode.Provider>
+  );
+}
+
+function PlayerBody({ script, state: given, onStateChange, exit, headingLevel = 2 }: LessonPlayerProps) {
+  const { saved } = useContext(Mode);
   const state = given && given.scriptId === script.id ? given : initialPlayerState(script);
   const [showTime, setShowTime] = useState(true);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -112,7 +136,11 @@ export function LessonPlayer({ script, state: given, onStateChange, exit, headin
           <Heading ref={headingRef} tabIndex={-1} className="mt-3 font-serif text-3xl text-primary focus:outline-none">
             Well done: {script.title}
           </Heading>
-          <p className="mt-3 text-sm text-secondary">You completed every activity. This is an unsaved preview, so this result isn&rsquo;t stored and won&rsquo;t appear in your progress.</p>
+          <p className="mt-3 text-sm text-secondary">
+            {saved
+              ? "You've done every activity. Your answers are saved; finishing records the session, and the server decides what you've demonstrated."
+              : "You completed every activity. This is an unsaved preview, so this result isn’t stored and won’t appear in your progress."}
+          </p>
         </div>
         <Card>
           <h3 className="text-sm font-semibold text-primary">What you did</h3>
@@ -120,7 +148,7 @@ export function LessonPlayer({ script, state: given, onStateChange, exit, headin
             <li>
               {summary.steps} {summary.steps === 1 ? "step" : "steps"} worked through: {script.stages.map((entry) => stageLabels[entry.stage]).join(", ")}.
             </li>
-            {summary.written ? <li>{summary.written === 1 ? "1 written answer" : `${summary.written} written answers`}, kept in this tab only.</li> : null}
+            {summary.written ? <li>{summary.written === 1 ? "1 written answer" : `${summary.written} written answers`}, {saved ? "saved to your journal" : "kept in this tab only"}.</li> : null}
             {summary.checks ? (
               <li>
                 Knowledge checks: {summary.correctFirstTime} of {summary.checks} right first time{summary.explained ? `, ${summary.explained} explained after two tries` : ""}.
@@ -226,7 +254,7 @@ export function LessonPlayer({ script, state: given, onStateChange, exit, headin
           <button type="button" className="text-secondary underline underline-offset-2 hover:text-primary" onClick={exit.onExit}>
             Pause and {exit.label.toLowerCase()}
           </button>{" "}
-          <span className="text-muted">(your answers stay in this tab until you reload or sign out)</span>
+          <span className="text-muted">{saved ? "(your answers are saved; come back to this session any time today)" : "(your answers stay in this tab until you reload or sign out)"}</span>
         </p>
       ) : null}
     </div>
@@ -239,6 +267,17 @@ function firstIncomplete(script: PlayerScript, state: PlayerState): number {
 }
 
 function PreviewNote() {
+  const { saved } = useContext(Mode);
+  if (saved) {
+    return (
+      <p role="note" className="flex gap-2 rounded-xl bg-tint px-4 py-3 text-sm text-primary">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+        <span>
+          <span className="font-semibold">Saved to your account.</span> Your answers, work and reflections are private to you. Recall questions have one try each and are graded on the server.
+        </span>
+      </p>
+    );
+  }
   return (
     <p role="note" className="flex gap-2 rounded-xl bg-tint px-4 py-3 text-sm text-primary">
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
@@ -436,6 +475,18 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
           <WrittenAnswer id={block.id} label="What did you do on the project today?" minLength={20} value={state.texts[block.id] ?? ""} onChange={(value) => text(block.id, value)} />
         </Panel>
       );
+    case "recall_check":
+      return <RecallQuestion block={block} state={state} set={set} />;
+    case "explanation":
+      return (
+        <Panel title={block.title} icon={<BookOpen className="h-5 w-5 text-accent" aria-hidden="true" />}>
+          <p className="text-sm text-secondary">Explain the work you just did in your own words. It goes into your private learning journal, and it&rsquo;s part of showing you understood the lesson (self-assessed, not graded).</p>
+          {block.prompts.map((prompt) => {
+            const key = explanationKey(block.id, prompt.id);
+            return <WrittenAnswer key={key} id={key} label={prompt.prompt} minLength={prompt.minLength} maxLength={1000} value={state.texts[key] ?? ""} onChange={(value) => text(key, value)} />;
+          })}
+        </Panel>
+      );
     case "unavailable":
       return (
         <Panel tone="tint" title={block.title}>
@@ -453,7 +504,8 @@ function Block({ block, state, set }: { block: PlayerBlock; state: PlayerState; 
   }
 }
 
-function WrittenAnswer({ id, label, minLength, value, onChange }: { id: string; label: string; minLength: number; value: string; onChange: (value: string) => void }) {
+function WrittenAnswer({ id, label, minLength, value, onChange, maxLength = 2000 }: { id: string; label: string; minLength: number; value: string; onChange: (value: string) => void; maxLength?: number }) {
+  const { saved } = useContext(Mode);
   const length = value.trim().length;
   return (
     <div>
@@ -464,13 +516,13 @@ function WrittenAnswer({ id, label, minLength, value, onChange }: { id: string; 
         id={id}
         rows={4}
         value={value}
-        maxLength={2000}
+        maxLength={maxLength}
         aria-describedby={`${id}-count`}
         onChange={(event) => onChange(event.target.value)}
         className="mt-2 w-full rounded-xl border border-border bg-white px-3 py-2 text-base text-primary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
       />
       <p id={`${id}-count`} className="mt-1 text-xs text-muted">
-        {length >= minLength ? "Enough to continue." : `${length} of at least ${minLength} characters.`} Stays in this tab; not saved.
+        {length >= minLength ? "Enough to continue." : `${length} of at least ${minLength} characters.`} {saved ? "Saved to your account as you write." : "Stays in this tab; not saved."}
       </p>
     </div>
   );
@@ -482,13 +534,14 @@ function KnowledgeCheck({ block, state, set }: { block: Extract<PlayerBlock, { t
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locked = check.correct || check.revealed;
+  const mode = useContext(Mode);
 
   const submit = async () => {
     if (!choice || locked) return;
     setBusy(true);
     setError(null);
     const attempt = check.attempts + 1;
-    const result = await postCheck({ lessonId: block.lessonId, version: block.lessonVersion, checkId: block.checkId, optionId: choice, attempt });
+    const result = await mode.check({ lessonId: block.lessonId, version: block.lessonVersion, checkId: block.checkId, optionId: choice, attempt, blockId: block.id });
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
@@ -578,5 +631,66 @@ function Flashcards({ block, state, set }: { block: Extract<PlayerBlock, { type:
         ))}
       </ul>
     </Panel>
+  );
+}
+
+/** A server-graded recall question: one try, then the answer and explanation (Part B). */
+function RecallQuestion({ block, state, set }: { block: Extract<PlayerBlock, { type: "recall_check" }>; state: PlayerState; set: SetState }) {
+  const mode = useContext(Mode);
+  const answered = state.recall?.[block.id];
+  const [choice, setChoice] = useState<string | undefined>(answered?.optionId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!choice || answered || !mode.recall) return;
+    setBusy(true);
+    setError(null);
+    const result = await mode.recall({ blockId: block.id, optionId: choice });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    set({ recall: { ...(state.recall ?? {}), [block.id]: result.data } });
+  };
+
+  return (
+    <fieldset className="rounded-2xl border border-border bg-white p-4 sm:p-5" data-testid="recall-check">
+      <legend className="sr-only">Recall question</legend>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Badge tone="outline">{block.purpose === "mastery" ? "Understanding check" : "Recall"}</Badge>
+        <span className="text-xs text-muted">{block.context}</span>
+      </div>
+      {!block.fresh ? <p className="mb-2 text-xs text-muted">You&rsquo;ve seen this question before. It&rsquo;s good practice, but it doesn&rsquo;t count as new evidence.</p> : null}
+      <p className="text-base font-semibold text-primary">{block.question}</p>
+      <div className="mt-3 space-y-2">
+        {block.options.map((option) => {
+          const right = answered?.correctOptionId === option.id;
+          return (
+            <label key={option.id} className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 text-sm ${right ? "border-accent bg-tint" : choice === option.id ? "border-primary" : "border-border"} ${answered ? "cursor-default" : "cursor-pointer"}`}>
+              <input type="radio" name={block.id} value={option.id} className="mt-0.5 h-4 w-4 accent-accent" checked={choice === option.id} disabled={Boolean(answered)} onChange={() => setChoice(option.id)} />
+              <span className="text-primary">
+                {option.text}
+                {right ? <span className="ml-2 font-semibold text-accent">(right answer)</span> : null}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {!answered ? (
+        <div className="mt-3">
+          <p className="mb-2 text-xs text-muted">Answer from memory. You get one try.</p>
+          <Button variant="secondary" size="sm" disabled={!choice || busy || !mode.recall} onClick={submit}>
+            {busy ? "Checking…" : "Submit answer"}
+          </Button>
+        </div>
+      ) : null}
+      <div role="status" aria-live="polite" className="mt-3 space-y-2 text-sm">
+        {error ? <p className="font-medium text-danger">{error}</p> : null}
+        {answered ? <p className="font-medium text-primary">{answered.correct ? "Right." : "Not this time."}</p> : null}
+        {answered?.explanation ? <p className="text-secondary">{answered.explanation}</p> : null}
+      </div>
+    </fieldset>
   );
 }

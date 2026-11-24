@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Info } from "lucide-react";
+import { eventId, v1 } from "lib/learning/api/client";
 import { getTrack, tracks, type Track } from "lib/learning/catalog";
 import { isAssessmentReady } from "lib/learning/assessment/readiness";
 import type { IssuedAssessment, PlacementHandoff, PlacementResult } from "lib/learning/assessment/types";
@@ -210,6 +211,19 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
     setTodayLoad(response.ok ? { status: "ready", data: response.data } : { status: "error", message: response.message });
   };
 
+  /** Part B: saves the plan on screen to the signed-in learner's account (idempotent per attempt). */
+  const saveKey = useRef<string | null>(null);
+  const savePlan = async (learningGoal: string | null) => {
+    const body = planRequest(answers, currentScope);
+    if (!body) return { status: "error" as const, message: "Your placement result is missing. Please retake the placement check." };
+    saveKey.current ??= eventId();
+    const response = await v1<{ planId: string }>("/plan", { method: "POST", body: { clientEventId: saveKey.current, ...body, ...(learningGoal ? { learningGoal } : {}) } });
+    if (response.ok) return { status: "saved" as const };
+    saveKey.current = null;
+    if (response.code === "NOT_READY") return { status: "not_ready" as const };
+    return { status: "error" as const, message: response.message };
+  };
+
   /** Downloads the PDF roadmap of the plan on screen. Returns an error message, or null. */
   const downloadPdf = async (): Promise<string | null> => {
     const body = planRequest(answers, currentScope);
@@ -387,6 +401,7 @@ export function StartWizard({ initialTrackSlug }: { initialTrackSlug?: string })
               setPhase("assessment");
             }}
             onStartOver={() => setConfirmOpen(true)}
+            onSave={userId ? savePlan : undefined}
           />
         ) : null}
 

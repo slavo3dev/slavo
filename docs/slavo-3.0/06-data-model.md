@@ -115,19 +115,23 @@ Rules the schema enforces:
 - `issue_session(...)`: idempotent per revision and date; only inside an active plan's current revision; stores answer keys and refuses a changed key without a lesson version bump;
 - both functions are executable by `service_role` only, and `service_role` loses insert, update, delete and truncate on all 14 learning tables.
 
-### 3.4 Mastery records (Phase 02B.2 Part B design, migration 0700; not written)
+### 3.4 Mastery records (Phase 02B.2 Part B, migration 0700; local stack only, not on production)
 
-Designed in [20 §14](./20-mastery-learning-design.md#14-data-model-migration-0700-design-local-stack-first). Additive, RLS on, owner-stamped, rollback provided:
+Built as designed in [20 §14](./20-mastery-learning-design.md#14-data-model-migration-0700-design-local-stack-first), with the changes noted in [21 §1 B4](./21-phase-02b2-part-b-implementation-report.md). Additive, RLS on, owner-stamped, rollback in `supabase/rollback/20261227000700_mastery_progression.down.sql`:
 
 | Object | Purpose | Learner can |
 |---|---|---|
+| `learner_profiles.learning_goal` | Optional goal, ≤ 200 characters | read, write own |
+| `plan_revisions.client_event_id` | Repeat-safe plan saving | — |
+| `scheduled_sessions.script` | The issued session's public script, stored and never changed | read own |
 | `private.lesson_check_keys.purpose` | `practice` or `recall` keys | nothing |
-| `recall_results` | Append-only recall answers, graded by `submit_recall` | read |
-| `skill_mastery` | Append-only; source `placement`, `demonstrated`, `test_out` or `reviewed`; written only by `evaluate_mastery` (inside `complete_session`) and the issuer | read |
-| `journal_entries` | Practical evidence: text, code, `https` link, four-part explanation; attachments in 02B.3 | read, insert, edit while the session is open |
-| `review_schedules` + `step`, `outcome`, `next_id` | The adaptive 1/3/7/14/30 ladder | read |
+| `recall_results` | Append-only recall answers with `counts` (false when the learner saw the question before), graded only by `submit_recall` | read own |
+| `skill_mastery` | Append-only; unique per user, skill and source (`placement`, `demonstrated`, `reviewed`, `test_out`); written by `issue_plan` (placement, never safety) and `complete_session` (demonstrated) | read own |
+| `journal_entries` | The four-part explanation, ≤ 8 KB, written only by `submit_explanation` while the session is open. Text, code and link evidence stay in `exercise_evidence`; attachments in 02B.3 | read own |
+| `review_schedules` + `step`, `outcome`, `next_id`, `closed_session_id`, `closed_at` | The adaptive 1/3/7/14/30 ladder; `complete_session` closes a due review and opens the next step from the day the session was actually done | read own |
+| `private.record_mentor_review` | Owner-only mentor sign-off (source `reviewed`) | nothing |
 
-Mastery is never removed. A missed review changes only review state (*refresh due*).
+Learners have no write grants on these tables; every write is a `SECURITY DEFINER` function (`search_path = ''`, identity from `auth.uid()`). Mastery is never removed. A missed review changes only review state (*refresh due*).
 
 ## 4. How the signals map
 

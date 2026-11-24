@@ -118,25 +118,33 @@ Part A ([19](./19-phase-02b2-implementation-report.md), [19b](./19b-production-r
 - the date hydration fix;
 - the production acceptance checklist ([19f](./19f-production-acceptance-checklist.md)).
 
-Part B (persistence, `/api/v1/me/*`) has **not** started. Migration 0600 was applied and the stabilization deployed on 23 Dec. Part B's scope now includes mastery-based progression (below).
+Migration 0600 was applied and the stabilization deployed on 23 Dec. Part B (persistence and mastery-based progression, below) is built on the local stack ([21](./21-phase-02b2-part-b-implementation-report.md)).
 
 **Next:** the owner works through [runbook S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production) and 19f. Part A then passes, and Part B needs the owner's approval.
 
-### Phase 02B.2 Part B — Persistence and mastery-based progression (approved 26 Dec; starts after Part A acceptance)
+### Phase 02B.2 Part B — Persistence and mastery-based progression (B1–B5 built 26 Dec, local stack; in review)
 
 Design and plan: [20](./20-mastery-learning-design.md). Launch scope, AI From Zero only, behind `LEARNING_PERSISTENCE_ENABLED` (off until you approve):
 
 | Step | Work |
 |---|---|
-| B0 | Part A accepted (19f); design 20 approved |
-| B1 | v1 persistence routes (plan, today, checks, evidence, reflection, complete) |
-| B2 | Content: 9 recall questions per lesson, month 1 first (about 54), explanation prompts, evidence kinds (preview, then owner review) |
-| B3 | Progression layer: recall first, recall budget, first-lesson exemption, 1/3/7/14/30 ladder |
-| B4 | Migration 0700 (recall, mastery, journal, review steps), local stack and rehearsals |
-| B5 | Player blocks, Progress screen, journal page |
-| B6 | Full tests, report 21, 0700 runbook; then production with approval |
+| B0 ✅ | Part A accepted (19f); design 20 approved |
+| B1 ✅ | v1 persistence routes (plan, today, checks, evidence, reflection, complete) |
+| B2 ✅ | Content: 144 recall questions (9 per lesson, all 16 lessons), explanation prompts, practical work (preview, then owner review) |
+| B3 ✅ | Progression layer: recall first, recall budget, first-lesson exemption, 1/3/7/14/30 ladder |
+| B4 ✅ | Migration 0700 (recall, mastery, journal, review steps), local stack and rehearsals |
+| B5 ✅ | Student workspace (`/app/today`, `journey`, `review`, `progress`, `journal`), saved player, Save this plan |
+| B6 | Full tests ✅, report 21 ✅, 0700 runbook ✅; owner content review, independent QA, then production with approval |
 
 Gating ([20 §0](./20-mastery-learning-design.md#0-owner-decisions-26-dec)): hard for reviewed lessons and for every safety skill; guided, clearly labelled, for lessons still in `preview`. Migration 0700 and production persistence each need explicit approval.
+
+Dates (owner, 26 Dec):
+
+| Date | Milestone |
+|---|---|
+| 3 Jan | QA-ready beta and feature freeze (owner content review of the 144 recall questions and the three safety lessons) |
+| 4–6 Jan | Independent QA and bug fixes ([21 §9](./21-phase-02b2-part-b-implementation-report.md#9-owner-actions)) |
+| 7 Jan | Conditional production launch: 0700, deploy and persistence, each with owner approval |
 
 ### Phase 02B.3 — After launch (approved scope)
 
