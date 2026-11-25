@@ -92,7 +92,10 @@ for (const width of [390, 1440]) {
     // Journey shows states and lock reasons; Progress shows the four signals separately.
     await page.goto("/app/journey");
     await expect(page.getByText("Safety topic").first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Download PDF roadmap" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download PDF (schedule and roadmap)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your adaptive schedule", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your initial roadmap", level: 2 })).toBeVisible();
+    await expect(page.getByText("Preview lesson").first()).toBeVisible();
     await page.goto("/app/progress");
     for (const name of ["Completed", "Recall", "Demonstrated", "Refresh due"]) await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
     expect(errors).toEqual([]);

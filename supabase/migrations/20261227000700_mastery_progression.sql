@@ -117,7 +117,10 @@ begin
   if v_plan.status <> 'active' or v_plan.current_revision_id is distinct from p_revision_id then
     raise exception 'revision is not current' using errcode = '55000';
   end if;
-  if p_local_date < v_plan.start_date or p_local_date >= v_plan.end_date then
+  -- B6 catch-up: a learner who falls behind keeps getting sessions after the roadmap's last day
+  -- (up to a year), so unfinished work is rescheduled rather than lost. The roadmap's own last
+  -- day (end_date is inclusive) is a normal study day.
+  if p_local_date < v_plan.start_date or p_local_date > v_plan.end_date + 366 then
     raise exception 'date outside the plan' using errcode = '22023';
   end if;
 
@@ -151,8 +154,10 @@ begin
     values (p_user_id, v_plan.id, p_revision_id, p_local_date, p_session_minutes, p_planned_minutes, p_script_id, p_requirements, coalesce(p_reviews, '[]'::jsonb), p_script)
     returning id into v_session_id;
   insert into public.task_occurrences (user_id, session_id, task_key, kind, skill_id, project_id, lesson_id, lesson_version, part_index, part_of, minutes, original_date, assigned_date)
-    select p_user_id, v_session_id, t.task_key, t.kind, t.skill_id, t.project_id, t.lesson_id, t.lesson_version, t.part_index, t.part_of, t.minutes, p_local_date, p_local_date
-    from jsonb_to_recordset(coalesce(p_tasks, '[]'::jsonb)) as t(task_key text, kind text, skill_id text, project_id text, lesson_id text, lesson_version text, part_index smallint, part_of smallint, minutes smallint);
+    -- original_date is the task's day on the initial roadmap; assigned_date is the day it was actually issued.
+    select p_user_id, v_session_id, t.task_key, t.kind, t.skill_id, t.project_id, t.lesson_id, t.lesson_version, t.part_index, t.part_of, t.minutes,
+      least(coalesce(t.original_date, p_local_date), p_local_date), p_local_date
+    from jsonb_to_recordset(coalesce(p_tasks, '[]'::jsonb)) as t(task_key text, kind text, skill_id text, project_id text, lesson_id text, lesson_version text, part_index smallint, part_of smallint, minutes smallint, original_date date);
   return jsonb_build_object('sessionId', v_session_id, 'replayed', false);
 end
 $$;
@@ -467,12 +472,158 @@ grant execute on function public.submit_recall(uuid, text, text) to authenticate
 grant execute on function public.submit_explanation(uuid, text, jsonb) to authenticated;
 grant execute on function public.complete_session(uuid, uuid) to authenticated;
 
--- Mentor review (02B.3 tooling; for now the owner, in the SQL editor): records that a person
--- confirmed the learner's understanding, e.g. after the question pool ran out. Not callable by
--- any API role.
-create or replace function private.record_mentor_review(p_user_id uuid, p_skill_id text)
-returns void language sql security definer set search_path = '' as $$
-  insert into public.skill_mastery (user_id, skill_id, source) values (p_user_id, p_skill_id, 'reviewed')
-  on conflict (user_id, skill_id, source) do nothing;
+-- ═════════════════════════════════════════════════════════════════════════
+-- B6. Mentor assessment for exhausted question pools, with an audit trail.
+--   A learner whose unseen recall questions ran out asks for a review (consenting to share
+--   that lesson's explanation and a note). A mentor, listed in private.mentors by the owner in
+--   the SQL editor, reads the request and decides. Requests and decisions are append-only.
+--   "Demonstrated" adds mastery with source 'reviewed'; "not yet" leaves the skill as it was.
+-- ═════════════════════════════════════════════════════════════════════════
+
+create table private.mentors (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  note text check (char_length(note) <= 200),
+  added_at timestamptz not null default now()
+);
+revoke all on private.mentors from public, anon, authenticated, service_role;
+
+create table public.mentor_review_requests (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  skill_id text not null check (char_length(skill_id) <= 160),
+  lesson_id text not null check (char_length(lesson_id) <= 160),
+  learner_note text check (char_length(learner_note) <= 1000),
+  created_at timestamptz not null default now()
+);
+create index mentor_review_requests_user_skill on public.mentor_review_requests (user_id, skill_id);
+create trigger mentor_review_requests_append_only before update on public.mentor_review_requests for each row execute function private.forbid_update();
+
+create table public.mentor_review_decisions (
+  id bigint generated always as identity primary key,
+  request_id bigint not null unique references public.mentor_review_requests (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  mentor_id uuid references auth.users (id) on delete set null,
+  decision text not null check (decision in ('demonstrated', 'not_yet')),
+  feedback text not null check (char_length(feedback) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+-- Append-only, except that deleting a mentor's account blanks mentor_id (the decision stays).
+create or replace function private.mentor_decision_guard() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.mentor_id is null and old.mentor_id is not null
+     and (new.id, new.request_id, new.user_id, new.decision, new.feedback, new.created_at) = (old.id, old.request_id, old.user_id, old.decision, old.feedback, old.created_at) then
+    return new;
+  end if;
+  raise exception 'mentor decisions are append-only' using errcode = '42501';
+end
 $$;
-revoke all on function private.record_mentor_review(uuid, text) from public, anon, authenticated, service_role;
+create trigger mentor_review_decisions_append_only before update on public.mentor_review_decisions for each row execute function private.mentor_decision_guard();
+
+alter table public.mentor_review_requests enable row level security;
+alter table public.mentor_review_decisions enable row level security;
+revoke all on public.mentor_review_requests, public.mentor_review_decisions from public, anon, authenticated;
+grant select on public.mentor_review_requests, public.mentor_review_decisions to authenticated;
+create policy mentor_review_requests_owner_read on public.mentor_review_requests for select to authenticated using (user_id = (select auth.uid()));
+create policy mentor_review_decisions_owner_read on public.mentor_review_decisions for select to authenticated using (user_id = (select auth.uid()));
+
+-- The learner asks. The server checks first that the skill's unseen questions ran out; the
+-- database checks what it can verify: a failed mastery attempt, no mastery yet, no open request.
+create or replace function public.request_mentor_review(p_skill_id text, p_note text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  v_lesson text;
+  v_open bigint;
+  v_id bigint;
+begin
+  if uid is null then raise exception 'sign in required' using errcode = '28000'; end if;
+  if p_note is not null and (char_length(p_note) > 1000 or p_note ~ '[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]') then
+    raise exception 'invalid note' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('mentor_request:' || uid::text || ':' || p_skill_id, 0));
+  select r.lesson_id into v_lesson from public.recall_results r
+    where r.user_id = uid and r.skill_id = p_skill_id and r.purpose = 'mastery' order by r.id desc limit 1;
+  if v_lesson is null then raise exception 'no mastery attempt for this skill' using errcode = '22023'; end if;
+  if exists (select 1 from public.skill_mastery m where m.user_id = uid and m.skill_id = p_skill_id and m.source <> 'placement') then
+    raise exception 'skill already demonstrated' using errcode = '55000';
+  end if;
+  select q.id into v_open from public.mentor_review_requests q
+    where q.user_id = uid and q.skill_id = p_skill_id
+      and not exists (select 1 from public.mentor_review_decisions d where d.request_id = q.id)
+    order by q.id desc limit 1;
+  if v_open is not null then return jsonb_build_object('requestId', v_open, 'replayed', true); end if;
+  insert into public.mentor_review_requests (user_id, skill_id, lesson_id, learner_note)
+    values (uid, p_skill_id, v_lesson, nullif(btrim(p_note), '')) returning id into v_id;
+  return jsonb_build_object('requestId', v_id, 'replayed', false);
+end
+$$;
+
+-- Open requests, for mentors only (anyone else: "not found"). Shows a username or a pseudonym,
+-- never an email; the learner's answers summary, their latest explanation for the lesson and note.
+create or replace function public.mentor_queue()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null or not exists (select 1 from private.mentors m where m.user_id = uid) then
+    raise exception 'not found' using errcode = 'P0002';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'requestId', q.id,
+      'requestedAt', q.created_at,
+      'learner', coalesce(nullif(p.username, ''), 'Learner ' || left(md5(q.user_id::text), 6)),
+      'skillId', q.skill_id,
+      'lessonId', q.lesson_id,
+      'note', q.learner_note,
+      'ownRequest', q.user_id = uid,
+      'attempts', (select count(distinct r.session_id) from public.recall_results r where r.user_id = q.user_id and r.skill_id = q.skill_id and r.purpose = 'mastery'),
+      'answered', (select count(*) from public.recall_results r where r.user_id = q.user_id and r.skill_id = q.skill_id),
+      'correct', (select count(*) from public.recall_results r where r.user_id = q.user_id and r.skill_id = q.skill_id and r.correct),
+      'explanation', (select j.explanation from public.journal_entries j where j.user_id = q.user_id and j.skill_id = q.skill_id order by j.updated_at desc limit 1),
+      'previous', (select coalesce(jsonb_agg(jsonb_build_object('decision', d.decision, 'feedback', d.feedback, 'decidedAt', d.created_at) order by d.id), '[]'::jsonb)
+                     from public.mentor_review_decisions d join public.mentor_review_requests q2 on q2.id = d.request_id
+                     where q2.user_id = q.user_id and q2.skill_id = q.skill_id)
+    ) order by q.id)
+    from public.mentor_review_requests q
+    left join public.profile p on p.id = q.user_id
+    where not exists (select 1 from public.mentor_review_decisions d where d.request_id = q.id)
+  ), '[]'::jsonb);
+end
+$$;
+
+-- A mentor decides once per request; never on their own request.
+create or replace function public.decide_mentor_review(p_request_id bigint, p_decision text, p_feedback text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  q public.mentor_review_requests;
+begin
+  if uid is null or not exists (select 1 from private.mentors m where m.user_id = uid) then
+    raise exception 'not found' using errcode = 'P0002';
+  end if;
+  if p_decision not in ('demonstrated', 'not_yet') or p_feedback is null or char_length(btrim(p_feedback)) = 0 or char_length(p_feedback) > 2000 then
+    raise exception 'invalid decision' using errcode = '22023';
+  end if;
+  select * into q from public.mentor_review_requests where id = p_request_id for update;
+  if not found then raise exception 'not found' using errcode = 'P0002'; end if;
+  if q.user_id = uid then raise exception 'a mentor cannot decide their own request' using errcode = '42501'; end if;
+  if exists (select 1 from public.mentor_review_decisions d where d.request_id = q.id) then
+    raise exception 'already decided' using errcode = '55000';
+  end if;
+  insert into public.mentor_review_decisions (request_id, user_id, mentor_id, decision, feedback)
+    values (q.id, q.user_id, uid, p_decision, btrim(p_feedback));
+  if p_decision = 'demonstrated' then
+    insert into public.skill_mastery (user_id, skill_id, source, lesson_id) values (q.user_id, q.skill_id, 'reviewed', q.lesson_id)
+      on conflict (user_id, skill_id, source) do nothing;
+  end if;
+  return jsonb_build_object('requestId', q.id, 'decision', p_decision);
+end
+$$;
+
+revoke all on function public.request_mentor_review(text, text) from public, anon;
+revoke all on function public.mentor_queue() from public, anon;
+revoke all on function public.decide_mentor_review(bigint, text, text) from public, anon;
+grant execute on function public.request_mentor_review(text, text) to authenticated;
+grant execute on function public.mentor_queue() to authenticated;
+grant execute on function public.decide_mentor_review(bigint, text, text) to authenticated;

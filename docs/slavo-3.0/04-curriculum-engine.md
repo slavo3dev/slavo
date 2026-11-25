@@ -199,14 +199,16 @@ Progress signals, never merged:
 
 ## 8a. Roadmap and progression (built in Phase 02B.2 Part B)
 
-[20 §4](./20-mastery-learning-design.md#4-architecture-roadmap-and-progression), as built ([21 §1 B3](./21-phase-02b2-part-b-implementation-report.md#b3-mastery-based-progression-liblearningprogression-pure)): the engine stays the **roadmap**: order, prerequisites, safety topics, months, milestones, projects and the PDF. `composeDay` (`lib/learning/progression/compose.ts`, `PROGRESSION_VERSION = progression.2026-12-27.1`) composes each saved study day from *roadmap + verified learner record + date*:
+[20 §4](./20-mastery-learning-design.md#4-architecture-roadmap-and-progression), as built ([21 §1 B3](./21-phase-02b2-part-b-implementation-report.md#b3-mastery-based-progression-liblearningprogression-pure)): the engine stays the **roadmap**: order, prerequisites, safety topics, months, milestones, projects and the PDF. `composeDay` (`lib/learning/progression/compose.ts`, `PROGRESSION_VERSION = progression.2026-12-28.1` since B6) composes each saved study day from *roadmap + verified learner record + date*:
 
 1. recall (budgeted: 3/5/8 minutes and 2/3/5 items for 12/24/45-minute sessions; none in the first session);
 2. *Practise again* for the oldest skill whose mastery check failed (safety first), with unseen questions only; with fewer than 3 unseen questions left, the skill needs a mentor review instead;
-3. the next roadmap tasks whose hard prerequisites are demonstrated or credited (hard: reviewed lessons and safety skills; guided and labelled: preview lessons);
+3. the next roadmap tasks whose hard prerequisites are demonstrated or credited (hard: reviewed lessons only, since B6; guided and labelled: preview lessons, safety included);
 4. after a lesson's last practice part, 3 mastery questions and the four-part explanation; then reflection.
 
-Recall that doesn't fit moves to the next session (never safety). New material stops at the first task that doesn't fit. Same inputs, same session; the issued session is stored and never changes. A missed past day is never issued; today's session says how many study days the learner is behind. Re-planning stays manual (§9).
+Recall that doesn't fit moves to the next session (never safety). New material looks up to 3 tasks ahead (B6); a lesson whose check doesn't fit is issued and its check opens the next session ("Show what you understood"). Same inputs, same session; the issued session is stored and never changes. A missed past day is never issued; today's session says how many study days the learner is behind. Re-planning stays manual (§9).
+
+**Catch-up, resume and the adaptive schedule (B6, `progression/schedule.ts`).** A part-done session resumes for 14 days. When the learner is behind, roadmap buffer days and up to 366 days after the roadmap's end become catch-up days; on track, free days stay free. `adaptiveSchedule` simulates `composeDay` over the coming study days (assuming each check passes) to project the finish date. The roadmap itself never changes; the UI and the saved PDF show the adaptive schedule and the initial roadmap separately.
 
 ## 9. Regeneration and adaptation
 

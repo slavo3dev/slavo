@@ -9,7 +9,8 @@ export type V1Result<T> = { ok: true; data: T } | { ok: false; status: number; c
 
 export async function v1<T>(path: string, init: { method?: "GET" | "POST" | "PUT"; body?: unknown } = {}): Promise<V1Result<T>> {
   try {
-    const response = await fetch(`/api/v1/me${path}`, {
+    // A path under /api/ is used as is (the mentor routes); anything else is the learner's own /api/v1/me resource.
+    const response = await fetch(path.startsWith("/api/") ? path : `/api/v1/me${path}`, {
       method: init.method ?? "GET",
       credentials: "same-origin",
       cache: "no-store",

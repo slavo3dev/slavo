@@ -23,7 +23,7 @@ import { getSkill } from "../curriculum/skills";
 import type { Plan, PlanTask } from "../curriculum/types";
 import { daysBetween } from "../curriculum/dates";
 
-export const PROGRESSION_VERSION = "progression.2026-12-27.1";
+export const PROGRESSION_VERSION = "progression.2026-12-28.1";
 
 /** Adaptive review ladder, in days after the learner's actual activity. Mirrored in migration 0700. */
 export const REVIEW_LADDER = [1, 3, 7, 14, 30] as const;
@@ -40,10 +40,12 @@ export const MASTERY_MINUTES = 2;
 export const EXPLAIN_MINUTES: Record<SessionFormat, number> = { 12: 1, 24: 2, 45: 3 };
 export const REFLECT_MINUTES: Record<SessionFormat, number> = { 12: 1, 24: 2, 45: 3 };
 export const REMEDIATION_MINUTES: Record<SessionFormat, number> = { 12: 3, 24: 5, 45: 6 };
+/** When a task doesn't fit, look at most this many pending tasks further for one that does (each skill keeps its own order). */
+export const LOOKAHEAD = 3;
 /** After this many unsuccessful mastery attempts, suggest the AI Mentor or rereading (advice only). */
 export const ATTEMPTS_BEFORE_ADVICE = 3;
 
-const NEW_WORK_KINDS = new Set(["lesson", "practice", "review_lesson", "refresher", "project", "capstone", "milestone_check"]);
+export const NEW_WORK_KINDS = new Set(["lesson", "practice", "review_lesson", "refresher", "project", "capstone", "milestone_check"]);
 
 export type MasterySource = "placement" | "demonstrated" | "reviewed" | "test_out";
 export type RecallPurpose = "mastery" | "review";
@@ -105,17 +107,19 @@ export interface SkillStatus {
 
 const playablePool = (lesson: LessonContent | undefined): KnowledgeCheckBlock[] => (lesson?.recall && lesson.recall.length >= RECALL_MIN_PLAYABLE ? lesson.recall : []);
 
-function isSafety(plan: Plan, skillId: string): boolean {
+export function isSafety(plan: Plan, skillId: string): boolean {
   return Boolean(plan.skills.find((skill) => skill.skillId === skillId)?.safety || getSkill(skillId)?.safety.essential);
 }
 
 /**
- * Reviewed lessons and safety topics gate their dependants; preview lessons guide. A skill
- * without a playable recall pool can't be demonstrated, so it gates on completion instead.
+ * Only reviewed lessons gate their dependants; preview lessons guide ("recommended after").
+ * Safety topics hard-gate as soon as their lesson, and so its assessment, is reviewed (owner
+ * decision 6), but never on an unvalidated assessment (owner instruction, B6). Until then they
+ * stay required, first in recall and never credited by placement. A skill without a playable
+ * recall pool can't be demonstrated, so it gates on completion instead.
  */
-export function gatingOf(plan: Plan, skillId: string, lessons: LessonLookup): "hard" | "guided" {
-  const lesson = lessons.forSkill(skillId);
-  return lesson?.status === "reviewed" || isSafety(plan, skillId) ? "hard" : "guided";
+export function gatingOf(_plan: Plan, skillId: string, lessons: LessonLookup): "hard" | "guided" {
+  return lessons.forSkill(skillId)?.status === "reviewed" ? "hard" : "guided";
 }
 
 interface Facts {
@@ -215,6 +219,8 @@ export interface MasteryCheck {
   skillId: string;
   lesson: LessonContent;
   questions: ComposedQuestion[];
+  /** The lesson was finished in an earlier session whose budget had no room for the check: it opens this session, before new work. */
+  standalone?: boolean;
 }
 
 export interface DayComposition {
@@ -237,11 +243,13 @@ export interface DayComposition {
   minutes: { recall: number; remediation: number; work: number; explain: number; reflect: number; total: number };
   /** Roadmap study days before `date` whose new work isn't done yet. */
   behindDays: number;
+  /** Lessons finished today whose mastery check moves to the next session (no room left today). */
+  checkNextSession: string[];
   /** Nothing left to learn or review today. */
   empty: boolean;
 }
 
-const finalPart = (task: PlanTask) => !task.part || task.part.index === task.part.of;
+export const finalPart = (task: PlanTask) => !task.part || task.part.index === task.part.of;
 
 /** Unseen questions first (pool order), then those seen longest ago. Deterministic. */
 export function pickQuestions(lesson: LessonContent, facts: Pick<Facts, "seen">, count: number, exclude: ReadonlySet<string> = new Set()): ComposedQuestion[] {
@@ -284,10 +292,19 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
     remediation = { skillId: remediationSkill, lesson, attempt: attempt + 1, missed, questions, advise: attempt >= ATTEMPTS_BEFORE_ADVICE };
   }
 
+  // 2b. A lesson finished last time without its mastery check (its final practice filled the
+  // session): the check and the Explain step open this session. Safety first, then oldest.
+  const practiceSkills = new Set(roadmapTasks(plan).filter(({ task }) => task.kind === "practice" && task.skillId).map(({ task }) => task.skillId as string));
+  const checkDue = record.completedSkills
+    .filter((skillId) => skillId !== remediationSkill && practiceSkills.has(skillId) && !facts.satisfied(skillId) && !facts.demonstrated.has(skillId) && (facts.attempts.get(skillId) ?? 0) === 0)
+    .filter((skillId) => freshCount(lessons.forSkill(skillId), facts) >= MASTERY_QUESTIONS)
+    .sort((a, b) => Number(isSafety(plan, b)) - Number(isSafety(plan, a)));
+  const checkDueSet = new Set(checkDue);
+
   // 1. Recall: the last completed lesson first, then safety, then most overdue.
   const last = record.completedSkills[record.completedSkills.length - 1];
   const due = record.reviews
-    .filter((review) => review.dueDate <= date && review.skillId !== remediationSkill && playablePool(lessons.forSkill(review.skillId)).length > 0)
+    .filter((review) => review.dueDate <= date && review.skillId !== remediationSkill && !checkDueSet.has(review.skillId) && playablePool(lessons.forSkill(review.skillId)).length > 0)
     .map((review) => ({ review, safety: isSafety(plan, review.skillId), isLast: review.skillId === last && review.step === 0 }))
     .sort((a, b) => Number(b.isLast) - Number(a.isLast) || Number(b.safety) - Number(a.safety) || a.review.dueDate.localeCompare(b.review.dueDate) || a.review.id - b.review.id);
   const seenSkills = new Set<string>();
@@ -318,6 +335,9 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
   let extra = 0; // mastery and explain minutes for lessons finished today
   const blockedSkills = new Set<string>();
   const finishingToday = new Set<string>();
+  const checkLater: string[] = [];
+  let skipped = 0;
+  const keyOf = (task: PlanTask) => task.skillId ?? task.projectId ?? task.id;
 
   const costOf = (task: PlanTask) => {
     if (task.kind !== "practice" || !task.skillId || !finalPart(task)) return { minutes: task.minutes, extra: 0 };
@@ -327,9 +347,21 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
   };
   const fits = (cost: { minutes: number; extra: number }) => recallMinutes() + remediationMinutes + work + extra + cost.minutes + cost.extra + reflect <= budget;
 
+  // Deferred mastery checks first (before new work), as many as fit.
+  for (const skillId of checkDue) {
+    const lesson = lessons.forSkill(skillId) as LessonContent;
+    const cost = { minutes: 0, extra: MASTERY_MINUTES + EXPLAIN_MINUTES[format] };
+    if (!fits(cost)) break;
+    const questions = pickQuestions(lesson, facts, MASTERY_QUESTIONS, used).filter((question) => question.fresh);
+    take(lesson, questions);
+    mastery.push({ skillId, lesson, questions, standalone: true });
+    explain.push(lesson);
+    extra += cost.extra;
+  }
+
   for (const { task } of pending) {
     const skillId = task.skillId;
-    if (skillId && blockedSkills.has(skillId)) continue;
+    if (blockedSkills.has(keyOf(task))) continue;
     if (skillId && task.kind !== "milestone_check") {
       const prereqs = prerequisitesInPlan(plan, skillId);
       // A prerequisite finished in this same session isn't demonstrated yet: hard gates wait for the database's decision.
@@ -342,13 +374,14 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
       const guided = prereqs.filter((id) => gatingOf(plan, id, lessons) === "guided" && !facts.satisfied(id) && (facts.completed.has(id) || finishingToday.has(id)));
       if (guided.length) recommended.set(skillId, guided);
       // Never start a skill whose own earlier (guided) prerequisite is still pending in the queue.
-      const pendingPrereq = prereqs.some((id) => !facts.completed.has(id) && !finishingToday.has(id) && pending.some((entry) => entry.task.skillId === id) && !tasks.some((entry) => entry.skillId === id));
+      const pendingPrereq = prereqs.some((id) => !facts.completed.has(id) && !finishingToday.has(id) && pending.some((entry) => entry.task.skillId === id && !tasks.includes(entry.task)));
       if (pendingPrereq) {
         blockedSkills.add(skillId);
         continue;
       }
     }
-    const cost = costOf(task);
+    let cost = costOf(task);
+    let checkNextTime = false;
     if (!fits(cost)) {
       if (tasks.length === 0) {
         // Guarantee progress: make room by rolling non-safety reviews forward (never safety, never dropped).
@@ -357,12 +390,29 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
           recall.splice(index, 1);
           deferredReviews += 1;
         }
+        // Still no room: the lesson's final practice goes alone, and its mastery check and
+        // Explain step open the next session (see 2b) rather than the work never being issued.
+        if (!fits(cost) && cost.extra > 0 && fits({ minutes: cost.minutes, extra: 0 })) {
+          cost = { minutes: cost.minutes, extra: 0 };
+          checkNextTime = true;
+        }
         if (!fits(cost)) break;
-      } else break;
+      } else {
+        // Keep the session useful: a later task of another skill may fit. This skill (or project)
+        // waits for the next session, so its own parts stay in order.
+        skipped += 1;
+        if (skipped > LOOKAHEAD) break;
+        blockedSkills.add(keyOf(task));
+        continue;
+      }
     }
     tasks.push(task);
     work += cost.minutes;
     extra += cost.extra;
+    if (checkNextTime) {
+      checkLater.push(task.skillId as string);
+      continue;
+    }
     if (task.kind === "practice" && skillId && finalPart(task)) {
       const lesson = lessons.forSkill(skillId);
       if (lesson) {
@@ -378,7 +428,7 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
   const explainMinutes = explain.length * EXPLAIN_MINUTES[format];
   const masteryMinutes = mastery.length * MASTERY_MINUTES;
   const total = recallMinutes() + remediationMinutes + work + masteryMinutes + explainMinutes + reflect;
-  const empty = !recall.length && !remediation && !tasks.length;
+  const empty = !recall.length && !remediation && !tasks.length && !mastery.length;
   return {
     version: PROGRESSION_VERSION,
     date,
@@ -393,6 +443,7 @@ export function composeDay(plan: Plan, record: LearnerRecord, date: string, less
     recommendedAfter: [...recommended].map(([skillId, after]) => ({ skillId, after })),
     minutes: { recall: recallMinutes(), remediation: remediationMinutes, work: work + masteryMinutes, explain: explainMinutes, reflect: empty ? 0 : reflect, total: empty ? 0 : total },
     behindDays,
+    checkNextSession: checkLater,
     empty,
   };
 }

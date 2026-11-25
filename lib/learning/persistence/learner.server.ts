@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { VerifiedUser } from "lib/auth/requestIdentity";
-import type { ActivePlanResponse, JournalResponse, ProgressResponse, SessionProgress, SkillsResponse, TodayResponse } from "../api/contracts";
+import type { ActivePlanResponse, JournalResponse, MentorReviewStatus, ProgressResponse, ScheduleResponse, SessionProgress, SkillsResponse, TodayResponse } from "../api/contracts";
 import { getLesson } from "../content/lessons";
 import { addDaysIso, todayInTimeZone } from "../curriculum/dates";
 import type { Plan } from "../curriculum/types";
@@ -9,6 +9,7 @@ import { buildSessionScript, buildToday } from "../microlearning/assemble";
 import { explanationKey, type PlayerScript } from "../microlearning/player";
 import { findRecallCheck } from "../content/model";
 import { EMPTY_RECORD, roadmapTasks, skillStatuses, type LearnerRecord, type MasterySource, type RecallPurpose } from "../progression/compose";
+import { adaptiveSchedule, behindDaysOf, dayKind, pendingWork, RESUME_WINDOW_DAYS, sessionDue } from "../progression/schedule";
 import { composedPayload, issueComposedSession, serverLessonSource } from "./issuer.server";
 import type { SessionRequirement } from "./requirements";
 
@@ -165,12 +166,45 @@ function sessionFromScript(roadmap: TodayResponse["session"], script: PlayerScri
   };
 }
 
+/** Whether any work was saved for a session (an answer, evidence, explanation or reflection). */
+async function hasSavedWork(db: SupabaseClient, sessionId: string): Promise<boolean> {
+  const tables = ["exercise_evidence", "knowledge_check_results", "recall_results", "journal_entries", "reflections"] as const;
+  const counts = await Promise.all(tables.map((table) => db.from(table).select("session_id", { count: "exact", head: true }).eq("session_id", sessionId)));
+  for (const result of counts) if (result.error) throw new LearnerDataError(result.error.code, result.error.message);
+  return counts.some((result) => (result.count ?? 0) > 0);
+}
+
 /**
- * Today (or another date) for the learner's saved plan (B3).
+ * B6 resume. A session from an earlier day (within RESUME_WINDOW_DAYS) that the learner started
+ * (saved work) but didn't finish continues today, so nothing they did is lost. Also: a session
+ * finished today (a resumed one) stands for today, so the day's time budget holds.
+ */
+async function carriedOverSession(db: SupabaseClient, active: ActivePlanResponse, today: string): Promise<{ session: SessionRecord; resumed: boolean } | null> {
+  const since = addDaysIso(today, -RESUME_WINDOW_DAYS);
+  const rows = must(
+    await db.from("scheduled_sessions").select("id, local_date, status, requirements, script, completed_at").eq("revision_id", active.revisionId).gte("local_date", since).lt("local_date", today).in("status", ["issued", "completed"]).order("local_date", { ascending: false }).limit(10),
+  ) as (SessionRecord & { completed_at: string | null })[];
+  const finishedToday = rows.find((row) => row.status === "completed" && row.completed_at && todayInTimeZone(active.plan.timeZone, new Date(row.completed_at)) === today);
+  if (finishedToday?.script) return { session: finishedToday, resumed: true };
+  for (const row of rows) {
+    if (row.status !== "issued" || !row.script) continue;
+    // Only the latest unfinished session is resumed: an older one stays as it was (its work is kept in the journal).
+    if (await hasSavedWork(db, row.id)) return { session: row, resumed: true };
+    break;
+  }
+  return null;
+}
+
+/**
+ * Today (or another date) for the learner's saved plan (B3, B6).
  *
  * - An issued session is always served as stored (immutable), whatever its date.
- * - Today, on a study day, a session is composed from the learner's verified record (recall
+ * - Today: a session started on an earlier day and not finished is resumed (B6); otherwise, on a
+ *   day that should hold a session, one is composed from the learner's verified record (recall
  *   first, remediation, gated new work) and issued once (concurrent requests get the same one).
+ * - Catch-up (B6): buffer days hold a session when the learner is behind, and study days after
+ *   the roadmap's end keep holding sessions while work remains. Unfinished work moves later;
+ *   the initial roadmap's dates don't change.
  * - A missed past day is never issued late: today continues where the learner stopped.
  * - A future day is a roadmap preview with no session id.
  */
@@ -182,24 +216,73 @@ export async function todayFor(db: SupabaseClient, user: VerifiedUser, requested
   const date = requestedDate ?? today;
   const roadmap = buildToday(plan, date, serverLessonSource);
   const base = { today, session: roadmap };
-  const serve = async (record: SessionRecord, fallback: PlayerScript): Promise<TodayResponse> => {
+  const serve = async (record: SessionRecord, fallback: PlayerScript, extra: Partial<NonNullable<TodayResponse["composition"]>> = {}): Promise<TodayResponse> => {
     const script = record.script ?? fallback;
-    return { ...base, session: sessionFromScript(roadmap, script), script, sessionId: record.id, status: record.status === "completed" ? "completed" : "issued", progress: await progressFor(db, record.id, script), ...(script.composition ? { composition: script.composition } : {}) };
+    const composition = script.composition || Object.keys(extra).length ? { ...(script.composition ?? { version: "", recall: [], deferredReviews: 0, remediation: null, locked: [], behindDays: 0 }), ...extra } : undefined;
+    return {
+      ...base,
+      session: { ...sessionFromScript(roadmap, script), date: record.local_date, state: "scheduled" },
+      script,
+      sessionId: record.id,
+      status: record.status === "completed" ? "completed" : "issued",
+      progress: await progressFor(db, record.id, script),
+      ...(composition ? { composition } : {}),
+    };
   };
+  const nothing = (composition?: NonNullable<TodayResponse["composition"]>): TodayResponse => ({ ...base, script: null, sessionId: null, status: "none", progress: null, ...(composition ? { composition } : {}) });
+  const emptyComposition = { version: "", recall: [], deferredReviews: 0, remediation: null, locked: [], behindDays: 0 };
 
   const existing = await sessionForDate(db, active.revisionId, date);
   if (existing?.script && existing.status !== "superseded") return serve(existing, existing.script);
-  if (roadmap.state !== "scheduled") return { ...base, script: null, sessionId: null, status: "none", progress: null };
-  if (date > today) return { ...base, script: buildSessionScript(plan, date, serverLessonSource), sessionId: null, status: "none", progress: null };
-  if (date < today) return { ...base, script: null, sessionId: null, status: "none", progress: null, composition: { version: "", recall: [], deferredReviews: 0, remediation: null, locked: [], behindDays: 0, missed: true } };
+  if (date > today) return roadmap.state === "scheduled" ? { ...base, script: buildSessionScript(plan, date, serverLessonSource), sessionId: null, status: "none", progress: null } : nothing();
+  if (date < today) return roadmap.state === "scheduled" ? nothing({ ...emptyComposition, missed: true }) : nothing();
 
+  const carried = await carriedOverSession(db, active, today);
+  if (carried) return serve(carried.session, carried.session.script as PlayerScript, carried.session.status === "issued" ? { resumed: { from: carried.session.local_date } } : {});
+
+  const kind = dayKind(plan, today);
+  if (kind === "rest") return nothing();
   const record = await loadRecord(db, active);
-  const { composition, payload } = composedPayload(plan, record, date);
-  if (!payload) return { ...base, script: null, sessionId: null, status: "none", progress: null, composition: { version: composition.version, recall: [], deferredReviews: 0, remediation: null, locked: [], behindDays: composition.behindDays, caughtUp: true } };
-  const issued = await issueComposedSession({ user, revisionId: active.revisionId, plan, date, payload });
+  if (!sessionDue(plan, record, today)) {
+    // A buffer day while on track, or the roadmap is done and no review is due.
+    const done = pendingWork(plan, record).length === 0;
+    return nothing(done || kind !== "roadmap" ? { ...emptyComposition, caughtUp: true, ...(done ? { roadmapComplete: true } : kind === "buffer" ? { freeDay: true } : {}) } : undefined);
+  }
+  const { composition, payload } = composedPayload(plan, record, today);
+  const roadmapComplete = pendingWork(plan, record).length === 0;
+  if (!payload) return nothing({ ...emptyComposition, version: composition.version, behindDays: composition.behindDays, caughtUp: true, ...(roadmapComplete ? { roadmapComplete: true } : {}) });
+  const issued = await issueComposedSession({ user, revisionId: active.revisionId, plan, date: today, payload });
   const stored = await loadSession(db, issued.sessionId);
   if (!stored) throw new LearnerDataError("P0002", "issued session not readable");
-  return serve(stored, payload.script);
+  return serve(stored, payload.script, { dayKind: kind === "roadmap" ? "roadmap" : "catch_up", ...(roadmapComplete ? { roadmapComplete: true } : {}) });
+}
+
+/** B6: the adaptive schedule from today (or tomorrow, when today's session is already issued). */
+export async function scheduleFor(db: SupabaseClient, now: Date = new Date(), limit = 60): Promise<ScheduleResponse | null> {
+  const active = await loadActivePlan(db);
+  if (!active) return null;
+  const { plan } = active;
+  const today = todayInTimeZone(plan.timeZone, now);
+  const [record, todays] = await Promise.all([loadRecord(db, active), sessionForDate(db, active.revisionId, today)]);
+  let issued: { date: string; taskIds: string[] } | undefined;
+  if (todays && todays.status !== "superseded") {
+    const rows = must(await db.from("task_occurrences").select("task_key").eq("session_id", todays.id)) as { task_key: string }[];
+    issued = { date: today, taskIds: rows.map((row) => row.task_key) };
+  }
+  const schedule = adaptiveSchedule(plan, record, issued ? addDaysIso(today, 1) : today, serverLessonSource, issued ? { issued } : {});
+  const titleOf = (id: string) => plan.skills.find((skill) => skill.skillId === id)?.title ?? id;
+  return {
+    version: schedule.version,
+    from: schedule.from,
+    plannedEndDate: schedule.plannedEndDate,
+    projectedEndDate: schedule.projectedEndDate,
+    behindDays: behindDaysOf(plan, record, today),
+    remainingSessions: schedule.remainingSessions,
+    complete: schedule.complete,
+    assumesMentorReview: schedule.assumesMentorReview.map((skillId) => ({ skillId, title: titleOf(skillId) })),
+    sessions: schedule.sessions.slice(0, limit),
+    truncated: schedule.sessions.length > limit,
+  };
 }
 
 /** The learner's recorded activity for a session, keyed by the script's block ids. */
@@ -328,7 +411,7 @@ export async function skillsFor(db: SupabaseClient, now: Date = new Date()): Pro
   const active = await loadActivePlan(db);
   if (!active) return null;
   const today = todayInTimeZone(active.plan.timeZone, now);
-  const record = await loadRecord(db, active);
+  const [record, mentor] = await Promise.all([loadRecord(db, active), mentorStatuses(db)]);
   const titleOf = (id: string) => active.plan.skills.find((skill) => skill.skillId === id)?.title ?? id;
   const monthOf = (id: string) => (active.plan.skills.find((skill) => skill.skillId === id)?.month ?? 0) + 1;
   return {
@@ -343,8 +426,24 @@ export async function skillsFor(db: SupabaseClient, now: Date = new Date()): Pro
       recommendedAfter: entry.recommendedAfter.map((id) => ({ skillId: id, title: titleOf(id) })),
       refreshDue: entry.refreshDue,
       masteryAttempts: entry.masteryAttempts,
+      ...(mentor.has(entry.skillId) ? { mentorReview: mentor.get(entry.skillId) } : {}),
     })),
   };
+}
+
+/** B6: the latest mentor review request per skill, with its decision once made. Read as the learner (RLS). */
+export async function mentorStatuses(db: SupabaseClient): Promise<Map<string, MentorReviewStatus>> {
+  const [requests, decisions] = await Promise.all([
+    db.from("mentor_review_requests").select("id, skill_id, created_at").order("id", { ascending: true }).limit(500),
+    db.from("mentor_review_decisions").select("request_id, decision, feedback, created_at").limit(500),
+  ]);
+  const decided = new Map((must(decisions) as { request_id: number; decision: "demonstrated" | "not_yet"; feedback: string; created_at: string }[]).map((row) => [Number(row.request_id), row]));
+  const out = new Map<string, MentorReviewStatus>();
+  for (const row of must(requests) as { id: number; skill_id: string; created_at: string }[]) {
+    const decision = decided.get(Number(row.id));
+    out.set(row.skill_id, decision ? { status: decision.decision, requestedAt: row.created_at, decidedAt: decision.created_at, feedback: decision.feedback } : { status: "requested", requestedAt: row.created_at });
+  }
+  return out;
 }
 
 /** The learner's journal: their explanations, notes and reflections, newest first. Private. */

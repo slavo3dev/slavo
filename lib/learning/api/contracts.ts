@@ -36,6 +36,7 @@ export type ApiErrorCode =
   | "CONFLICT" // a clientEventId reused for a different request
   | "RATE_LIMITED"
   | "PLAN_NO_FIT"
+  | "NOT_ELIGIBLE" // B6: e.g. a mentor review for a skill that doesn't need one
   | "NOT_READY"; // persistence not enabled (readiness gate)
 
 export type ApiResponse<T> = { ok: true; data: T } | { ok: false; error: { code: ApiErrorCode; message: string } };
@@ -113,6 +114,14 @@ export type TodayComposition = SessionComposition & {
   missed?: boolean;
   /** Nothing to learn or review today. */
   caughtUp?: boolean;
+  /** B6: a session started on an earlier day, with saved work, continues today instead of a new one. */
+  resumed?: { from: string };
+  /** B6: what kind of day today is. "catch_up": a buffer day or a day after the roadmap's end, used because work is behind. */
+  dayKind?: "roadmap" | "catch_up";
+  /** B6: every task of the roadmap is done; only reviews remain. */
+  roadmapComplete?: boolean;
+  /** B6: a buffer day on the roadmap while the learner is on track: free, as planned. */
+  freeDay?: boolean;
 };
 
 export interface SessionProgress {
@@ -161,7 +170,75 @@ export interface SkillsResponse {
     recommendedAfter: { skillId: string; title: string }[];
     refreshDue: boolean;
     masteryAttempts: number;
+    /** B6: the latest mentor review for this skill, if the learner asked for one. */
+    mentorReview?: MentorReviewStatus;
   }[];
+}
+
+/** B6: a learner's view of their mentor review request. */
+export interface MentorReviewStatus {
+  status: "requested" | "demonstrated" | "not_yet";
+  requestedAt: string;
+  decidedAt?: string;
+  feedback?: string;
+}
+
+// ── POST /api/v1/me/skills/{skillId}/mentor-review ──────────────────────
+export interface MentorReviewRequest {
+  clientEventId: string;
+  note?: string;
+}
+
+// ── GET /api/v1/me/schedule ─────────────────────────────────────────────
+/** B6: the adaptive schedule. The initial roadmap keeps its own dates; this is where the remaining work now falls. */
+export interface ScheduleResponse {
+  version: string;
+  from: string;
+  plannedEndDate: string;
+  projectedEndDate: string | null;
+  behindDays: number;
+  remainingSessions: number;
+  complete: boolean;
+  /** Skills waiting for a mentor review (the projection assumes they pass). */
+  assumesMentorReview: { skillId: string; title: string }[];
+  sessions: {
+    date: string;
+    kind: "roadmap" | "buffer" | "after_end";
+    minutes: number;
+    reviews: number;
+    practiseAgain: string | null;
+    items: { taskId: string; title: string; kind: string; minutes: number; skillId?: string; plannedDate: string }[];
+  }[];
+  /** True when more sessions exist than were returned. */
+  truncated: boolean;
+}
+
+// ── GET /api/v1/mentor/reviews, POST /api/v1/mentor/reviews/{id} ────────
+/** B6: open mentor review requests, for mentors only. A username or pseudonym, never an email. */
+export interface MentorQueueItem {
+  requestId: number;
+  requestedAt: string;
+  learner: string;
+  skillId: string;
+  skillTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  note: string | null;
+  ownRequest: boolean;
+  attempts: number;
+  answered: number;
+  correct: number;
+  explanation: Record<string, string> | null;
+  previous: { decision: "demonstrated" | "not_yet"; feedback: string; decidedAt: string }[];
+}
+
+export interface MentorQueueResponse {
+  requests: MentorQueueItem[];
+}
+
+export interface MentorDecisionRequest {
+  decision: "demonstrated" | "not_yet";
+  feedback: string;
 }
 
 // ── GET /api/v1/me/journal ──────────────────────────────────────────────

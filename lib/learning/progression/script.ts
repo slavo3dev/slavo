@@ -11,6 +11,15 @@ import { blocksForTask, STEP_TITLE, stageOf } from "../microlearning/assemble";
 import { stageTotals, type PlayerBlock, type PlayerScript, type PlayerStep, type RecallCheckPlayerBlock } from "../microlearning/player";
 import { EXPLAIN_MINUTES, MASTERY_MINUTES, PROGRESSION_VERSION, type ComposedQuestion, type DayComposition, type LessonLookup } from "./compose";
 
+/**
+ * A skill id as part of a block or step id. Skill ids contain dots ("ai.limits"); the saved
+ * session routes accept block ids of lowercase letters, digits and hyphens only
+ * (persistence/parse.ts `isBlockId`), so a dot would make the block unanswerable.
+ */
+function idPart(skillId: string): string {
+  return skillId.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+}
+
 function recallBlock(id: string, lesson: LessonContent, skillId: string, question: ComposedQuestion, purpose: "mastery" | "review", context: string, reviewId?: number): RecallCheckPlayerBlock {
   return {
     type: "recall_check",
@@ -42,7 +51,7 @@ export function buildComposedScript(plan: Plan, composition: DayComposition, les
   if (composition.recall.length) {
     const blocks = composition.recall.flatMap((item) =>
       item.questions.map((question, index) =>
-        recallBlock(`${date}-recall-${item.skillId}-${index + 1}`, item.lesson, item.skillId, question, "review", item.kind === "last_lesson" ? `From your last lesson: ${item.lesson.title}` : `Review: ${item.lesson.title}`, item.reviewId),
+        recallBlock(`${date}-recall-${idPart(item.skillId)}-${index + 1}`, item.lesson, item.skillId, question, "review", item.kind === "last_lesson" ? `From your last lesson: ${item.lesson.title}` : `Review: ${item.lesson.title}`, item.reviewId),
       ),
     );
     steps.push({ id: `${date}-recall`, stage: "recall", title: "Recall: start with what you remember", minutes: composition.minutes.recall, blocks });
@@ -51,7 +60,7 @@ export function buildComposedScript(plan: Plan, composition: DayComposition, les
   // Remediation: corrective explanations, summary, a worked example, unseen questions, optional practice.
   const fix = composition.remediation;
   if (fix) {
-    const prefix = `${date}-again-${fix.skillId}`;
+    const prefix = `${date}-again-${idPart(fix.skillId)}`;
     const example = fix.lesson.sections.flatMap((section) => section.blocks).find((block) => block.type === "worked_example");
     const exercise = fix.lesson.sections.flatMap((section) => section.blocks).find((block) => block.type === "exercise");
     const blocks: PlayerBlock[] = [
@@ -66,9 +75,34 @@ export function buildComposedScript(plan: Plan, composition: DayComposition, les
     if (exercise) steps.push({ id: `${prefix}-practice`, stage: "practice", title: `Try it again (optional): ${fix.lesson.title}`, minutes: 0, optional: true, lessonId: fix.lesson.id, blocks: [{ ...toPublicBlock(exercise, fix.lesson), id: `${prefix}-${exercise.id}` } as PlayerBlock] });
   }
 
+  // A lesson finished last session without room for its check: Show what you understood comes first.
+  for (const check of composition.mastery.filter((entry) => entry.standalone)) {
+    const prefix = `${date}-show-${idPart(check.skillId)}`;
+    steps.push({
+      id: prefix,
+      stage: "practice",
+      title: `Show what you understood: ${check.lesson.title}`,
+      minutes: MASTERY_MINUTES + EXPLAIN_MINUTES[format],
+      lessonId: check.lesson.id,
+      blocks: [
+        { type: "callout", id: `${prefix}-why`, tone: "tip", text: "You finished this lesson's practice last session. These questions and your explanation complete it." } as PlayerBlock,
+        ...check.questions.map((question, index) => recallBlock(`${prefix}-mastery-${index + 1}`, check.lesson, check.skillId, question, "mastery", `Check your understanding: ${check.lesson.title}`)),
+        {
+          type: "explanation",
+          id: `${prefix}-explain`,
+          skillId: check.skillId,
+          lessonId: check.lesson.id,
+          title: `Explain your work: ${check.lesson.title}`,
+          prompts: explainPromptsFor(check.lesson).map((prompt) => ({ id: prompt.id, prompt: prompt.prompt, minLength: prompt.minLength })),
+        },
+      ],
+    });
+  }
+
   // New work, then the mastery check and Explain step right after each finished lesson.
-  const finishing = new Map(composition.mastery.map((check) => [check.skillId, check]));
-  const explaining = new Map(composition.explain.map((lesson) => [lesson.skillId, lesson]));
+  const finishing = new Map(composition.mastery.filter((check) => !check.standalone).map((check) => [check.skillId, check]));
+  const standalone = new Set(composition.mastery.filter((check) => check.standalone).map((check) => check.skillId));
+  const explaining = new Map(composition.explain.filter((lesson) => !standalone.has(lesson.skillId)).map((lesson) => [lesson.skillId, lesson]));
   const recommended = new Map(composition.recommendedAfter.map((entry) => [entry.skillId, entry.after]));
   const titleOf = (id: string) => plan.skills.find((skill) => skill.skillId === id)?.title ?? id;
   for (const task of composition.tasks) {
@@ -99,12 +133,13 @@ export function buildComposedScript(plan: Plan, composition: DayComposition, les
   }
 
   const dayLessons = composition.tasks.map((task) => (task.skillId ? lessons.forSkill(task.skillId) : undefined)).filter((lesson): lesson is LessonContent => Boolean(lesson));
-  const reflectLesson = dayLessons[0] ?? fix?.lesson ?? composition.recall[0]?.lesson;
+  const reflectLesson = dayLessons[0] ?? fix?.lesson ?? composition.mastery[0]?.lesson ?? composition.recall[0]?.lesson;
   steps.push({ id: `${date}-reflect`, stage: "reflect", title: "Reflect", minutes: composition.minutes.reflect, blocks: [{ type: "reflection", id: `${date}-reflection`, prompt: reflectLesson?.reflection.prompt ?? "What did you remember today, and where will you use it?", minLength: 20 }] });
 
   const notes: string[] = [];
   if (composition.deferredReviews) notes.push(`${composition.deferredReviews} more ${composition.deferredReviews === 1 ? "review is" : "reviews are"} due; ${composition.deferredReviews === 1 ? "it moves" : "they move"} to your next session.`);
   if (composition.locked.length) notes.push(`Waiting for a check you haven't passed yet: ${composition.locked.map((entry) => `${titleOf(entry.skillId)} (after ${entry.lockedBy.map(titleOf).join(", ")})`).join("; ")}.`);
+  if (composition.checkNextSession.length) notes.push(`Today's practice fills the session, so the check on ${composition.checkNextSession.map(titleOf).join(", ")} opens your next session.`);
   if (composition.behindDays) notes.push(`You're about ${composition.behindDays} study ${composition.behindDays === 1 ? "day" : "days"} behind your roadmap. Your progress is kept; this session continues where you stopped.`);
   const outlines = steps.flatMap((step) => step.blocks).filter((block) => block.type === "unavailable").length;
   if (outlines) notes.push(`${outlines} of today's ${outlines === 1 ? "activity is an outline" : "activities are outlines"}: the lesson isn't written yet, so there's nothing to play for it.`);
@@ -113,7 +148,7 @@ export function buildComposedScript(plan: Plan, composition: DayComposition, les
     id: `session:${plan.trackId}:${date}:${PROGRESSION_VERSION}:${plan.versions.lessons}`,
     kind: "session",
     title: plan.session ? `${plan.session.name}: ${plan.session.minutes}-minute session` : "Today's session",
-    description: dayLessons[0]?.objectives[0] ?? (fix ? `Practise ${fix.lesson.title} again.` : "Recall what you've learned."),
+    description: dayLessons[0]?.objectives[0] ?? (fix ? `Practise ${fix.lesson.title} again.` : composition.mastery[0] ? `Show what you understood: ${composition.mastery[0].lesson.title}.` : "Recall what you've learned."),
     objectives: [...new Set(dayLessons.flatMap((lesson) => lesson.objectives))].slice(0, 3),
     minutes: steps.reduce((sum, step) => sum + step.minutes, 0),
     stages: stageTotals(steps.filter((step) => !step.optional)),

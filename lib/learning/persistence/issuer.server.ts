@@ -8,6 +8,8 @@ import { buildSessionScript, type LessonSource } from "../microlearning/assemble
 import type { PlayerScript } from "../microlearning/player";
 import { composeDay, type LearnerRecord } from "../progression/compose";
 import { buildComposedScript } from "../progression/script";
+import { adaptiveSchedule, originalDates } from "../progression/schedule";
+import { addDaysIso } from "../curriculum/dates";
 import { composedReviews, composedTasks, requirementsFor, reviewsFor, tasksFor } from "./requirements";
 
 /**
@@ -162,11 +164,25 @@ export async function issueSession(input: IssueSessionInput, rpc: Rpc = defaultR
  */
 export function composedPayload(plan: Plan, record: LearnerRecord, date: string, lessons: LessonSource = serverLessonSource) {
   const composition = composeDay(plan, record, date, lessons);
-  const script = buildComposedScript(plan, composition, lessons);
-  if (!script) return { composition, payload: null };
+  const built = buildComposedScript(plan, composition, lessons);
+  if (!built) return { composition, payload: null };
+  // B6: store the adaptive projection with the session (the roadmap's dates stay the initial plan).
+  const schedule = adaptiveSchedule(plan, record, addDaysIso(date, 1), lessons, { issued: { date, taskIds: composition.tasks.map((task) => task.id) } });
+  const titleOf = (id: string) => plan.skills.find((skill) => skill.skillId === id)?.title ?? id;
+  const script: PlayerScript = {
+    ...built,
+    composition: {
+      ...(built.composition as NonNullable<PlayerScript["composition"]>),
+      plannedEndDate: plan.endDate,
+      projectedEndDate: schedule.projectedEndDate,
+      checkNextSession: composition.checkNextSession.map((skillId) => ({ skillId, title: titleOf(skillId) })),
+    },
+  };
+  const planned = originalDates(plan);
+  const tasks = composedTasks(composition.tasks, lessons.forSkill).map((task) => ({ ...task, original_date: planned.get(task.task_key) ?? date }));
   return {
     composition,
-    payload: { script, plannedMinutes: composition.minutes.total, requirements: requirementsFor(script), reviews: composedReviews(composition.tasks, lessons.forSkill), tasks: composedTasks(composition.tasks, lessons.forSkill), checkKeys: checkKeysFor(script) },
+    payload: { script, plannedMinutes: composition.minutes.total, requirements: requirementsFor(script), reviews: composedReviews(composition.tasks, lessons.forSkill), tasks, checkKeys: checkKeysFor(script) },
   };
 }
 

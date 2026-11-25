@@ -199,7 +199,13 @@ function TodayBody({ day, goal, onCompleted }: { day: TodayResponse; goal: strin
 
       {composition?.caughtUp ? (
         <Card>
-          <p className="text-sm text-primary">You&rsquo;re all caught up: nothing new is ready and no reviews are due today. Come back on your next study day.</p>
+          <p className="text-sm text-primary">
+            {composition.roadmapComplete
+              ? "You've finished every lesson on your roadmap. Reviews come back on your study days when they're due, and everything you earned stays."
+              : composition.freeDay
+                ? "Today is a free day on your roadmap, and you're on track. Rest, or look back at your journal."
+                : "You're all caught up: nothing new is ready and no reviews are due today. Come back on your next study day."}
+          </p>
         </Card>
       ) : null}
 
@@ -222,7 +228,19 @@ function TodayBody({ day, goal, onCompleted }: { day: TodayResponse; goal: strin
             {day.script.title}
           </h2>
           {composition ? (
-            <ul className="mt-3 space-y-2 text-sm text-secondary">
+            <ul className="m-0 list-none p-0 mt-3 space-y-2 text-sm text-secondary">
+              {composition.resumed ? (
+                <li className="flex gap-2">
+                  <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <span>You started this session on {composition.resumed.from}. It continues today with your saved answers, so nothing you did is lost.</span>
+                </li>
+              ) : null}
+              {composition.dayKind === "catch_up" ? (
+                <li className="flex gap-2">
+                  <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <span>A catch-up session: your roadmap left today free, but some work is still waiting, so it moves here.</span>
+                </li>
+              ) : null}
               {composition.recall.length ? (
                 <li className="flex gap-2">
                   <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
@@ -252,11 +270,25 @@ function TodayBody({ day, goal, onCompleted }: { day: TodayResponse; goal: strin
                   <span>About {composition.behindDays} study {composition.behindDays === 1 ? "day" : "days"} behind your roadmap. That&rsquo;s fine: this session continues where you stopped.</span>
                 </li>
               ) : null}
+              {composition.plannedEndDate && composition.projectedEndDate && composition.projectedEndDate !== composition.plannedEndDate ? (
+                <li className="flex gap-2">
+                  <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                  <span>
+                    At one session per study day you&rsquo;d finish around {composition.projectedEndDate} (your initial roadmap ends {composition.plannedEndDate}). <Link href="/app/journey">See your updated schedule</Link>
+                  </span>
+                </li>
+              ) : null}
+              {composition.checkNextSession?.length ? (
+                <li className="flex gap-2">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                  <span>Today&rsquo;s practice fills the session, so the check on {composition.checkNextSession.map((item) => item.title).join(", ")} opens your next session.</span>
+                </li>
+              ) : null}
             </ul>
           ) : null}
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="accent" size="lg" onClick={() => setPlaying(true)}>
-              {day.status === "completed" ? "Look back at today's session" : state && (Object.keys(state.recall ?? {}).length || Object.keys(state.texts).length || Object.keys(state.ticks).length) ? "Resume today's session" : "Start today's session"}
+              {day.status === "completed" ? "Look back at today's session" : composition?.resumed || (state && (Object.keys(state.recall ?? {}).length || Object.keys(state.texts).length || Object.keys(state.ticks).length)) ? "Resume this session" : "Start today's session"}
             </Button>
           </div>
         </Card>

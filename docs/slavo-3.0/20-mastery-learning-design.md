@@ -38,7 +38,7 @@
 | 3 | 2 of 3 first-try recall questions plus submitted practical evidence | As §6. The UI and API label recall "Checked by Slavo.io" and practical work "Self-assessed" everywhere, never as one score. |
 | 4 | Pools toward **at least 9 distinct recall questions per lesson**; the first month of AI From Zero first | Replaces "at least 4" (§10, §17). 16 lessons × 9 = 144 new questions, separate from the 46 existing practice checks, whose answers learners may already have seen. Month 1 first: about 6 lessons, 54 questions. The validator requires 9 for a lesson to be `reviewed`, and 3 for it to be playable at all. |
 | 5 | A revealed answer never counts as independent evidence; alternatives or human review when the pool runs out | Replaces the "pool repeats" fallback in §6. A question whose answer was shown to this learner is never used for their mastery again. When no unseen question is left, the skill shows "Ask for a review" (human review, 02B.3); until then it stays *not yet demonstrated*. It is never downgraded, and never passed on reused questions. |
-| 6 | Successful checks required for critical safety and privacy concepts | Safety skills (`UNIVERSAL_ESSENTIALS` and every skill marked `safety`) are hard-gated **even when the lesson is still `preview`**: completing them needs a passed mastery check, not just a completed session. |
+| 6 | Successful checks required for critical safety and privacy concepts | Safety skills (`UNIVERSAL_ESSENTIALS` and every skill marked `safety`) are hard-gated **even when the lesson is still `preview`**: completing them needs a passed mastery check, not just a completed session. **Changed in B6 (owner brief, 26 Dec: "never enable hard gating using unvalidated safety assessments"):** a lesson hard-gates only when it is `reviewed`; safety lessons hard-gate once you mark them reviewed. |
 | 7 | Every instructional lesson has practical work, an explanation and a reflection | Validator rule: an exercise, the four explanation prompts (defaults allowed) and a reflection in every lesson. |
 | 8 | Each new session starts with retrieval on the previous completed lesson and relevant due reviews | As §3 and §8; the first session is exempt. |
 | 9 | Completion history is permanent; failed recall creates a refresh requirement | As §5 and §9 |
@@ -414,10 +414,10 @@ What was built is recorded in [21](./21-phase-02b2-part-b-implementation-report.
 1. **The engine was not changed.** §18 B3 said the engine would reserve the recall slot. Instead, `composeDay` (`lib/learning/progression/`) reserves it when composing saved sessions, and ignores the engine's planned review tasks. No `ENGINE_VERSION` bump; legacy fingerprints unchanged. The roadmap and PDF still show the planned review days (limitation in 21 §7).
 2. **No new `evidence` block.** Practical work uses the existing exercise and project evidence (`exercise_evidence`); `journal_entries` holds only the four-part explanation. Text, code and link evidence kinds as separate journal fields are deferred with attachments (02B.3).
 3. **No separate `evaluate_mastery` function.** The mastery rule runs inside `complete_session`; `issue_plan` writes placement credit.
-4. **Exhausted pools** go to *Needs a mentor review*; the sign-off is the owner-only SQL function `private.record_mentor_review` (no screen yet).
-5. **Missed past days are never issued.** Catch-up sessions stay in 02B.3; today's session takes overdue recall within its budget.
-6. **Decision 10 (6-month, 12-minute AI From Zero option) is not built.** It needs a new template version and the feasibility tests in §0; it is open for B6 or 02B.3, as you prefer.
-7. All 16 lessons are still `preview`, so at launch only the three safety skills hard-gate (decision 6). Their questions need your review first.
+4. **Exhausted pools** go to *Needs a mentor review*. B6 replaced the SQL-only sign-off with a minimal mentor screen (`/app/mentor`, mentors listed in `private.mentors`, audit trail; 21 §1 B6).
+5. **Missed past days are never issued.** B6 added resume (14 days), catch-up days and the adaptive schedule with a projected finish (`progression/schedule.ts`).
+6. **Decision 10 (6-month, 12-minute AI From Zero option) is deferred (B6).** A 6-month draft fits 4–5 study days a week but only 18–38% of 3-day schedules, because essentials must come in month 1; it needs your decision on that rule (21 §1 B6). Until then 12-minute learners get the "doesn't fit" screen.
+7. All 16 lessons are still `preview`, so nothing hard-gates until you mark lessons reviewed (B6 change to decision 6).
 
 ## 19. Decisions for you (answered 26 Dec: see §0)
 

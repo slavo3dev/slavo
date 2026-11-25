@@ -161,8 +161,12 @@ Built and passing on the local stack. Files: `tests/unit/progression.test.ts`, `
 - [x] Database: only definer functions write recall, mastery, journal and review steps; revealed answers never count toward mastery; cross-account refused as not found; replays idempotent; concurrent answers and completions give one row; writes after completion refused; anon can't execute the new functions
 - [x] Integration: two accounts; recall (wrong first answer, one-attempt replay), explanation, completion with a demonstrated skill, progress signals, skills, journal; the second learner gets 404 and an empty journal; a past date has no session; no answer fields in any browser response
 - [x] Workspace at 390 and 1440 px (`/app/today`, `journey`, `review`, `progress`, `journal`, the saved player, the no-plan state): one `h1`, labelled controls, named buttons and links, no horizontal overflow
-- [ ] Owner content review of the 144 recall questions (the 18 flagged first) and the three safety lessons ([21a](./content-review/21a-recall-question-review.md))
-- [ ] Independent QA, 4–6 Jan, with the synthetic scenarios in [21 §9](./21-phase-02b2-part-b-implementation-report.md#9-owner-actions)
+- [x] B6 journeys (`tests/integration/journey.spec.ts`, QA-1 to QA-6): browser onboarding and Save my plan; day one played and recorded; next-day recall; concurrent `today`, recall and completion; resume; a missed fortnight (history kept, schedule moves, behind shown, PDF); time zones (UTC+14, UTC−11); an exhausted pool through a mentor decision, with non-mentor, outsider and double-decision refusals
+- [x] B6 unit: catch-up, buffer and after-end days, projection within budget and study days, determinism, deferred checks; every issued block id accepted by the routes
+- [x] B6 database: catch-up issuing window, `original_date`, the full mentor flow (eligibility, concurrency, forged writes, pseudonym, append-only, own request refused)
+- [x] Production build with persistence off
+- [ ] Owner content review: safety lessons revised ([22a](./content-review/22a-safety-lesson-review.md)), flagged questions rewritten ([21a](./content-review/21a-recall-question-review.md)); approval and `reviewed` status pending
+- [ ] Independent QA, 4–6 Jan, scenarios QA-1 to QA-12 in [22](./22-qa-beta-handoff.md), seeded accounts from `scripts/qa/seed-local.ts`
 - [ ] Bearer-token (mobile) client gets the same `today` as the web client (the API supports it; no mobile client exists yet)
 
 ## 5. End-to-end persona journeys

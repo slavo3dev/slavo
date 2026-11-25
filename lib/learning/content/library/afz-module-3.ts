@@ -13,6 +13,8 @@ import type { LessonContent } from "../model";
  */
 const MODULE = { id: "afz-module-3", title: "AI From Zero, module 3: Make AI part of your work", trackIds: ["ai-from-zero", "ai-for-marketing"] };
 const VERSION = "2026-12-21.1";
+/** Lessons whose text or recall questions changed in the B6 content review (doc 22a, doc 21a) carry this version. */
+const B6_REVIEWED = "2026-12-27.2";
 const REVIEW = { offsetsDays: [2, 7, 21, 60] };
 
 export const afzModule3: LessonContent[] = [
@@ -260,7 +262,7 @@ export const afzModule3: LessonContent[] = [
   // ── 2. Disclosure ───────────────────────────────────────────────────────
   {
     id: "afz-disclose-ai-use",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Disclose AI use appropriately",
     description: "Decide when AI help in your work should be disclosed, and write a short, honest disclosure that says what AI did and who checked it.",
@@ -421,7 +423,7 @@ export const afzModule3: LessonContent[] = [
   // ── 3. Personal AI use policy ───────────────────────────────────────────
   {
     id: "afz-personal-ai-policy",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Write a personal AI use policy",
     description: "Write one page of rules for which tasks you use AI for, which data never goes in, how you check results, who reviews and when you disclose, then test it on real tasks.",
@@ -629,7 +631,7 @@ export const afzModule3: LessonContent[] = [
   // ── 4. Measure value ────────────────────────────────────────────────────
   {
     id: "afz-measure-value",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Measure whether AI actually helps",
     description: "Set up a simple log of time and problems for a recurring task, with and without AI, and practise deciding with evidence whether to keep, change or stop using AI for it.",

@@ -160,3 +160,31 @@ export function parseExplanation(value: unknown): Parsed<{ clientEventId: string
   }
   return { ok: true, value: { clientEventId: value.clientEventId, answers: out } };
 }
+
+export const MAX_MENTOR_NOTE_LENGTH = 1000;
+export const MAX_MENTOR_FEEDBACK_LENGTH = 2000;
+
+/** POST /api/v1/me/skills/:skillId/mentor-review: an optional note for the mentor. */
+export function parseMentorRequest(value: unknown): Parsed<{ clientEventId: string; note?: string }> {
+  if (!isPlainObject(value) || !keysWithin(value, ["clientEventId"], ["note"])) return fail("Invalid request.");
+  if (!isUuid(value.clientEventId)) return fail("Invalid clientEventId.");
+  if (value.note === undefined) return { ok: true, value: { clientEventId: value.clientEventId } };
+  const note = cleanText(value.note, MAX_MENTOR_NOTE_LENGTH);
+  if (note === null) return fail(`Your note can be up to ${MAX_MENTOR_NOTE_LENGTH} characters.`);
+  return { ok: true, value: { clientEventId: value.clientEventId, ...(note ? { note } : {}) } };
+}
+
+/** POST /api/v1/mentor/reviews/:requestId: a decision and feedback for the learner (required). */
+export function parseMentorDecision(value: unknown): Parsed<{ decision: "demonstrated" | "not_yet"; feedback: string }> {
+  if (!isPlainObject(value) || !keysWithin(value, ["decision", "feedback"])) return fail("Invalid request.");
+  if (value.decision !== "demonstrated" && value.decision !== "not_yet") return fail("Choose a decision.");
+  const feedback = cleanText(value.feedback, MAX_MENTOR_FEEDBACK_LENGTH);
+  if (!feedback) return fail(`Write feedback for the learner (up to ${MAX_MENTOR_FEEDBACK_LENGTH} characters).`);
+  return { ok: true, value: { decision: value.decision, feedback } };
+}
+
+/** A mentor review request id: a positive integer in the path. */
+export const parseRequestId = (value: string): number | null => (/^[1-9][0-9]{0,15}$/.test(value) ? Number(value) : null);
+
+/** A skill id in the path (catalog ids such as "ai.verify-claims"). */
+export const isSkillId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9][a-z0-9.-]{0,159}$/.test(value);

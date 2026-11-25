@@ -86,18 +86,43 @@ Work through [19f](../19f-production-acceptance-checklist.md) and send the resul
 
 ## Migration 0700 (Part B): not approved yet
 
-`supabase/migrations/20261227000700_mastery_progression.sql`: the learning goal, repeat-safe plan saving, stored session scripts, recall results, mastery records, the journal and the review ladder ([21 §1 B4](../21-phase-02b2-part-b-implementation-report.md#b4-migration-0700-supabasemigrations20261227000700_mastery_progressionsql-rollback-in-supabaserollback)). Rehearsed locally on production's schema (`scripts/db/rehearse-release-local.sh`: pre-flight, apply, post-check, rollback, re-apply); that is a local result.
+`supabase/migrations/20261227000700_mastery_progression.sql`: the learning goal, repeat-safe plan saving, stored session scripts, recall results, mastery records, the journal, the review ladder, catch-up issuing (up to 366 days after the plan's end) and the mentor review tables and functions ([21 §1 B4 and B6](../21-phase-02b2-part-b-implementation-report.md#b6-qa-beta-readiness-27-dec)). Rehearsed locally on production's schema (`scripts/db/rehearse-release-local.sh`: pre-flight, apply, post-check, rollback, re-apply); that is a local result, not a staging or production pass.
 
-**Run it only after you approve 0700 for production.** Every step is yours.
+The release is **three separate approvals**. Each is yours, in this order, and each can wait for the next day. Approving one doesn't approve the next.
+
+| Step | What changes | Safe to stop after it? |
+|---|---|---|
+| **A. Migration 0700** | New tables and functions only; nothing calls them while persistence is off | Yes: the live code ignores them |
+| **B. Deploy** | The B1–B6 code goes live; `/app/*` and `/api/v1/me/*` answer "not available yet" while the flag is off | Yes: learners see the unsaved preview as today |
+| **C. Turn on persistence** | `LEARNING_PERSISTENCE_ENABLED=true` in Vercel → saved plans, sessions, recall, mastery, journal, mentor reviews | Turn it off again to stop; nothing saved is lost |
+
+### A. Migration 0700 (needs: your approval of A)
 
 1. **Backup.** Database → Backups: one from today. With point-in-time recovery, note the time just before step 3.
 2. **Pre-flight:** `release-02b-0700-preflight.sql` → `ready: true`. Keep its `info` counts. If `no_0700_objects_yet` is `false`, 0700 is already in: skip to step 4.
 3. **Run the migration.** SQL editor → new query → paste the whole file → Run, once. It's one transaction: an error changes nothing.
-4. **Post-checks:** `release-02b-0700-postcheck.sql` → `passed: true`; then `release-02b-0600-postcheck.sql` and `release-02b-postcheck.sql` → `passed: true`. Send the three JSON values to Claude.
-5. **If a 0700 check fails:** run `supabase/rollback/20261227000700_mastery_progression.down.sql` and send Claude the result. It restores the 0300/0400 functions and grants exactly and drops only 0700's objects. While persistence is off, no learner rows exist in them yet.
-6. **Persistence stays off** (`LEARNING_PERSISTENCE_ENABLED` unset) until you approve turning it on, separately. The code is safe to deploy before or after 0700 while the flag is off; the flag needs 0700 first.
+4. **Post-checks:** `release-02b-0700-postcheck.sql` → `passed: true` (it checks the mentor functions are callable by signed-in users only, `private.mentors` is closed to every API role, RLS on all five new tables, four append-only triggers and the catch-up window); then `release-02b-0600-postcheck.sql` and `release-02b-postcheck.sql` → `passed: true`. Send the three JSON values to Claude.
+5. **If a 0700 check fails:** run `supabase/rollback/20261227000700_mastery_progression.down.sql` and send Claude the result. It restores the 0300/0400 functions and grants exactly and drops only 0700's objects (the mentor tables included). While persistence is off, no learner rows exist in them yet.
 
-**Recovery after persistence is on:** the rollback deletes recall, mastery and journal rows. Don't run it then; turn the flag off instead (the routes answer "not available" and nothing is lost) and send Claude the failing check.
+### B. Deploy (needs: your approval of B, and "commit and deploy")
+
+6. Claude commits `develop`, merges into `main` and pushes; Vercel builds. The code is safe with or without 0700 while the flag is off. Check afterwards: `/start` works as before (unsaved preview), `/app/today` signed in says saving isn't switched on yet, R3's live checks still pass.
+
+### C. Turn on persistence (needs: A done, B done, your approval of C)
+
+7. **Content gate first.** Confirm you've accepted that every lesson is still `preview` (guided, never hard-gated) for the beta, or mark the lessons you've reviewed (a code change and deploy).
+8. **Add yourself as the mentor** (SQL editor; replace the email; you can add more mentors the same way):
+   ```sql
+   insert into private.mentors (user_id, note)
+   select id, 'owner' from auth.users where email = 'you@example.com'
+   on conflict do nothing;
+   select count(*) as mentors from private.mentors;
+   ```
+   Remove a mentor with `delete from private.mentors where user_id = (select id from auth.users where email = '…');`. Their past decisions stay, as the audit trail.
+9. **Vercel → Settings → Environment Variables (Production):** `LEARNING_PERSISTENCE_ENABLED` = `true`, then redeploy the current production deployment (Vercel → Deployments → ⋯ → Redeploy) so the new value is read.
+10. **Live checks with a test account you create** (not a real learner): save a plan from `/start`, open `/app/today`, play and record the session, open `/app/journey` (adaptive schedule and initial roadmap), download the PDF ("SAVED PLAN"), open `/app/mentor` as the mentor ("No open requests"). Send Claude the results.
+
+**Recovery after persistence is on:** the rollback deletes recall, mastery, journal and mentor rows. Don't run it then; turn the flag off instead (the routes answer "not available" and nothing is lost) and send Claude the failing check.
 
 ## Release from here: coordinated deploy (Part A review, 22 Dec)
 

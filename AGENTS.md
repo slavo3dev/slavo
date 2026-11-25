@@ -62,7 +62,8 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - Every Pages Router learner route calls `requireLearner(req, res)` (`lib/auth/server.ts`) and writes with the client it returns. Public reads use `supabasePublic` and the public column lists (`PORCH_PUBLIC_COLUMNS`, `SOURCE_PUBLIC_COLUMNS`); Porch posts and comments are read through the author views of migration 0500 (`PORCH_PUBLIC_VIEW`, `COMMENT_PUBLIC_VIEWS`). Never select emails, `user_id` or like lists for a browser; an author's email reaches the browser only through those views, when the author chose to share it.
   - **The issuer** (`lib/learning/persistence/issuer.server.ts`) is the only code that may use the service role for learning records. It may only call `issue_plan` and `issue_session`. Nothing else gets learning-table writes.
   - The route code requires migrations 0200–0400. Code and migrations ship together, never one without the other.
-  - The `/api/v1/me/*` learning routes sit behind `LEARNING_PERSISTENCE_ENABLED` (exactly `"true"`; set only by `scripts/test/local-app.mjs`). They need migration 0700 before the flag is turned on; production has neither until the owner approves each ([21](docs/slavo-3.0/21-phase-02b2-part-b-implementation-report.md)).
+  - The `/api/v1/me/*` learning routes sit behind `LEARNING_PERSISTENCE_ENABLED` (exactly `"true"`; set only by `scripts/test/local-app.mjs`). They need migration 0700 before the flag is turned on; production has neither until the owner approves each. The release is three separate approvals: A migration, B deploy, C flag ([runbook §0700](docs/slavo-3.0/sql/release-02b-runbook.md#migration-0700-part-b-not-approved-yet), [21](docs/slavo-3.0/21-phase-02b2-part-b-implementation-report.md), [22](docs/slavo-3.0/22-qa-beta-handoff.md)).
+  - **Mentor reviews** (`/api/v1/mentor/*`, `/app/mentor`, `persistence/mentor.server.ts`): only accounts in `private.mentors` (added by the owner in SQL; closed to every API role) see the queue or decide; everyone else gets 404. The queue shows a username or pseudonym, never an email, and never questions, options or answer keys. One decision per request, never on one's own request; requests and decisions are append-only audit records.
   - Public reads never turn a failed query into an empty page: static and server-rendered pages call `failPublicRead` (`lib/supabase/publicRead.ts`), and APIs answer 503 `SCHEMA_NOT_READY` or 500 ([19](docs/slavo-3.0/19-phase-02b2-implementation-report.md)).
 - **One curriculum engine.** Web and mobile call the same server APIs ([15](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)). Never add a second engine or a mobile-specific database. The progression layer composes saved sessions *over* the engine's roadmap; it is not a second engine.
 
@@ -97,7 +98,7 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
 - **Identity** comes from the verified session, never from a request body.
 - **Placements** reach plan, session and roadmap routes only as the server-signed, 2-hour handoff token. Client-sent scores are never trusted.
 - **Knowledge-check answers, option feedback and explanations stay on the server.** Clients use `POST /api/lessons/check` (preview) or the v1 `checks` and `recall` routes (saved).
-- **Mastery is decided in the database** (`complete_session`, migration 0700): 2 of 3 first-try mastery questions that count, plus a saved explanation. A question the learner has seen before never counts. Recall, mastery and journal rows are written only by definer functions; learners have `select` only. `private.record_mentor_review` stays revoked from every API role. Completion and mastery history is never deleted or rewritten.
+- **Mastery is decided in the database** (`complete_session`, migration 0700): 2 of 3 first-try mastery questions that count, plus a saved explanation. A question the learner has seen before never counts. Recall, mastery and journal rows are written only by definer functions; learners have `select` only. A mentor's "demonstrated" decision (`decide_mentor_review`) is the only other way to mastery (source `reviewed`). Completion and mastery history is never deleted or rewritten.
 - **The database readiness gate is mandatory** ([14 §10](docs/slavo-3.0/14-phase-01c-implementation-report.md#10-security-status)). Until it passes:
   - no persistent placements, plans, sessions, progress, reflections or journals;
   - no production migrations;
@@ -120,7 +121,7 @@ Use the tokens in `tailwind.config.js` and the primitives in `components/ui/`, n
   - no client-specific fields in content;
   - no HTML or Markdown in lesson strings.
 - **Completion rules** (`blockStatus`, `stepDone`) are shared pure functions, so web and mobile agree on what "done" means. They cover the `recall_check` and `explanation` blocks too.
-- **Gating:** a lesson hard-gates its dependants when it is `reviewed` or its skill is a safety skill; preview lessons are guided ("Recommended after…"). Locked lessons are never issued, and the API refuses blocks a session didn't issue.
+- **Gating:** a lesson hard-gates its dependants only when it is `reviewed`; preview lessons, safety lessons included, are guided ("Recommended after…"). Never hard-gate on unvalidated assessments. Safety skills are still always in the plan, never placement-credited, and their reviews are never deferred. Locked lessons are never issued, and the API refuses blocks a session didn't issue.
 - **No external links** in lessons until a curator approves resources (the validator rejects URLs).
 - **No invented facts:** no invented studies, statistics, laws, products, prices or real people. Use invented names and companies.
 - **Label illustrations.** A block with an invented scenario or figure carries `illustration: "fictional"` or `"hypothetical"`; the validator rejects an unlabelled percentage, time saving or multiplier.
@@ -134,11 +135,11 @@ Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment
 | Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`; currently `engine.2026-12-21.2`) |
 | A template | its `version` (`templates.ts`) |
 | The skill graph (minutes, prerequisites, resources) | `SKILL_GRAPH_VERSION` |
-| A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` |
+| A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` (currently `lessons.2026-12-27.2`) |
 | Session assembly | `ASSEMBLY_VERSION` (currently `assembly.2026-12-27.1`) |
-| Saved-session composition, mastery or review-ladder rules | `PROGRESSION_VERSION` (`lib/learning/progression/compose.ts`; currently `progression.2026-12-27.1`) |
+| Saved-session composition, mastery or review-ladder rules | `PROGRESSION_VERSION` (`lib/learning/progression/compose.ts`; currently `progression.2026-12-28.1`). Catch-up, resume and the projected schedule (`progression/schedule.ts`) are pure and simulate `composeDay`; they never change completed history |
 | A lesson's recall questions | that lesson's `version` and `LESSONS_VERSION`; regenerate the private review document with `node_modules/.bin/jiti scripts/content/recall-review.ts` |
-| The PDF | `ROADMAP_VERSION` |
+| The PDF | `ROADMAP_VERSION` (currently `roadmap.2026-12-28.1`; a saved plan's PDF shows the adaptive schedule, then the initial roadmap) |
 | The catalog | `CATALOG_VERSION` |
 | The content model | `CONTENT_MODEL_VERSION` (`content/model.ts`) |
 | The v1 API shapes | additive only; otherwise a new `API_VERSION` |
@@ -173,7 +174,7 @@ yarn test:integration  # two-account auth, isolation and CSRF tests (local stack
   - time zones;
   - safety;
   - honest unavailable states.
-- New screens need smoke coverage at 390 px and 1440 px with the accessibility helper. Signed-in screens that need saved data (`/app/*`) get the same checks in `tests/integration/workspace.spec.ts`.
+- New screens need smoke coverage at 390 px and 1440 px with the accessibility helper. Signed-in screens that need saved data (`/app/*`) get the same checks in `tests/integration/workspace.spec.ts` or `journey.spec.ts`; multi-day journeys use `shiftDays` (`tests/integration/learning-helpers.ts`, local stack only). `scripts/qa/seed-local.ts` seeds the synthetic QA accounts.
 
 ## 8. Documentation after each phase
 

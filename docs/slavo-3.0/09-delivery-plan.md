@@ -134,9 +134,10 @@ Design and plan: [20](./20-mastery-learning-design.md). Launch scope, AI From Ze
 | B3 ✅ | Progression layer: recall first, recall budget, first-lesson exemption, 1/3/7/14/30 ladder |
 | B4 ✅ | Migration 0700 (recall, mastery, journal, review steps), local stack and rehearsals |
 | B5 ✅ | Student workspace (`/app/today`, `journey`, `review`, `progress`, `journal`), saved player, Save this plan |
-| B6 | Full tests ✅, report 21 ✅, 0700 runbook ✅; owner content review, independent QA, then production with approval |
+| B6 ✅ | Catch-up, resume and the adaptive schedule; initial roadmap vs adaptive schedule in UI and PDF; mentor reviews; gating only on reviewed lessons; safety lessons and 30 recall questions revised; QA environment, seeded accounts, journey tests; QA handoff ([22](./22-qa-beta-handoff.md)); release approvals A/B/C. 6-month 12-minute AI From Zero deferred |
+| QA | 3 Jan freeze and handoff; 4–6 Jan QA; 7 Jan conditional launch with approvals A, B, C |
 
-Gating ([20 §0](./20-mastery-learning-design.md#0-owner-decisions-26-dec)): hard for reviewed lessons and for every safety skill; guided, clearly labelled, for lessons still in `preview`. Migration 0700 and production persistence each need explicit approval.
+Gating ([20 §0](./20-mastery-learning-design.md#0-owner-decisions-26-dec), changed in B6): hard only for reviewed lessons; guided, clearly labelled, for lessons still in `preview`, safety lessons included. Migration 0700 and production persistence each need explicit approval.
 
 Dates (owner, 26 Dec):
 

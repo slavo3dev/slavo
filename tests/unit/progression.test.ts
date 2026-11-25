@@ -13,6 +13,7 @@ import { addDaysIso, todayInTimeZone } from "lib/learning/curriculum/dates";
 import type { Plan, PlanInput } from "lib/learning/curriculum/types";
 import { getSkill } from "lib/learning/curriculum/skills";
 import { scriptDone, initialPlayerState } from "lib/learning/microlearning/player";
+import { isBlockId } from "lib/learning/persistence/parse";
 import { requirementsFor } from "lib/learning/persistence/requirements";
 import {
   composeDay,
@@ -22,16 +23,23 @@ import {
   nextReviewStep,
   RECALL_ITEMS,
   REVIEW_LADDER,
-  roadmapTasks,
   skillStatuses,
   type DayComposition,
   type LearnerRecord,
   type LessonLookup,
 } from "lib/learning/progression/compose";
 import { buildComposedScript } from "lib/learning/progression/script";
+import { pendingWork } from "lib/learning/progression/schedule";
 import type { LessonContent } from "lib/learning/content/model";
 
 const lessons: LessonLookup = { forSkill: lessonContentForSkill };
+/** The same library with the safety lessons marked reviewed by the owner (what turns on hard gating). */
+const reviewed: LessonLookup = {
+  forSkill: (skillId) => {
+    const lesson = lessonContentForSkill(skillId);
+    return lesson && getSkill(skillId)?.safety.essential ? { ...lesson, status: "reviewed" } : lesson;
+  },
+};
 
 function plan(overrides: Partial<PlanInput> = {}, trackId = "ai-from-zero"): Plan {
   const entry = tracks.find((track) => track.id === trackId);
@@ -119,11 +127,11 @@ function complete(p: Plan, record: LearnerRecord, composition: DayComposition, d
   return { completedTaskKeys: [...record.completedTaskKeys, ...composition.tasks.map((task) => task.id)], completedSkills, mastery, answers, reviews, explained: [...explained] };
 }
 
-function run(p: Plan, policy: Policy, days: string[]): { record: LearnerRecord; log: { date: string; composition: DayComposition }[] } {
+function run(p: Plan, policy: Policy, days: string[], lookup: LessonLookup = lessons): { record: LearnerRecord; log: { date: string; composition: DayComposition }[] } {
   let record = EMPTY_RECORD;
   const log: { date: string; composition: DayComposition }[] = [];
   for (const date of days) {
-    const composition = composeDay(p, record, date, lessons);
+    const composition = composeDay(p, record, date, lookup);
     log.push({ date, composition });
     if (!composition.empty) record = complete(p, record, composition, date, policy);
   }
@@ -199,13 +207,13 @@ describe("day composition", () => {
       const policy: Policy = { recallCorrect: () => random() > 0.5 };
       let record = EMPTY_RECORD;
       for (const date of studyDates(p)) {
-        const composition = composeDay(p, record, date, lessons);
+        const composition = composeDay(p, record, date, reviewed);
         const satisfied = new Set(record.mastery.map((m) => m.skillId));
         for (const task of composition.tasks) {
           if (!task.skillId || task.kind === "milestone_check") continue;
           for (const prereq of getSkill(task.skillId)?.prerequisites ?? []) {
             if (!p.skills.some((skill) => skill.skillId === prereq)) continue;
-            if (gatingOf(p, prereq, lessons) === "hard") expect(satisfied.has(prereq), `${task.skillId} before ${prereq}`).toBe(true);
+            if (gatingOf(p, prereq, reviewed) === "hard") expect(satisfied.has(prereq), `${task.skillId} before ${prereq}`).toBe(true);
           }
         }
         if (!composition.empty) record = complete(p, record, composition, date, policy);
@@ -213,17 +221,27 @@ describe("day composition", () => {
     }
   });
 
-  it("locks the dependants of a failed safety lesson but keeps other branches moving", () => {
+  it("never hard-gates on an unreviewed (preview) safety lesson: its dependants are only guided", () => {
+    const safetySkill = p.skills.find((skill) => skill.safety)?.skillId as string;
+    expect(lessons.forSkill(safetySkill)?.status).toBe("preview");
+    expect(gatingOf(p, safetySkill, lessons)).toBe("guided");
+    expect(gatingOf(p, safetySkill, reviewed)).toBe("hard");
+    const failSafety: Policy = { recallCorrect: (skillId, purpose) => !(skillId === safetySkill && purpose === "mastery") };
+    const { log } = run(p, failSafety, studyDates(p).slice(0, 20));
+    expect(log.every(({ composition }) => composition.locked.length === 0)).toBe(true);
+  });
+
+  it("locks the dependants of a failed safety lesson once it's reviewed, but keeps other branches moving", () => {
     const safetySkill = p.skills.find((skill) => skill.safety)?.skillId as string;
     expect(safetySkill).toBeTruthy();
     const failSafety: Policy = { recallCorrect: (skillId, purpose) => !(skillId === safetySkill && purpose === "mastery") };
-    const { record, log } = run(p, failSafety, studyDates(p).slice(0, 20));
+    const { record, log } = run(p, failSafety, studyDates(p).slice(0, 20), reviewed);
     expect(record.mastery.some((m) => m.skillId === safetySkill)).toBe(false);
     const dependants = p.skills.filter((skill) => getSkill(skill.skillId)?.prerequisites.includes(safetySkill)).map((skill) => skill.skillId);
     for (const { composition } of log) for (const task of composition.tasks) expect(dependants).not.toContain(task.skillId);
     if (dependants.length) expect(log.some(({ composition }) => composition.locked.some((entry) => entry.lockedBy.includes(safetySkill)))).toBe(true);
     expect(record.completedSkills.length).toBeGreaterThan(2);
-    const status = skillStatuses(p, record, studyDates(p)[20], lessons).find((entry) => entry.skillId === safetySkill);
+    const status = skillStatuses(p, record, studyDates(p)[20], reviewed).find((entry) => entry.skillId === safetySkill);
     expect(["practise_again", "needs_mentor_review"]).toContain(status?.state);
   });
 
@@ -287,9 +305,9 @@ describe("day composition", () => {
       const composition = composeDay(p, record, date, lessons);
       expect(composition.recall.length).toBeLessThanOrEqual(RECALL_ITEMS[24]);
       expect(composition.minutes.total).toBeLessThanOrEqual(24);
-      const done = new Set(record.completedTaskKeys);
-      const next = roadmapTasks(p).find(({ task }) => !done.has(task.id) && ["lesson", "practice"].includes(task.kind) && !record.completedSkills.includes(task.skillId ?? ""));
-      if (composition.tasks.length && next) expect(composition.tasks.map((task) => task.skillId)).toContain(next.task.skillId);
+      // It continues where the learner stopped: the first unfinished task in roadmap order comes first.
+      const next = pendingWork(p, record)[0];
+      if (next) expect(composition.tasks[0]?.id).toBe(next.task.id);
       if (gap >= 7) expect(composition.behindDays).toBeGreaterThan(0);
     }
   });
@@ -333,6 +351,32 @@ describe("day composition", () => {
       expect(text).not.toMatch(/"answer"\s*:\s*"[a-z0-9-]+"\s*,\s*"explanation"|"feedback"/);
       for (const block of script.steps.flatMap((step) => step.blocks)) if (block.type === "recall_check") expect(Object.keys(block)).not.toContain("answer");
     }
+  });
+
+  it("issues only block and step ids the saved-session routes accept (recall, remediation and standalone checks included)", () => {
+    // B6 regression: ids built from a skill id ("ai.limits") carried a dot, which isBlockId refuses,
+    // so review questions from day two on couldn't be answered.
+    const kinds = new Set<string>();
+    for (const [minutes, policy] of [
+      [45, allRight],
+      [45, { recallCorrect: (_skill: string, purpose: string, index: number) => purpose === "review" || index > 1 }],
+      [24, { recallCorrect: (_skill: string, _purpose: string, index: number) => index !== 1 }],
+    ] as [12 | 24 | 45, Policy][]) {
+      const q = plan({ sessionMinutes: minutes });
+      const { log } = run(q, policy, studyDates(q).slice(0, 20));
+      for (const { composition } of log) {
+        const script = buildComposedScript(q, composition, lessons);
+        if (!script) continue;
+        for (const step of script.steps) {
+          expect(isBlockId(step.id), step.id).toBe(true);
+          for (const block of step.blocks) {
+            expect(isBlockId(block.id), block.id).toBe(true);
+            if (block.type === "recall_check") kinds.add(block.id.includes("-recall-") ? "review" : block.id.includes("-again-") ? "remediation" : block.id.includes("-show-") ? "standalone" : "mastery");
+          }
+        }
+      }
+    }
+    expect([...kinds].sort()).toEqual(expect.arrayContaining(["mastery", "remediation", "review"]));
   });
 });
 

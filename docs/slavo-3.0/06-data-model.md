@@ -129,7 +129,10 @@ Built as designed in [20 §14](./20-mastery-learning-design.md#14-data-model-mig
 | `skill_mastery` | Append-only; unique per user, skill and source (`placement`, `demonstrated`, `reviewed`, `test_out`); written by `issue_plan` (placement, never safety) and `complete_session` (demonstrated) | read own |
 | `journal_entries` | The four-part explanation, ≤ 8 KB, written only by `submit_explanation` while the session is open. Text, code and link evidence stay in `exercise_evidence`; attachments in 02B.3 | read own |
 | `review_schedules` + `step`, `outcome`, `next_id`, `closed_session_id`, `closed_at` | The adaptive 1/3/7/14/30 ladder; `complete_session` closes a due review and opens the next step from the day the session was actually done | read own |
-| `private.record_mentor_review` | Owner-only mentor sign-off (source `reviewed`) | nothing |
+| `task_occurrences.original_date` (B6) | The date a task was first planned, kept when it moves to a later session | read own |
+| `private.mentors` (B6) | Who may review; added by the owner in SQL | nothing (closed to every API role) |
+| `mentor_review_requests` (B6) | A learner's request for a skill whose unseen questions ran out, with an optional note (≤ 1000); append-only; written only by `request_mentor_review` | read own |
+| `mentor_review_decisions` (B6) | One decision per request (`demonstrated` / `not_yet`) with required feedback (1–2000) and the mentor's id; immutable except blanking `mentor_id` if the mentor's account is deleted; `demonstrated` adds `skill_mastery` source `reviewed` | read own |
 
 Learners have no write grants on these tables; every write is a `SECURITY DEFINER` function (`search_path = ''`, identity from `auth.uid()`). Mastery is never removed. A missed review changes only review state (*refresh due*).
 

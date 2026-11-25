@@ -9,6 +9,7 @@ with c as (
     'issue_functions_are_0400', exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'issue_plan' and pronargs = 11)
       and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'issue_session' and pronargs = 10),
     'no_0700_objects_yet', to_regclass('public.recall_results') is null and to_regclass('public.skill_mastery') is null and to_regclass('public.journal_entries') is null
+      and to_regclass('public.mentor_review_requests') is null and to_regclass('private.mentors') is null
       and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'learner_profiles' and column_name = 'learning_goal'),
     'postgres_15_or_later', current_setting('server_version_num')::int >= 150000,
     'rls_on_every_public_table', not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity)

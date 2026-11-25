@@ -16,7 +16,7 @@ import { afzModule1Recall } from "./recall/afz-module-1";
 import { afzModule2Recall } from "./recall/afz-module-2";
 import { afzModule3Recall } from "./recall/afz-module-3";
 
-export const LESSONS_VERSION = "lessons.2026-12-27.1";
+export const LESSONS_VERSION = "lessons.2026-12-27.2";
 
 /**
  * The lesson version for lessons that gained recall questions (Phase 02B.2 Part B). A lesson's

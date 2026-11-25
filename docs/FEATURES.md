@@ -177,13 +177,15 @@ A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, mod
 - **Daily sessions composed on the server** (`lib/learning/progression/`) for AI From Zero:
   - **recall first** (from the second session): the last lesson, then safety skills, then overdue reviews, within a recall budget (3/5/8 minutes for 12/24/45-minute sessions);
   - **Practise again** after a failed mastery check: a corrective explanation, the summary, a worked example, a practical retry and unseen questions; when unseen questions run out, the skill needs a mentor review;
-  - new lessons in roadmap order; a lesson whose prerequisite isn't demonstrated stays locked when that prerequisite is reviewed content or a safety skill, and is "recommended after" otherwise;
+  - new lessons in roadmap order; a lesson whose prerequisite isn't demonstrated stays locked only when that prerequisite is reviewed content, and is "recommended after" otherwise (all lessons are preview, so nothing locks yet);
   - **Show what you understood** after a lesson's practice: 3 one-try questions and a four-part explanation;
   - reflection.
 - **Mastery (*Demonstrated*)**: 2 of 3 first-try questions right (a question seen before never counts) plus the explanation, decided in the database. Placement can credit non-safety skills.
 - **Reviews** on a 1 → 3 → 7 → 14 → 30-day ladder that moves with the learner's results, counted from the day they actually studied. Missed days are never issued late; today's session says how far behind the learner is.
+- **Catch-up and resume** (B6): a part-done session resumes for up to 14 days; when behind, free roadmap days and days after the roadmap's end become catch-up sessions; an **adaptive schedule** projects the finish date within the daily budget and study days. My journey and the saved PDF show the adaptive schedule separately from the **initial roadmap**.
+- **Mentor review** (B6): when a lesson's unseen questions run out, the learner asks for a mentor review; mentors (added by the owner) decide on `/app/mentor` with required feedback; one decision per request, kept as an audit trail.
 - **History is permanent**: completion and mastery are never removed.
-- **Workspace** (signed in): `/app/today`, `/app/journey` (months, skill states, lock reasons, PDF), `/app/review`, `/app/progress` (Completed, Recall, Demonstrated, Refresh due, kept separate), `/app/journal` (the learner's explanations).
+- **Workspace** (signed in): `/app/today`, `/app/journey` (adaptive schedule, initial roadmap, skill states, lock reasons, mentor request, PDF), `/app/mentor` (mentors only), `/app/review`, `/app/progress` (Completed, Recall, Demonstrated, Refresh due, kept separate), `/app/journal` (the learner's explanations).
 - Recall questions: 144 for AI From Zero, all in preview pending the owner's review. Answers never reach the browser.
 
 ---
@@ -511,7 +513,11 @@ All routes live in `pages/api/`.
 | GET | `/api/v1/me/reviews` | The review ladder |
 | GET | `/api/v1/me/skills` | Each skill's state and lock reason |
 | GET | `/api/v1/me/journal` | The learner's explanations |
-| GET | `/api/v1/me/roadmap` | The saved plan's PDF |
+| GET | `/api/v1/me/roadmap` | The saved plan's PDF (adaptive schedule, then initial roadmap) |
+| GET | `/api/v1/me/schedule` | The adaptive schedule: next sessions, projected and planned end, days behind |
+| POST | `/api/v1/me/skills/{skillId}/mentor-review` | Ask for a mentor review of a skill whose questions ran out |
+| GET | `/api/v1/mentor/reviews` | Open mentor review requests (mentors only; others get 404) |
+| POST | `/api/v1/mentor/reviews/{requestId}` | A mentor's decision and feedback |
 
 ---
 
@@ -528,7 +534,7 @@ All routes live in `pages/api/`.
 | `user_activity` | Habit goals | `user_email`, `weekly_goal`, `longest_streak` |
 | `contact_messages` | Contact form submissions | `name`, `email`, `department`, `subject`, `message`, `website` |
 
-Learning records (migrations 0300, 0400 and 0700; owner-only RLS, written only through database functions): `learner_profiles`, `learning_plans`, `plan_revisions`, `scheduled_sessions`, `knowledge_check_results`, `exercise_evidence`, `reflections`, `review_schedules`, and from 0700 `recall_results`, `skill_mastery`, `journal_entries`. Migration 0700 is on the local stack only. See [`slavo-3.0/06`](./slavo-3.0/06-data-model.md).
+Learning records (migrations 0300, 0400 and 0700; owner-only RLS, written only through database functions): `learner_profiles`, `learning_plans`, `plan_revisions`, `scheduled_sessions`, `knowledge_check_results`, `exercise_evidence`, `reflections`, `review_schedules`, and from 0700 `recall_results`, `skill_mastery`, `journal_entries`, `mentor_review_requests`, `mentor_review_decisions` (plus `private.mentors`). Migration 0700 is on the local stack only. See [`slavo-3.0/06`](./slavo-3.0/06-data-model.md).
 
 Static data: `data/data-videos.json` (video library), `data/stoic-quotes.json` (quotes), `posts/*.md` (blog).
 

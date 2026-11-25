@@ -121,6 +121,9 @@ grant execute on function public.issue_session(uuid, uuid, date, smallint, small
 
 -- B3/B4: mastery progression. complete_session back to its 0300 body (verbatim).
 drop function if exists private.record_mentor_review(uuid, text);
+drop function if exists public.request_mentor_review(text, text);
+drop function if exists public.mentor_queue();
+drop function if exists public.decide_mentor_review(bigint, text, text);
 drop function if exists public.submit_recall(uuid, text, text);
 drop function if exists public.submit_explanation(uuid, text, jsonb);
 create or replace function public.complete_session(p_session_id uuid, p_client_event_id uuid)
@@ -193,6 +196,10 @@ end
 $$;
 revoke all on function public.complete_session(uuid, uuid) from public, anon;
 grant execute on function public.complete_session(uuid, uuid) to authenticated;
+drop table if exists public.mentor_review_decisions;
+drop function if exists private.mentor_decision_guard();
+drop table if exists public.mentor_review_requests;
+drop table if exists private.mentors;
 drop table if exists public.journal_entries;
 drop table if exists public.skill_mastery;
 drop table if exists public.recall_results;

@@ -7,14 +7,15 @@ import type { LessonContent } from "../model";
  * `illustration` label.
  */
 const MODULE = { id: "afz-module-2", title: "AI From Zero, module 2: Get useful results", trackIds: ["ai-from-zero", "ai-for-marketing"] };
-const VERSION = "2026-12-21.1";
+/** Lessons whose text or recall questions changed in the B6 content review (doc 22a, doc 21a) carry this version. */
+const B6_REVIEWED = "2026-12-27.2";
 const REVIEW = { offsetsDays: [2, 7, 21, 60] };
 
 export const afzModule2: LessonContent[] = [
   // ── 1. Give AI context and examples ────────────────────────────────────
   {
     id: "afz-give-context-and-examples",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Give AI context and examples",
     description: "Add background, audience and an example of good output to a prompt, and learn when an example helps and when it narrows or biases the result.",
@@ -217,7 +218,7 @@ export const afzModule2: LessonContent[] = [
   // ── 2. Use AI for everyday work tasks ──────────────────────────────────
   {
     id: "afz-everyday-tasks",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Use AI for everyday work tasks",
     description: "Use AI for drafting, rewriting, planning and brainstorming, and pick the tasks where it saves time without adding risk.",
@@ -414,7 +415,7 @@ export const afzModule2: LessonContent[] = [
   // ── 3. Improve results by refining a prompt ────────────────────────────
   {
     id: "afz-iterate-on-drafts",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Improve results by refining a prompt",
     description: "Diagnose why an AI answer missed, change one thing at a time, and know when to stop iterating and edit by hand.",
@@ -599,7 +600,7 @@ export const afzModule2: LessonContent[] = [
   // ── 4. Summarize without adding facts ──────────────────────────────────
   {
     id: "afz-summarize-faithfully",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Summarize without adding facts",
     description: "Ask for summaries that stay inside the source, and check a summary line by line against the original before you rely on it.",
@@ -780,7 +781,7 @@ export const afzModule2: LessonContent[] = [
   // ── 5. Spot bias and unfair outcomes in AI output ──────────────────────
   {
     id: "afz-bias-and-fairness",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Spot bias and unfair outcomes in AI output",
     description: "Recognize stereotypes and one-sided framing in AI output, and adjust your prompts and review steps to reduce them.",
@@ -983,7 +984,7 @@ export const afzModule2: LessonContent[] = [
   // ── 6. Choose AI tools and check their data settings ───────────────────
   {
     id: "afz-choose-tools",
-    version: VERSION,
+    version: B6_REVIEWED,
     status: "preview",
     title: "Choose AI tools and check their data settings",
     description: "Compare AI tools by task fit, cost and data handling, and find and set a tool's data-retention and training settings.",

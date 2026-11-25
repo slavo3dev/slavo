@@ -96,6 +96,11 @@ export interface SessionComposition {
   remediation: { skillId: string; title: string; attempt: number } | null;
   locked: { skillId: string; title: string; lockedBy: { skillId: string; title: string }[] }[];
   behindDays: number;
+  /** B6: the initial roadmap's last day, and the adaptive projection when this session was issued (null: can't be placed yet). */
+  plannedEndDate?: string;
+  projectedEndDate?: string | null;
+  /** B6: lessons finished in this session whose mastery check opens the next session. */
+  checkNextSession?: { skillId: string; title: string }[];
 }
 
 export const LESSON_RECALL_MINUTES = 2;

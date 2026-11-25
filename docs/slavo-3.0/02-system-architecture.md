@@ -75,7 +75,7 @@ The core idea: **academies and tracks are data.** One set of engines reads the c
 | **Content** | Platform-independent lesson model (sections by stage, blocks, checks, flashcards, reflection, completion criteria), validation, public shapes without answers | `lib/learning/content/` |
 | **Microlearning** | Session formats (12/24/45), session assembly from a plan day, player scripts and shared completion rules | `lib/learning/microlearning/` |
 | **Roadmap** | Dependency-free PDF of the plan | `lib/learning/roadmap/` |
-| **Progression (02B.2 Part B)** | Composes each saved study day from the roadmap, the verified learner record and the date: recall first, remediation, gated new work, mastery check, explanation, reflection; skill states; the 1/3/7/14/30 review ladder. A layer over the engine, not a second engine | `lib/learning/progression/` ([21](./21-phase-02b2-part-b-implementation-report.md)) |
+| **Progression (02B.2 Part B)** | Composes each saved study day from the roadmap, the verified learner record and the date: recall first, remediation, gated new work, mastery check, explanation, reflection; skill states; the 1/3/7/14/30 review ladder; catch-up, resume and the adaptive schedule (`schedule.ts`, B6). A layer over the engine, not a second engine | `lib/learning/progression/` ([21](./21-phase-02b2-part-b-implementation-report.md)) |
 
 These are pure TypeScript with no React or Next.js. The library, recall bank, engine, assembly, progression and roadmap are server-only. Clients receive `PlayerScript`s and mark knowledge checks through `POST /api/lessons/check`. Web and the future React Native app share these through the server APIs; see [15](./15-mobile-and-microlearning-architecture.md).
 

@@ -116,3 +116,28 @@ describe("v1 persistence flag and database errors", () => {
     expect(forbidden.headers.get("cache-control")).toBe("no-store");
   });
 });
+
+describe("B6 mentor review requests and decisions", () => {
+  const id = "3b1c9a3e-1f2d-4c5b-9a8e-7d6f5e4c3b2a";
+  it("accepts a clientEventId and an optional bounded note, nothing else", async () => {
+    const { parseMentorRequest } = await import("../../lib/learning/persistence/parse");
+    expect(parseMentorRequest({ clientEventId: id })).toEqual({ ok: true, value: { clientEventId: id } });
+    expect(parseMentorRequest({ clientEventId: id, note: "  I explained it twice.  " })).toEqual({ ok: true, value: { clientEventId: id, note: "I explained it twice." } });
+    expect(parseMentorRequest({ clientEventId: id, note: "x".repeat(1001) }).ok).toBe(false);
+    expect(parseMentorRequest({ clientEventId: id, note: "bad\u0007" }).ok).toBe(false);
+    expect(parseMentorRequest({ clientEventId: id, skillId: "ai.limits" }).ok).toBe(false);
+    expect(parseMentorRequest({ clientEventId: id, userId: id }).ok).toBe(false);
+  });
+  it("needs a decision and non-empty feedback; no learner or mentor id from the client", async () => {
+    const { parseMentorDecision, parseRequestId, isSkillId } = await import("../../lib/learning/persistence/parse");
+    expect(parseMentorDecision({ decision: "demonstrated", feedback: "Clear explanation of how you checked each claim." }).ok).toBe(true);
+    expect(parseMentorDecision({ decision: "not_yet", feedback: "   " }).ok).toBe(false);
+    expect(parseMentorDecision({ decision: "pass", feedback: "ok" }).ok).toBe(false);
+    expect(parseMentorDecision({ decision: "not_yet", feedback: "ok", mentorId: id }).ok).toBe(false);
+    expect(parseRequestId("12")).toBe(12);
+    expect(parseRequestId("0")).toBeNull();
+    expect(parseRequestId("1; drop")).toBeNull();
+    expect(isSkillId("ai.verify-claims")).toBe(true);
+    expect(isSkillId("../x")).toBe(false);
+  });
+});

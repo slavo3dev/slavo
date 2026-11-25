@@ -491,10 +491,88 @@ describe("Phase 02B.2 Part B: recall, mastery, journal and the review ladder (mi
     expect(open2).toEqual([{ step: 1, offset_days: 3, due_date: "2027-01-09", status: "due" }]);
   });
 
-  it("keeps the mentor-review function away from every API role", () => {
-    expect(env.sql("select has_function_privilege('authenticated', 'private.record_mentor_review(uuid, text)', 'EXECUTE') or has_function_privilege('service_role', 'private.record_mentor_review(uuid, text)', 'EXECUTE') or has_function_privilege('anon', 'private.record_mentor_review(uuid, text)', 'EXECUTE')")).toBe("f");
-    expect(env.sql("select has_function_privilege('authenticated', 'public.submit_recall(uuid, text, text)', 'EXECUTE') and not has_function_privilege('anon', 'public.submit_recall(uuid, text, text)', 'EXECUTE')")).toBe("t");
-    expect(env.sql("select count(*) from pg_class where relname in ('recall_results', 'skill_mastery', 'journal_entries') and relrowsecurity")).toBe("3");
+  it("issues catch-up sessions after the roadmap's end (within a year) and records each task's original roadmap date", async () => {
+    const task = { task_key: "afz-catchup-task", kind: "lesson", skill_id: "ai.limits", project_id: null, lesson_id: lesson.id, lesson_version: lesson.version, part_index: null, part_of: null, minutes: 10, original_date: "2027-03-01" };
+    const late = await admin.rpc("issue_session", {
+      p_user_id: cara.id, p_revision_id: revisionId, p_local_date: "2027-04-12", p_session_minutes: 24, p_planned_minutes: 10, p_script_id: "session:b:catchup",
+      p_requirements: [], p_reviews: [], p_tasks: [task], p_check_keys: [], p_script: { id: "session:b:catchup", kind: "session", steps: [] },
+    });
+    expect(late.error).toBeNull();
+    const sessionId = (late.data as { sessionId: string }).sessionId;
+    expect((await cara.client.from("task_occurrences").select("original_date, assigned_date").eq("session_id", sessionId)).data).toEqual([{ original_date: "2027-03-01", assigned_date: "2027-04-12" }]);
+    // The roadmap's own last day is a normal study day; more than a year after it is refused.
+    const lastDay = await admin.rpc("issue_session", { p_user_id: cara.id, p_revision_id: revisionId, p_local_date: "2027-04-04", p_session_minutes: 24, p_planned_minutes: 0, p_script_id: "session:b:last", p_requirements: [], p_reviews: [], p_tasks: [], p_check_keys: [], p_script: { id: "session:b:last", kind: "session", steps: [] } });
+    expect(lastDay.error).toBeNull();
+    const tooLate = await admin.rpc("issue_session", { p_user_id: cara.id, p_revision_id: revisionId, p_local_date: "2028-04-06", p_session_minutes: 24, p_planned_minutes: 0, p_script_id: "session:b:late", p_requirements: [], p_reviews: [], p_tasks: [], p_check_keys: [], p_script: { id: "session:b:late", kind: "session", steps: [] } });
+    expect(tooLate.error?.code).toBe("22023");
+  });
+
+  it("lets a learner ask for a mentor review, only a listed mentor decide once, and keeps an append-only audit trail", async () => {
+    const ask = (who: Learner, skill: string, note: string | null = null) => who.client.rpc("request_mentor_review", { p_skill_id: skill, p_note: note });
+    // Only after a mastery attempt, never for a demonstrated skill, no control characters.
+    expect((await ask(cara, "ai.never-tried")).error?.code).toBe("22023");
+    expect((await ask(cara, "ai.limits")).error?.code).toBe("55000");
+    expect((await ask(cara, "ai.other", "bell\u0007")).error?.code).toBe("22023");
+    // Three concurrent requests: one open request.
+    const burst = await Promise.all([0, 1, 2].map(() => ask(cara, "ai.other", "I explained how I checked each claim.")));
+    expect(burst.every((result) => !result.error)).toBe(true);
+    expect(new Set(burst.map((result) => (result.data as { requestId: number }).requestId)).size).toBe(1);
+    const requestId = (burst[0].data as { requestId: number }).requestId;
+    expect((await cara.client.from("mentor_review_requests").select("skill_id, learner_note")).data).toEqual([{ skill_id: "ai.other", learner_note: "I explained how I checked each claim." }]);
+
+    // Forged writes are refused; the other learner sees nothing.
+    expect((await cara.client.from("mentor_review_requests").insert({ user_id: cara.id, skill_id: "ai.x", lesson_id: "x" })).error?.code).toBe("42501");
+    expect((await cara.client.from("mentor_review_decisions").insert({ request_id: requestId, user_id: cara.id, decision: "demonstrated", feedback: "self" })).error?.code).toBe("42501");
+    expect((await ben.client.from("mentor_review_requests").select("id")).data).toHaveLength(0);
+
+    // Not a mentor: the queue and decisions are "not found" (also for anon).
+    expect((await cara.client.rpc("mentor_queue")).error?.code).toBe("P0002");
+    expect((await ben.client.rpc("mentor_queue")).error?.code).toBe("P0002");
+    expect((await ben.client.rpc("decide_mentor_review", { p_request_id: requestId, p_decision: "demonstrated", p_feedback: "ok" })).error?.code).toBe("P0002");
+    expect((await anon.rpc("mentor_queue")).error).not.toBeNull();
+
+    // The owner lists Ben as a mentor (SQL editor). He sees the request: a pseudonym, never an email.
+    env.sql(`insert into private.mentors (user_id, note) values ('${ben.id}', 'test mentor')`);
+    try {
+      const queue = (await ben.client.rpc("mentor_queue")).data as { requestId: number; learner: string; skillId: string; note: string; explanation: Record<string, string>; ownRequest: boolean }[];
+      expect(queue).toHaveLength(1);
+      expect(queue[0]).toMatchObject({ requestId, skillId: "ai.other", note: "I explained how I checked each claim.", ownRequest: false });
+      expect(queue[0].learner).not.toContain("@");
+      expect(queue[0].explanation).toMatchObject({ what: goodAnswers.what });
+
+      // Feedback is required; two concurrent decisions: one is recorded.
+      expect((await ben.client.rpc("decide_mentor_review", { p_request_id: requestId, p_decision: "demonstrated", p_feedback: "  " })).error?.code).toBe("22023");
+      const decisions = await Promise.all([
+        ben.client.rpc("decide_mentor_review", { p_request_id: requestId, p_decision: "demonstrated", p_feedback: "You explained each check clearly." }),
+        ben.client.rpc("decide_mentor_review", { p_request_id: requestId, p_decision: "not_yet", p_feedback: "Second decision." }),
+      ]);
+      expect(decisions.filter((result) => !result.error)).toHaveLength(1);
+      expect(decisions.filter((result) => result.error?.code === "55000")).toHaveLength(1);
+      const recorded = (await cara.client.from("mentor_review_decisions").select("decision, feedback, mentor_id")).data ?? [];
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0].mentor_id).toBe(ben.id);
+      if (recorded[0].decision === "demonstrated") expect((await cara.client.from("skill_mastery").select("source").eq("skill_id", "ai.other")).data).toEqual([{ source: "reviewed" }]);
+      expect((await ben.client.rpc("mentor_queue")).data).toEqual([]);
+
+      // Append-only, even for the database owner's ordinary updates.
+      expect(() => env.sql(`update public.mentor_review_decisions set feedback = 'changed' where request_id = ${requestId}`)).toThrow();
+      expect(() => env.sql(`update public.mentor_review_requests set learner_note = 'changed' where id = ${requestId}`)).toThrow();
+
+      // A mentor never decides their own request.
+      const own = env.sql(`insert into public.mentor_review_requests (user_id, skill_id, lesson_id) values ('${ben.id}', 'ai.own', 'x') returning id`);
+      expect((await ben.client.rpc("decide_mentor_review", { p_request_id: Number(own.split("\n")[0].trim()), p_decision: "demonstrated", p_feedback: "Mine." })).error?.code).toBe("42501");
+    } finally {
+      env.sql(`delete from private.mentors where user_id = '${ben.id}'`);
+    }
+  });
+
+  it("keeps the mentor list private and the new functions away from anon", () => {
+    expect(env.sql("select has_table_privilege('authenticated', 'private.mentors', 'SELECT') or has_table_privilege('service_role', 'private.mentors', 'SELECT') or has_table_privilege('anon', 'private.mentors', 'SELECT')")).toBe("f");
+    for (const fn of ["public.request_mentor_review(text, text)", "public.mentor_queue()", "public.decide_mentor_review(bigint, text, text)", "public.submit_recall(uuid, text, text)"]) {
+      expect(env.sql(`select has_function_privilege('authenticated', '${fn}', 'EXECUTE') and not has_function_privilege('anon', '${fn}', 'EXECUTE')`), fn).toBe("t");
+    }
+    expect(env.sql("select count(*) from pg_proc where proname = 'record_mentor_review'")).toBe("0");
+    expect(env.sql("select count(*) from pg_class where relname in ('recall_results', 'skill_mastery', 'journal_entries', 'mentor_review_requests', 'mentor_review_decisions') and relrowsecurity")).toBe("5");
   });
 });
 

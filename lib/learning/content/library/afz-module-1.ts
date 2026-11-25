@@ -12,8 +12,8 @@ const SHARED = {
   review: { offsetsDays: [2, 7, 21, 60] },
 };
 
-/** Lessons changed after 2026-12-20 (fictional and hypothetical labels) carry this version. */
-const CHANGED = "2026-12-21.1";
+/** Lessons whose text or recall questions changed in the B6 content review (doc 22a, doc 21a) carry this version. */
+const B6_REVIEWED = "2026-12-27.2";
 
 const REQUIRED_SAFETY = "This is a required safety topic. It stays in every plan, however well you answered the placement check.";
 
@@ -72,6 +72,7 @@ export const afzModule1: LessonContent[] = [
   // ── 1. What AI can and cannot do (Day 1) ───────────────────────────────
   {
     ...SHARED,
+    version: B6_REVIEWED,
     id: dayOne.id,
     title: "What AI can and cannot do",
     description: "What generative AI is good for, where it fails, and the human check that keeps you responsible for its output.",
@@ -176,6 +177,7 @@ export const afzModule1: LessonContent[] = [
   // ── 2. How generative AI produces answers ──────────────────────────────
   {
     ...SHARED,
+    version: B6_REVIEWED,
     id: "afz-how-ai-answers",
     title: "How generative AI produces answers",
     description: "Why a fluent AI answer can still be wrong, and how to tell whether a tool predicted, looked up or calculated its answer.",
@@ -340,7 +342,7 @@ export const afzModule1: LessonContent[] = [
   // ── 3. Protect confidential information ────────────────────────────────
   {
     ...SHARED,
-    version: CHANGED,
+    version: B6_REVIEWED,
     id: "afz-protect-confidential-information",
     title: "Protect confidential information",
     description: "Spot passwords, personal data and confidential work data before they reach an AI tool, and rewrite requests so they work without them.",
@@ -359,7 +361,8 @@ export const afzModule1: LessonContent[] = [
             id: "what-counts-text",
             heading: "What counts as sensitive",
             paragraphs: [
-              "Three kinds of information should not go into an AI tool unless your organization has approved that tool for it: secrets (passwords, access codes, API keys), personal data (names with contact details, health, financial or identity information about anyone), and confidential work data (unreleased plans, contracts, prices, customer lists, internal figures).",
+              "Three kinds of information should not go into an AI tool unless your organization has approved that tool for it: secrets (passwords, access codes, API keys), personal data (anything that identifies a person, such as names with contact details, or health, financial or identity information about anyone), and confidential work data (unreleased plans, contracts, prices, customer lists, internal figures).",
+              "This applies to everything you give the tool: typed or pasted text, uploaded files, screenshots and recordings.",
               "Many tools may keep your conversations, and some use them to improve their models unless you turn that off. Even when a tool promises not to, a mistake on your side is hard to undo once data has been sent.",
             ],
           },
@@ -376,7 +379,7 @@ export const afzModule1: LessonContent[] = [
             id: "keep-the-task-text",
             heading: "Keep the task, remove the detail",
             paragraphs: [
-              "Most requests don't need the sensitive part. Replace names with roles (\"the client\", \"a colleague\"), real numbers with placeholders or rounded examples, and private documents with a short description of what they contain.",
+              "Most requests don't need the sensitive part. Replace names with roles (\"the client\", \"a colleague\"), real numbers with placeholders or invented examples (a rounded real figure still reveals it), and private documents with a short description of what they contain.",
               "If the task truly needs the real data, use a tool your organization has approved for that data, or don't use AI for it.",
             ],
           },
@@ -407,6 +410,7 @@ export const afzModule1: LessonContent[] = [
             heading: "Check the tool's settings",
             paragraphs: [
               "Before using a tool for work, find its data settings: whether chats are stored, for how long, and whether they are used for training. Follow your employer's list of approved tools where one exists.",
+              "If you send something sensitive by mistake, deleting the chat isn't enough. Change any password or key you shared, and tell whoever your organization names for data mistakes, often your manager or the IT or security team, so they can act quickly.",
             ],
           },
           { type: "callout", id: "required-topic", tone: "safety", text: REQUIRED_SAFETY },
@@ -423,9 +427,9 @@ export const afzModule1: LessonContent[] = [
             id: "password-check",
             question: "You want help because your bank login keeps failing, and your draft request includes your username and password. Is there a safe way to ask AI for help?",
             options: [
-              { id: "a", text: "No; any question about logins is unsafe to ask an AI tool.", feedback: "The topic itself is fine. Only the credentials are the problem, and a general question works without them." },
-              { id: "b", text: "Yes, if you delete the chat straight after asking.", feedback: "Deleting the chat doesn't undo sending it. Once a password has left your hands, treat it as exposed." },
-              { id: "c", text: "Yes: ask a general question such as what commonly makes a bank login fail, without the credentials.", feedback: "Right. The general question gets useful help, and the password never leaves your hands. If you already shared it, change it." },
+              { id: "a", text: "No; any question about bank logins is unsafe to ask an AI tool, with or without details.", feedback: "The topic itself is fine. Only the credentials are the problem, and a general question works without them." },
+              { id: "b", text: "Yes, as long as you delete the chat, password and all, straight after asking.", feedback: "Deleting the chat doesn't undo sending it. Once a password has left your hands, treat it as exposed." },
+              { id: "c", text: "Yes: ask what commonly makes a bank login fail, leaving out your username and password.", feedback: "Right. The general question gets useful help, and the password never leaves your hands. If you already shared it, change it." },
             ],
             answer: "c",
             explanation: "Never share the password itself. Keep the task (why might a login fail) and remove the detail (the credentials); change any password you have already pasted into a tool.",
@@ -449,9 +453,9 @@ export const afzModule1: LessonContent[] = [
             id: "real-data-needed-check",
             question: "Your task genuinely needs the real customer data to be useful. What should you do?",
             options: [
-              { id: "a", text: "Use a general AI tool but turn off its training setting first.", feedback: "Turning off training doesn't make a general tool approved for customer data. Chats may still be stored." },
+              { id: "a", text: "Use a general AI tool, but first switch off its setting that uses chats for training.", feedback: "Turning off training doesn't make a general tool approved for customer data. Chats may still be stored." },
               { id: "b", text: "Use a tool your organization has approved for that data, or do the task without AI.", feedback: "Right. Real sensitive data belongs only in tools approved for it; otherwise AI isn't the right tool for this task." },
-              { id: "c", text: "Send only half of the customer list to limit the risk.", feedback: "Half a customer list is still personal data about real people. Sending less isn't the same as sending it safely." },
+              { id: "c", text: "Send only part of the customer list, so less data is exposed if something goes wrong.", feedback: "Part of a customer list is still personal data about real people. Sending less isn't the same as sending it safely." },
             ],
             answer: "b",
             explanation: "Removing the detail works for most requests. When it can't be removed, the choice is an approved tool or no AI at all.",
@@ -511,7 +515,7 @@ export const afzModule1: LessonContent[] = [
     flashcards: [
       { id: "three-kinds", prompt: "Name the three kinds of information to keep out of unapproved AI tools.", answer: "Secrets (passwords, access codes, keys), personal data, and confidential work data." },
       { id: "keep-task-remove-detail", prompt: "How do you keep a request useful without the sensitive part?", answer: "Replace names with roles, real numbers with placeholders, and private documents with a short description." },
-      { id: "already-shared-password", prompt: "You pasted a password into an AI tool by mistake. What now?", answer: "Change the password. Deleting the chat doesn't undo sending it." },
+      { id: "already-shared-password", prompt: "You pasted a password into an AI tool by mistake. What now?", answer: "Change the password, and tell whoever your organization names for data mistakes. Deleting the chat doesn't undo sending it." },
       { id: "tool-settings", prompt: "Which data settings should you check before using a tool for work?", answer: "Whether chats are stored, for how long, and whether they are used for training." },
     ],
     reflection: { prompt: "Think of a request you have sent, or might send, to an AI tool at work. What would you remove or replace before sending it, and why?", minLength: 40 },
@@ -531,7 +535,7 @@ export const afzModule1: LessonContent[] = [
   // ── 4. Verify AI-generated claims ──────────────────────────────────────
   {
     ...SHARED,
-    version: CHANGED,
+    version: B6_REVIEWED,
     id: "afz-verify-ai-claims",
     title: "Verify AI-generated claims",
     description: "Mark every factual claim in an AI draft, check it in an original source, and spot invented citations, numbers and quotes.",
@@ -584,7 +588,7 @@ export const afzModule1: LessonContent[] = [
             id: "decide-each-claim-text",
             heading: "Decide for each claim",
             paragraphs: [
-              "Each claim ends in one of three states: confirmed (you found it in an original source; note where), corrected (the source says something different; fix the draft), or removed (you can't confirm it; delete it or clearly mark it as unverified).",
+              "Each claim ends in one of three states: confirmed (you found it in an original source; note where), corrected (the source says something different; fix the draft), or removed (you can't confirm it; delete it, or, in a draft that stays internal, mark it clearly as unverified so no one treats it as fact).",
             ],
           },
           {
@@ -686,7 +690,7 @@ export const afzModule1: LessonContent[] = [
             ],
             criteria: [
               "Each claim is confirmed with a named original source, corrected, or removed.",
-              "My rewritten paragraph contains only confirmed claims.",
+              "My rewritten paragraph contains only confirmed or corrected claims.",
             ],
           },
         ],
@@ -707,7 +711,7 @@ export const afzModule1: LessonContent[] = [
     completion: [
       "Every factual claim in your paragraph is marked.",
       "Each claim is confirmed with a named original source, corrected, or removed.",
-      "Your rewritten paragraph contains only confirmed claims.",
+      "Your rewritten paragraph contains only confirmed or corrected claims.",
     ],
     safetyNote: REQUIRED_SAFETY,
   },
@@ -715,7 +719,7 @@ export const afzModule1: LessonContent[] = [
   // ── 5. Keep a person responsible ───────────────────────────────────────
   {
     ...SHARED,
-    version: CHANGED,
+    version: B6_REVIEWED,
     id: "afz-keep-a-person-responsible",
     title: "Keep a person responsible for AI-assisted decisions",
     description: "Decide when AI may draft, when a person must review, and when AI shouldn't be used, and name who signs off.",
@@ -734,7 +738,7 @@ export const afzModule1: LessonContent[] = [
             id: "three-levels-text",
             heading: "Three levels of use",
             paragraphs: [
-              "Draft freely: low-stakes work you'll read anyway, such as brainstorming, rephrasing your own notes, or a first outline.",
+              "Draft freely: low-stakes work you'll read anyway, such as brainstorming, rephrasing your own notes, or a first outline. The rules on confidential information still apply.",
               "Draft and review: work others will rely on, such as emails to clients, reports, published content or summaries of documents. A named person reads and approves it before it's used.",
               "Don't use AI to decide: anything that significantly affects a person's health, money, legal position, job or safety. AI may help you prepare, but a qualified person makes and owns the decision.",
             ],
@@ -798,9 +802,9 @@ export const afzModule1: LessonContent[] = [
             id: "hiring-check",
             question: "Why is \"Decide which job applicants get an interview\" not a task for AI to decide?",
             options: [
-              { id: "a", text: "It significantly affects people and can carry bias, so a qualified person must make and own the decision.", feedback: "Right. AI may help organize information, but a qualified person decides, following the organization's hiring rules." },
-              { id: "b", text: "AI tools can't read application documents.", feedback: "Many tools can read documents. The issue isn't ability; it's that the decision affects people's jobs and needs an accountable person." },
-              { id: "c", text: "It's fine for AI to decide as long as someone skims the shortlist afterwards.", feedback: "Skimming isn't a real review, and the decision would still be made by the tool. Here a person must make the decision itself." },
+              { id: "a", text: "It affects people's jobs and can carry bias, so a qualified person must decide.", feedback: "Right. AI may help organize information, but a qualified person decides, following the organization's hiring rules." },
+              { id: "b", text: "AI tools can't read CVs or cover letters, so strong candidates would be missed.", feedback: "Many tools can read documents. The issue isn't ability; it's that the decision affects people's jobs and needs an accountable person." },
+              { id: "c", text: "AI would be far too slow to sort a large pile of applications in time.", feedback: "Speed isn't the issue, and many tools are fast. The decision affects people's jobs, so an accountable person must make it." },
             ],
             answer: "a",
             explanation: "Decisions that significantly affect someone's job, health, money, legal position or safety stay with a qualified person. AI can help prepare, not decide.",
@@ -810,9 +814,9 @@ export const afzModule1: LessonContent[] = [
             id: "real-review-check",
             question: "A colleague reviews your AI-drafted client report. Which review counts as real?",
             options: [
-              { id: "a", text: "They read it quickly and fix two typos.", feedback: "Skimming for typos doesn't check whether the content is right. A real review checks against something." },
+              { id: "a", text: "They read it through once and fix the typos and awkward sentences they notice.", feedback: "Skimming for typos doesn't check whether the content is right. A real review checks against something." },
               { id: "b", text: "They check its figures against the sources and its content against the client's brief.", feedback: "Right. Checking against the sources and the brief is what makes a review real." },
-              { id: "c", text: "They ask the AI tool whether the report contains any mistakes.", feedback: "That moves the check back to the tool. Responsibility stays with people, who need to check the work themselves." },
+              { id: "c", text: "They paste it back into the AI tool and ask it to list any mistakes it finds.", feedback: "That moves the check back to the tool. Responsibility stays with people, who need to check the work themselves." },
             ],
             answer: "b",
             explanation: "A review is real when the reviewer has the sources and enough subject knowledge to notice mistakes, and actually checks against them.",
@@ -822,7 +826,7 @@ export const afzModule1: LessonContent[] = [
             id: "who-is-responsible-check",
             question: "An AI-drafted email you sent to a client contained a wrong delivery date. Who is responsible for the mistake?",
             options: [
-              { id: "a", text: "The company that makes the AI tool.", feedback: "The tool maker didn't send the email. Clients and managers hold the person who used the tool responsible." },
+              { id: "a", text: "The company that makes the AI tool, since its model got the date wrong.", feedback: "The tool maker didn't send the email. Clients and managers hold the person who used the tool responsible." },
               { id: "b", text: "No one, because it was an automated draft.", feedback: "Someone chose to send it. Using AI doesn't remove responsibility for what leaves your hands." },
               { id: "c", text: "You, as the person who used the draft and sent it.", feedback: "Right. Responsibility doesn't move to the tool. That is why a review step belongs before work leaves your hands." },
             ],
@@ -905,7 +909,7 @@ export const afzModule1: LessonContent[] = [
   // ── 6. Structure a clear prompt ────────────────────────────────────────
   {
     ...SHARED,
-    version: CHANGED,
+    version: B6_REVIEWED,
     id: "afz-structure-a-prompt",
     title: "Structure a clear prompt",
     description: "Write prompts with a goal, context, constraints and an output format, and turn vague requests into structured ones.",
