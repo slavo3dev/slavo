@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import OpenAI from "openai";
 import { requireUser } from "lib/auth/server";
-import { createSharedRateLimiter } from "lib/security/rateLimitStore";
+import { checkMentorBudget } from "lib/ai/mentorLimits.server";
 import {
   MAX_COMPLETION_TOKENS,
   REASONING_EFFORT,
@@ -19,10 +19,8 @@ const PERSONAS = ["mica", "ari", "mimi"] as const;
 
 type Persona = "mica" | "ari" | "mimi";
 
-// Per signed-in user: a short burst limit and an hourly cap. Shared across instances when a
-// Redis-compatible store is configured, otherwise per instance (lib/security/rateLimitStore.ts).
-const burstLimiter = createSharedRateLimiter("mentor-burst", { limit: 5, windowMs: 60 * 1000 });
-const hourlyLimiter = createSharedRateLimiter("mentor-hourly", { limit: 30, windowMs: 60 * 60 * 1000 });
+// Per signed-in user: a short burst limit and an hourly cap, shared with the workspace AI Learning
+// Mentor (lib/ai/mentorLimits.server.ts).
 
 const MENTOR_ERROR =
   "Sorry — the mentor service had an error. Please try again.\n\n(If this keeps happening, verify OPENAI_API_KEY and OPENAI_MODEL are set on the server.)";
@@ -85,8 +83,7 @@ export default async function handler(
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const burst = await burstLimiter.check(user.id);
-  const hourly = burst.ok ? await hourlyLimiter.check(user.id) : burst;
+  const hourly = await checkMentorBudget(user.id);
   if (!hourly.ok) {
     res.setHeader("Retry-After", String(hourly.retryAfterSeconds));
     return res.status(429).json({ message: "You've asked a lot of questions in a short time. Please wait a little and try again." });

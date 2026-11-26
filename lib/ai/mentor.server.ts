@@ -1,4 +1,5 @@
 import "server-only";
+import OpenAI from "openai";
 
 /**
  * AI Mentor provider settings (OpenAI). Server-only: the key and model never reach a browser.
@@ -71,4 +72,36 @@ export function mentorFailureLog(error: unknown): { errorClass: string; status: 
     ? (error as { status: number }).status
     : null;
   return { errorClass, status };
+}
+
+export type MentorChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type MentorCompletion =
+  | { ok: true; answer: string; cutShort: boolean }
+  | { ok: false; reason: "UNSUPPORTED_MODEL" | "NO_ANSWER" | "PROVIDER_ERROR" };
+
+/**
+ * One chat completion with the configured model, output cap, reasoning effort, per-attempt
+ * timeout, retry and overall deadline. Used by the workspace AI Learning Mentor (B7). Failures
+ * are logged as class and status only.
+ */
+export async function mentorCompletion(messages: MentorChatMessage[], env: Record<string, string | undefined> = process.env): Promise<MentorCompletion> {
+  const config = resolveMentorConfig(env);
+  if (!config.ok) {
+    console.error("AI Mentor: OPENAI_MODEL is not a supported model.");
+    return { ok: false, reason: "UNSUPPORTED_MODEL" };
+  }
+  try {
+    const client = new OpenAI(mentorClientOptions(env.OPENAI_API_KEY));
+    const response = await client.chat.completions.create(
+      { model: config.model, reasoning_effort: REASONING_EFFORT, max_completion_tokens: MAX_COMPLETION_TOKENS, messages },
+      mentorRequestOptions(),
+    );
+    const choice = response.choices[0];
+    const content = choice?.message?.content;
+    if (typeof content !== "string" || !content.trim()) return { ok: false, reason: "NO_ANSWER" };
+    return { ok: true, answer: content, cutShort: choice.finish_reason === "length" };
+  } catch (error) {
+    console.error("AI Mentor request failed:", mentorFailureLog(error));
+    return { ok: false, reason: "PROVIDER_ERROR" };
+  }
 }

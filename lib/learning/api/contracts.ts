@@ -37,6 +37,7 @@ export type ApiErrorCode =
   | "RATE_LIMITED"
   | "PLAN_NO_FIT"
   | "NOT_ELIGIBLE" // B6: e.g. a mentor review for a skill that doesn't need one
+  | "AI_UNAVAILABLE" // B7: the AI Learning Mentor couldn't answer (provider error or configuration)
   | "NOT_READY"; // persistence not enabled (readiness gate)
 
 export type ApiResponse<T> = { ok: true; data: T } | { ok: false; error: { code: ApiErrorCode; message: string } };
@@ -357,4 +358,41 @@ export interface SyncResponse {
   results: { clientEventId: string; status: "applied" | "replayed" | "rejected"; code?: ApiErrorCode }[];
   /** The authoritative state after applying the batch. */
   today: TodayResponse;
+}
+
+// ── B7: AI Learning Mentor overlay (/api/v1/me/ai-mentor/*) ─────────────
+// Nothing is stored: the conversation lives in the browser tab and is sent, bounded, with each
+// question. The lesson context is resolved on the server from a session the learner owns.
+
+export interface AiMentorLessonContext {
+  id: string;
+  title: string;
+  moduleTitle: string;
+  objectives: string[];
+  status: "preview" | "reviewed";
+}
+
+/** GET /api/v1/me/ai-mentor/context?sessionId&lessonId&stepId (all optional together). */
+export interface AiMentorContextResponse {
+  lesson: AiMentorLessonContext | null;
+  /** The named step holds a graded question: the mentor gives hints only. */
+  assessmentStep: boolean;
+  suggestions: string[];
+}
+
+export interface AiMentorMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/** POST /api/v1/me/ai-mentor/messages. Messages alternate, starting and ending with the learner. */
+export interface AiMentorMessagesRequest {
+  messages: AiMentorMessage[];
+  context?: { sessionId: string; lessonId: string; stepId?: string };
+}
+
+export interface AiMentorMessagesResponse {
+  answer: string;
+  /** The answer hit the output cap. */
+  cutShort: boolean;
 }

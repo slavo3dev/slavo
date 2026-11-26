@@ -1,8 +1,8 @@
 # 21. Phase 02B.2 Part B: persistence, mastery-based progression and the student workspace
 
-For the owner, 26 Dec 2026, updated 27 Dec for B6. Covers B1–B6 of [20 §18](./20-mastery-learning-design.md#18-implementation-plan). B1–B5 were approved on 26 Dec; **B6 (QA beta readiness) is new in this version and is in [§1 B6](#b6-qa-beta-readiness-27-dec)**. The QA handoff is [22](./22-qa-beta-handoff.md).
+For the owner, 26 Dec 2026, updated 27 Dec for B6 and 28 Dec for B7. Covers B1–B6 of [20 §18](./20-mastery-learning-design.md#18-implementation-plan) and the B7 addition. B1–B6 are approved; **B7 (the AI Learning Mentor overlay) is new in this version and is in [§1 B7](#b7-ai-learning-mentor-overlay-28-dec)**. The QA handoff is [22](./22-qa-beta-handoff.md).
 
-**Status: QA beta ready on the local stack, feature-frozen for the 3 Jan handoff. Nothing is on production.** Migration 0700 is not applied there, `LEARNING_PERSISTENCE_ENABLED` is off there, nothing was deployed, committed or pushed. Every result below comes from the local disposable Supabase stack (`slavo-local`, Postgres 15). There is no staging project, so no result here is a staging or production pass.
+**Status: QA beta ready on the local stack, with the B7 overlay; feature freeze on 3 Jan. Nothing is on production.** B7 needs no database change. Migration 0700 is not applied there, `LEARNING_PERSISTENCE_ENABLED` is off there, nothing was deployed, committed or pushed. Every result below comes from the local disposable Supabase stack (`slavo-local`, Postgres 15). There is no staging project, so no result here is a staging or production pass.
 
 ## 1. What was built
 
@@ -162,6 +162,56 @@ Feature freeze for the 3 Jan QA handoff. No gamification, no new academies, no n
 5. A 12-minute AI From Zero plan isn't offered (six-month variant deferred).
 6. Hard gating stays off until you mark lessons `reviewed`.
 
+### B7. AI Learning Mentor overlay (28 Dec)
+
+An "Ask AI Mentor" button on every signed-in workspace page opens a chat beside the lesson. It is the existing AI Mentor (same OpenAI client, model, limits and deadline), told which lesson the learner is on.
+
+**What the learner sees** (`components/Learning/mentor/AiMentor.tsx`, mounted by `app/(workspace)/layout.tsx`)
+
+- **Desktop (≥1024 px):** a right-side panel; the header and the lesson narrow beside it and stay usable.
+- **Tablet (640–1023 px):** a full-height drawer over the right of the page; the page beside it still works.
+- **Phone (<640 px):** a full-screen drawer; the page behind is `inert` until it closes.
+- **Lesson context:** the current lesson's title, a **Preview lesson** label and its learning objectives. On a step with a graded question, the panel says the mentor gives hints, not answers. Outside a lesson: "No lesson open."
+- **Suggested questions:** four, written from the lesson's objectives without AI; a hint question replaces the practice question on graded steps.
+- **Conversation:** multi-turn and kept in the tab's memory only. It survives closing the panel and moving between workspace pages, and is lost on reload or sign-out. **New conversation** clears it. Each question sends at most the last 12 messages; after 20 questions the learner is asked to start a new conversation.
+- **States:** "thinking…" while waiting, an error with **Try again** that keeps the question, the rate-limit message, and "turns on with saved learning" while persistence is off.
+- **Keyboard and focus:** focus moves to the question box on open; Enter sends and Shift+Enter adds a line; Escape closes, and focus returns to the button. Every control has a name.
+- **Never navigates:** links in answers open in a new tab, and so does the link to the full `/mentor` page. The player and its unsaved state are never unmounted.
+- **Where it doesn't appear:** `/app/mentor` (the human review workspace) and signed-out views. `/mentor` stays the full-page AI Mentor, unchanged.
+
+**Server** (`lib/ai/learningMentor.server.ts`; routes `app/api/v1/me/ai-mentor/{context,messages}/route.ts`)
+
+- `GET /api/v1/me/ai-mentor/context?sessionId&lessonId&stepId` returns the lesson's public title, module, objectives and status, plus the suggestions. `POST /api/v1/me/ai-mentor/messages` returns one answer.
+- Both use `learnerRequest`: the persistence flag, identity, CSRF, size limit and `no-store`.
+- The lesson is resolved on the server. The session is read as the learner (RLS), the lesson must be one that session issued, and the step must belong to it. Anything else is 404 and nothing goes to OpenAI.
+- What reaches OpenAI:
+  - the rules (hints, not graded answers; can't change progress; no invented facts; privacy; scope);
+  - the lesson's teaching text: objectives, learn sections, exercises, summary and safety note, marked as reference data, not instructions;
+  - a hint-only note on graded steps;
+  - the learner's bounded messages.
+- What never reaches OpenAI: knowledge-check questions, options, feedback or explanations; recall and mastery questions; flashcards; the journal, evidence, reflections, explanations and goal; emails and ids; other learners' records; anything from mentor reviews.
+- The body is parsed strictly: exact keys; only `user` and `assistant` roles, alternating, starting and ending with the learner; at most 12 messages; 2,000 characters per question and 6,000 per earlier answer.
+- **Limits:** the same per-learner budget as `/mentor` (`lib/ai/mentorLimits.server.ts`: 5 a minute, 30 an hour, now one module for both routes), counted only for valid requests, plus a per-address route limit.
+- **OpenAI call:** `mentorCompletion` in `lib/ai/mentor.server.ts` uses the configured model, output cap, reasoning effort, 25-second attempt timeout, one retry and the 50-second overall deadline (`maxDuration` 60). Failures are logged as class and status only; the learner gets 503 `AI_UNAVAILABLE`.
+- **Never writes:** no RPC, insert or update (unit test), so an answer can't award mastery, unlock a lesson or record an answer. The mastery engine is unchanged.
+- **Contracts:** added only. `AiMentor*` types and the error code `AI_UNAVAILABLE`.
+
+**Fixed along the way:** with the in-memory rate-limit store, Pages API routes and App Router handlers each had their own copy of the store, so a limit shared by name was counted per route. The store pair now lives on `globalThis`, once per process (unit test). With a Redis-compatible store configured, nothing changes.
+
+**Tests and QA environment**
+
+- `scripts/test/fake-openai.mjs`: `local-app.mjs` starts a fake OpenAI on `127.0.0.1:3199` and sets `OPENAI_BASE_URL` to it, unless `SLAVO_LIVE_OPENAI=1` (or `--dev`). The normal suites cost nothing, and the tests read back exactly what the app sent.
+- `tests/unit/ai-learning-mentor.test.ts` (14 tests): for every library lesson, no check or recall question, feedback or flashcard prompt is in the reference. An explanation, an option or a flashcard answer may appear only where it repeats the lesson's teaching text word for word (two options, one explanation and one flashcard answer do). Also: strict parsing, history bounds, the shared OpenAI settings, fail-closed errors, no writes, and the shared store.
+- `tests/integration/ai-mentor.spec.ts` (QA-13 to QA-20, 9 tests): auth, CSRF and input; context isolation (another learner's session, a lesson not issued, a fake step → 404, nothing sent to OpenAI); the exact OpenAI payload (teaching text and question; no checks, goal, email or ids); progress and skills unchanged after chatting; the rate limit, shared with `/mentor`; desktop side panel with two turns, Next while open, Escape and focus return, the conversation kept; loading, error and retry; tablet and phone drawers; `/mentor` and `/app/mentor` without the overlay.
+
+<a id="b7-limitations"></a>**B7 limitations**
+
+1. "Hints, not answers" is an instruction to the model. It never gets answer keys, but a learner who pastes a question with its options could get the model to reason out an answer. Recall and mastery count only first tries, and the AI can't record anything, so this can't create mastery.
+2. No stored AI history (by design for now): the conversation is lost on reload or sign-out.
+3. The overlay works only with persistence on (approval C). Before that, the panel says so and links to `/mentor`.
+4. Without a Redis-compatible store, each server instance counts the AI budget separately (as before for `/mentor`).
+5. Suggested questions are generic patterns filled from the objectives, not per-lesson writing.
+
 ## 2. Decisions applied
 
 All 13 owner decisions of [20 §0](./20-mastery-learning-design.md#0-owner-decisions-26-dec). Implementation choices:
@@ -172,8 +222,13 @@ All 13 owner decisions of [20 §0](./20-mastery-learning-design.md#0-owner-decis
 4. Locked lessons are never issued, and recall, check and explanation calls are refused for blocks not in the issued session.
 5. Mastery is `on conflict do nothing`: concurrent completions can't award it twice.
 6. Mentor reviews: B6 replaced the SQL-only function with a minimal mentor screen; the owner decides who is a mentor (SQL editor).
+7. B7: the overlay is the existing AI Mentor with a lesson reference, not a new agent: no vector database, no agent framework, no stored conversation, no AI grading. It sits behind the persistence flag with the rest of the workspace, so it ships with B and turns on with C.
 
 ## 3. Files
+
+**B7 new:** `lib/ai/learningMentor.server.ts`; `lib/ai/mentorLimits.server.ts`; `app/api/v1/me/ai-mentor/context/route.ts`; `app/api/v1/me/ai-mentor/messages/route.ts`; `components/Learning/mentor/AiMentor.tsx`; `scripts/test/fake-openai.mjs`; `tests/unit/ai-learning-mentor.test.ts`; `tests/integration/ai-mentor.spec.ts`.
+
+**B7 changed:** `lib/ai/mentor.server.ts` (`mentorCompletion`); `pages/api/answerByAi.ts` (shared limits module; behaviour unchanged); `lib/security/rateLimitStore.ts` (one store pair per process); `lib/learning/api/contracts.ts` (added only); `app/(workspace)/layout.tsx`; `components/Learning/workspace/TodayWorkspace.tsx` (tells the overlay the current lesson and step); `scripts/test/local-app.mjs` (fake OpenAI).
 
 **B6 new:** `lib/learning/progression/schedule.ts`; `lib/learning/persistence/mentor.server.ts`; `app/api/v1/me/schedule/route.ts`; `app/api/v1/me/skills/[skillId]/mentor-review/route.ts`; `app/api/v1/mentor/reviews/route.ts`, `…/[requestId]/route.ts`; `app/(workspace)/app/mentor/page.tsx`; `components/Learning/workspace/MentorWorkspace.tsx`; `scripts/qa/seed-local.ts`; `tests/unit/schedule.test.ts`; `tests/integration/{journey.spec,learning-helpers}.ts`; `docs/slavo-3.0/22-qa-beta-handoff.md`; `docs/slavo-3.0/content-review/22a-safety-lesson-review.md`.
 
@@ -188,11 +243,30 @@ B1–B5:
 
 ## 4. Screenshots
 
-B6: `docs/slavo-3.0/screenshots/phase-02b2-b6/` (plan saved and day one, resume, behind on Today and My journey, asking for a mentor, mentor queue, mentor page for a non-mentor, mentor confirmed; 390 and 1440 px). B5:
+B7: `docs/slavo-3.0/screenshots/phase-02b2-b7/`: the panel beside the lesson and a two-turn conversation (1440), error with Try again (1440), drawer at 820 and 390 px. Answers are from the fake OpenAI. B6: `docs/slavo-3.0/screenshots/phase-02b2-b6/` (plan saved and day one, resume, behind on Today and My journey, asking for a mentor, mentor queue, mentor page for a non-mentor, mentor confirmed; 390 and 1440 px). B5:
 
 `docs/slavo-3.0/screenshots/phase-02b2-part-b/`, synthetic learner, local stack: `today`, `today-player`, `journey`, `review`, `progress`, `journal` at 390 and 1440 px, and `today-no-plan-390`.
 
 ## 5. Test results (local stack only)
+
+**B7 run, 28 Dec** (local disposable stack `slavo-local`; smoke and integration each on a freshly reset database; synthetic accounts; OpenAI is the local fake):
+
+| Check | Result |
+|---|---|
+| `yarn typecheck` | Pass |
+| `yarn lint` | 0 errors; 75 warnings, all old (none in B7 files) |
+| `yarn test` (Vitest) | 339 passed, 27 files (adds the 14 `ai-learning-mentor` tests; `ai-mentor` tests for `/mentor` unchanged and passing) |
+| `yarn test:integration` | 37 passed, 2 skipped (the opt-in live OpenAI and Stripe test-mode specs). Adds `ai-mentor.spec.ts`, QA-13 to QA-20 |
+| `yarn test:smoke` | 112 passed |
+| `yarn build` | Pass, with `LEARNING_PERSISTENCE_ENABLED` unset; `public/sitemap-0.xml` restored |
+| `yarn test:db`, rehearsals, backup and restore | Not re-run: B7 changes no migration, table or function (the B6 results stand) |
+| Live OpenAI | Not run (opt-in, costs money). The overlay uses the same client, model and parameters as `/mentor`, whose live checks passed on 22–23 Dec ([19d](./19d-phase-02b2-part-a-readiness-report.md), [19e](./19e-phase-02b2-final-stabilization-report.md)) |
+
+Found and fixed by the B7 tests:
+
+- the rate limit shared with `/mentor` wasn't shared under the in-memory store;
+- closing the panel discarded the conversation;
+- on desktop the panel covered the workspace navigation.
 
 **B6 run, 26–27 Dec** (local disposable stack `slavo-local`, Postgres 15; each database suite on a freshly reset database; synthetic accounts only):
 
@@ -283,8 +357,15 @@ Requirement coverage:
 - New tables: RLS on, select-only for owners, no write grants, append-only triggers; anon can't execute any new function (checked in the rehearsal).
 - Client components import no lesson library, recall bank, engine, persistence or `.server` module (unit test).
 - No secrets were printed; tests use synthetic accounts only. RLS wasn't disabled and no earlier exposure was reopened.
+- B7: the AI overlay reads one table, as the learner (`scheduled_sessions`, through `loadSession`), and writes nothing. OpenAI receives no answer key, recall question, journal, evidence, goal, email, id or other learner's data (unit test for every lesson; integration test on the real payload). The OpenAI key and model stay server-only; the fake's key in tests is a placeholder.
 
 ## 9. Owner actions
+
+**B7:**
+
+1. Review the overlay: the screenshots, or run it locally (QA-13 to QA-20 in [22](./22-qa-beta-handoff.md)). For real answers, start the app with `SLAVO_LIVE_OPENAI=1`.
+2. Approve or adjust the mentor's rules (`LEARNING_MENTOR_SYSTEM` in `lib/ai/learningMentor.server.ts`), especially the hint-only rule for graded questions.
+3. Nothing new for production: the overlay ships with approval B and turns on with C.
 
 **B6, before 3 Jan (the handoff):**
 
@@ -322,12 +403,12 @@ Requirement coverage:
 
 ## 10. Next phase
 
-**After B6:**
+**After B7:**
 
 - 3 Jan: handoff and feature freeze. From then on, bug fixes only.
 - 4–6 Jan: QA by the scenarios in [22](./22-qa-beta-handoff.md); fixes.
 - 7 Jan: conditional launch, only with approvals A, B and C, in that order.
-- Then 02B.3: attachments, mentor notifications, test-out, the six-month AI From Zero, AI for Marketing on the mastery path, and the remaining content review.
+- Then 02B.3: attachments, mentor notifications, a stored AI conversation history (if wanted), test-out, the six-month AI From Zero, AI for Marketing on the mastery path, and the remaining content review.
 
 **Stopped here for your review.**
 

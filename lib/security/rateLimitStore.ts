@@ -101,16 +101,25 @@ export function createSharedRateLimiter(name: string, { limit, windowMs }: { lim
   };
 }
 
-let shared: { primary: RateLimitStore; fallback: RateLimitStore } | null = null;
+type StorePair = { primary: RateLimitStore; fallback: RateLimitStore };
+const STORES = Symbol.for("slavo.rateLimitStores");
 
-/** The configured store pair, created once per server instance. */
-export function defaultStores(): { primary: RateLimitStore; fallback: RateLimitStore } {
-  if (shared) return shared;
+/**
+ * The configured store pair, created once per server process. Kept on `globalThis` because Next
+ * bundles Pages API routes and App Router handlers separately, each with its own copy of this
+ * module: a module variable would give each bundle its own in-memory counts, so a limit shared by
+ * name across both (the AI Mentor's, lib/ai/mentorLimits.server.ts) would count twice.
+ */
+export function defaultStores(): StorePair {
+  const holder = globalThis as typeof globalThis & { [STORES]?: StorePair };
+  const existing = holder[STORES];
+  if (existing) return existing;
   const memory = createMemoryStore();
   const url = process.env.RATE_LIMIT_REDIS_REST_URL;
   const token = process.env.RATE_LIMIT_REDIS_REST_TOKEN;
-  shared = url && token && /^https:\/\//.test(url) ? { primary: createRedisRestStore({ url, token }), fallback: memory } : { primary: memory, fallback: memory };
-  return shared;
+  const stores = url && token && /^https:\/\//.test(url) ? { primary: createRedisRestStore({ url, token }), fallback: memory } : { primary: memory, fallback: memory };
+  holder[STORES] = stores;
+  return stores;
 }
 
 /** Which store is active, for diagnostics; never includes the URL or token. */

@@ -6,6 +6,7 @@
 // The app code expects the hardened schema (migrations 0200–0400), which only the local stack
 // and staging have, so browser tests never run against the production project.
 import { execFileSync, spawn } from "node:child_process";
+import { startFakeOpenAI } from "./fake-openai.mjs";
 
 // `--dev` runs `next dev` instead of build + start (yarn dev:local), for working on code that
 // needs migrations 0200–0400 while production doesn't have them yet.
@@ -40,6 +41,15 @@ const env = {
   // Saved progress (Phase 02B.2 Part B) is on for the local stack only; production needs approval.
   LEARNING_PERSISTENCE_ENABLED: "true",
 };
+
+// B7: the AI Mentor talks to a local fake OpenAI (scripts/test/fake-openai.mjs) unless the opt-in
+// live check asks for the real one (SLAVO_LIVE_OPENAI=1) or this is `yarn dev:local`.
+const FAKE_OPENAI_PORT = 3199;
+if (!DEV && process.env.SLAVO_LIVE_OPENAI !== "1") {
+  startFakeOpenAI(FAKE_OPENAI_PORT);
+  env.OPENAI_BASE_URL = `http://127.0.0.1:${FAKE_OPENAI_PORT}/v1`;
+  env.OPENAI_API_KEY = "fake-local-key";
+}
 
 const run = (args) =>
   new Promise((resolve, reject) => {

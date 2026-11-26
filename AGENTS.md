@@ -15,8 +15,8 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - A preview is labelled unsaved.
   - Elapsed time is never proof of learning or completion.
 - Slavo.io is **independent of LearningWar**: no LearningWar branding, habit-challenge content or shared data.
-- **No AI-generated curriculum at runtime and no paid AI for planning.** The only runtime AI is the AI Mentor (`pages/api/answerByAi.ts`). All lesson content is written, reviewed and versioned in this repository.
-- **AI Mentor provider settings live in `lib/ai/mentor.server.ts`**: the model (`OPENAI_MODEL`, default `gpt-6-luna`, checked against `SUPPORTED_MODELS`), the output cap, reasoning effort, per-attempt timeout, retries and the 50-second overall deadline that also bounds retry waits (`OVERALL_DEADLINE_MS`, inside the route's 60-second `maxDuration`). Add a model only after checking its Chat Completions parameters. Log failures as error class and status only, never the question, answer, key or provider message ([19c](docs/slavo-3.0/19c-openai-sdk-upgrade-report.md)).
+- **No AI-generated curriculum at runtime and no paid AI for planning.** The only runtime AI is the AI Mentor: `/mentor` (`pages/api/answerByAi.ts`) and its workspace overlay (`/api/v1/me/ai-mentor/*`). All lesson content is written, reviewed and versioned in this repository.
+- **AI Mentor provider settings live in `lib/ai/mentor.server.ts`**: the model (`OPENAI_MODEL`, default `gpt-6-luna`, checked against `SUPPORTED_MODELS`), the output cap, reasoning effort, per-attempt timeout, retries and the 50-second overall deadline that also bounds retry waits (`OVERALL_DEADLINE_MS`, inside the route's 60-second `maxDuration`). Add a model only after checking its Chat Completions parameters. Log failures as error class and status only, never the question, answer, key or provider message ([19c](docs/slavo-3.0/19c-openai-sdk-upgrade-report.md)). Both mentor routes share one per-learner budget (`lib/ai/mentorLimits.server.ts`); the overlay calls OpenAI through `mentorCompletion`.
 
 ## 2. Architecture boundaries
 
@@ -64,6 +64,11 @@ Read this before changing code or content. Details live in [`docs/slavo-3.0/`](d
   - The route code requires migrations 0200–0400. Code and migrations ship together, never one without the other.
   - The `/api/v1/me/*` learning routes sit behind `LEARNING_PERSISTENCE_ENABLED` (exactly `"true"`; set only by `scripts/test/local-app.mjs`). They need migration 0700 before the flag is turned on; production has neither until the owner approves each. The release is three separate approvals: A migration, B deploy, C flag ([runbook §0700](docs/slavo-3.0/sql/release-02b-runbook.md#migration-0700-part-b-not-approved-yet), [21](docs/slavo-3.0/21-phase-02b2-part-b-implementation-report.md), [22](docs/slavo-3.0/22-qa-beta-handoff.md)).
   - **Mentor reviews** (`/api/v1/mentor/*`, `/app/mentor`, `persistence/mentor.server.ts`): only accounts in `private.mentors` (added by the owner in SQL; closed to every API role) see the queue or decide; everyone else gets 404. The queue shows a username or pseudonym, never an email, and never questions, options or answer keys. One decision per request, never on one's own request; requests and decisions are append-only audit records.
+  - **AI Learning Mentor overlay** (`components/Learning/mentor/AiMentor.tsx`, `lib/ai/learningMentor.server.ts`, [21 B7](docs/slavo-3.0/21-phase-02b2-part-b-implementation-report.md#b7-ai-learning-mentor-overlay-28-dec)):
+    - The lesson context is resolved on the server from a session the learner owns. OpenAI gets only the lesson's teaching text (`lessonReference`): never checks, options, feedback, explanations, recall questions, flashcards, journal, evidence, reflections, goals, emails, ids, other learners' data or mentor-review data. A unit test checks every library lesson.
+    - The routes never write, so an answer can't change progress or mastery.
+    - The conversation is never stored, and stays bounded (12 messages).
+    - The overlay is absent from `/app/mentor`; `/mentor` stays the full-page AI Mentor.
   - Public reads never turn a failed query into an empty page: static and server-rendered pages call `failPublicRead` (`lib/supabase/publicRead.ts`), and APIs answer 503 `SCHEMA_NOT_READY` or 500 ([19](docs/slavo-3.0/19-phase-02b2-implementation-report.md)).
 - **One curriculum engine.** Web and mobile call the same server APIs ([15](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)). Never add a second engine or a mobile-specific database. The progression layer composes saved sessions *over* the engine's roadmap; it is not a second engine.
 
@@ -162,6 +167,7 @@ yarn build         # then: git checkout public/sitemap-0.xml (postbuild rewrites
 yarn test:smoke    # Playwright: production build on port 3100 against the local Supabase stack
 yarn test:integration  # two-account auth, isolation and CSRF tests (local stack)
 # Opt-in, real OpenAI (fraction of a cent): SLAVO_LIVE_OPENAI=1 yarn test:integration tests/integration/mentor-live.spec.ts
+# Otherwise local-app.mjs points the app at a local fake OpenAI (scripts/test/fake-openai.mjs, 127.0.0.1:3199)
 ```
 
 - Smoke and integration tests need the local stack running (`supabase start`) and a fresh database (`supabase db reset`). `scripts/test/local-app.mjs` builds and serves the app against it and refuses any non-local stack. They overwrite `.next`.

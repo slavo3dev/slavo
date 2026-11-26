@@ -7,6 +7,7 @@ import type { CompleteResponse, ProfileResponse, TodayResponse } from "lib/learn
 import { eventId, v1 } from "lib/learning/api/client";
 import { explanationKey, initialPlayerState, type PlayerBlock, type PlayerScript, type PlayerState } from "lib/learning/microlearning/player";
 import { LessonPlayer, type PlayerServer } from "@/components/Learning/player/LessonPlayer";
+import { useAiMentorLesson, type AiMentorLessonRef } from "@/components/Learning/mentor/AiMentor";
 import { Badge, Button, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { LoadGate } from "./WorkspaceStates";
 import { useV1 } from "./useV1";
@@ -56,6 +57,25 @@ function stateFrom(day: TodayResponse): PlayerState | undefined {
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
+/**
+ * The lesson the AI Learning Mentor should talk about (B7): while playing, the current step's
+ * lesson and the step itself (so the server knows when a graded question is on screen);
+ * otherwise the session's first lesson. The server checks both belong to this learner's session.
+ */
+function mentorLessonRef(day: TodayResponse, state: PlayerState | undefined, playing: boolean): AiMentorLessonRef | null {
+  const script = day.script;
+  if (!script || !day.sessionId) return null;
+  const lessonOf = (step: PlayerScript["steps"][number]) => step.lessonId ?? step.blocks.map((block) => ("lessonId" in block ? block.lessonId : undefined)).find(Boolean);
+  if (playing && state && state.step >= 0 && state.step < script.steps.length) {
+    const step = script.steps[state.step];
+    const lessonId = lessonOf(step);
+    if (lessonId) return { sessionId: day.sessionId, lessonId, stepId: step.id };
+  }
+  const first = script.steps.find((step) => step.stage === "learn" && lessonOf(step)) ?? script.steps.find((step) => lessonOf(step));
+  const lessonId = first ? lessonOf(first) : undefined;
+  return lessonId ? { sessionId: day.sessionId, lessonId } : null;
+}
+
 function TodayBody({ day, goal, onCompleted }: { day: TodayResponse; goal: string | null; onCompleted: () => Promise<void> }) {
   const [state, setState] = useState<PlayerState | undefined>(() => stateFrom(day));
   const [playing, setPlaying] = useState(false);
@@ -64,6 +84,7 @@ function TodayBody({ day, goal, onCompleted }: { day: TodayResponse; goal: strin
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const composition = day.composition;
   const sessionId = day.sessionId;
+  useAiMentorLesson(mentorLessonRef(day, state, playing));
 
   useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
 
