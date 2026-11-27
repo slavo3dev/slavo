@@ -7,22 +7,26 @@ import type { LessonContent } from "../model";
  * `illustration` label.
  */
 const MODULE = { id: "afz-module-2", title: "AI From Zero, module 2: Get useful results", trackIds: ["ai-from-zero", "ai-for-marketing"] };
-/** Lessons whose text or recall questions changed in the B6 content review (doc 22a, doc 21a) carry this version. */
-const B6_REVIEWED = "2026-12-27.2";
+/**
+ * Lessons changed in the Phase 02C content audit (answer-length balance, role examples,
+ * lesson-specific explain prompts) carry this version. All six were last at the B6 review
+ * version "2026-12-27.2" (doc 22a, doc 21a).
+ */
+const C02_REVIEWED = "2026-12-28.1";
 const REVIEW = { offsetsDays: [2, 7, 21, 60] };
 
 export const afzModule2: LessonContent[] = [
   // ── 1. Give AI context and examples ────────────────────────────────────
   {
     id: "afz-give-context-and-examples",
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     status: "preview",
     title: "Give AI context and examples",
     description: "Add background, audience and an example of good output to a prompt, and learn when an example helps and when it narrows or biases the result.",
     skillId: "ai.context-and-examples",
     module: MODULE,
     order: 1,
-    objectives: ["Add the background, audience and an example of good output to a prompt", "Explain when examples help and when they bias the result"],
+    objectives: ["Add the background, audience and purpose to a prompt", "Add a clearly labelled example of good output to a prompt", "Decide when an example helps and when it narrows or biases the result"],
     technical: false,
     sections: [
       {
@@ -114,10 +118,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-volunteer-note",
             question: "You ask an AI assistant for a welcome note for new volunteers at a community garden. The result is polite but generic. Which addition is most likely to improve it?",
             options: [
-              { id: "a", text: "Add \"Make it much better and more engaging.\"", feedback: "Asking for \"better\" gives the assistant no new information about your garden or your volunteers, so it will mostly reshuffle the same generic wording." },
-              { id: "b", text: "Add who the volunteers are, what they'll do on their first day, and that most have never gardened before.", feedback: "Right. This gives background and audience, so the note can speak to first-timers about the real first day instead of guessing." },
-              { id: "c", text: "Ask for a longer note with more detail.", feedback: "Length without context only adds more generic sentences. The assistant still doesn't know anything about your volunteers or the first day." },
-              { id: "d", text: "Send exactly the same request again and pick the better of two drafts.", feedback: "A second try may vary the wording, but both drafts are built on the same missing information, so neither will be specific to your garden." },
+              { id: "a", text: "Add \"Make it warmer, more engaging and much more welcoming.\"", feedback: "Asking for \"warmer\" or \"more engaging\" gives the assistant no new information about your garden or your volunteers, so it will mostly reshuffle the same generic wording." },
+              { id: "b", text: "Add what volunteers do on day one and that most are new to gardening.", feedback: "Right. This gives background and audience, so the note can speak to first-timers about the real first day instead of guessing." },
+              { id: "c", text: "Ask for a longer note with more detail about gardening and the site.", feedback: "Length without context only adds more generic sentences. The assistant still doesn't know anything about your volunteers or their first day." },
+              { id: "d", text: "Send the same request again and keep the better of the two drafts.", feedback: "A second try may vary the wording, but both drafts are built on the same missing information, so neither will be specific to your garden." },
             ],
             answer: "b",
             explanation: "Generic output usually means missing context. Background, audience and purpose give the assistant something specific to write about; vague quality words and length do not.",
@@ -127,9 +131,9 @@ export const afzModule2: LessonContent[] = [
             id: "check-example-pull",
             question: "You paste one past product announcement as an example and ask for five new ones. All five open with the same question and follow the same three-part structure as your example. What is the best next step?",
             options: [
-              { id: "a", text: "Conclude that examples don't work and never use them again.", feedback: "That throws away a useful technique. The example did transfer the tone; it just transferred the structure too, which you can control." },
+              { id: "a", text: "Stop using examples for announcements, since they clearly limit the results.", feedback: "That throws away a useful technique. The example did transfer the tone; it just transferred the structure too, which you can control." },
               { id: "b", text: "Add more detail about your audience and leave the example as it is.", feedback: "Audience detail is useful, but it doesn't address the actual problem: the assistant is copying the example's pattern too closely." },
-              { id: "c", text: "Say which qualities to keep (tone, length) and which to vary (opening, structure), or give two or three examples that differ from each other.", feedback: "Right. Naming what to copy and showing variety reduces the pull of a single example while keeping the tone you wanted." },
+              { id: "c", text: "Say what to keep (tone, length) and what to vary, or give varied examples.", feedback: "Right. Naming what to copy and showing variety reduces the pull of a single example while keeping the tone you wanted." },
             ],
             answer: "c",
             explanation: "One example tends to be copied wholesale. Telling the assistant what to take from it, or offering several different examples, keeps the benefit and limits the narrowing.",
@@ -139,10 +143,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-safe-example",
             question: "You want the assistant to match the tone of a reply you sent a customer last week. The reply includes the customer's name, order number and details of a health problem they mentioned. What should you do?",
             options: [
-              { id: "a", text: "Rewrite the reply with invented details, or describe its tone, and use that as the example.", feedback: "Right. You keep what makes the example useful, its tone and structure, without sending personal or health information to the tool." },
-              { id: "b", text: "Paste it as it is, because you wrote the reply yourself.", feedback: "Writing it yourself doesn't make it yours to share: the name, order number and health details belong to the customer and shouldn't go into an AI tool." },
-              { id: "c", text: "Remove only the customer's name and paste the rest.", feedback: "The order number and health details can still identify the customer and are sensitive on their own. Removing just the name isn't enough." },
-              { id: "d", text: "Skip examples entirely whenever you write to customers.", feedback: "That's safe but unnecessary. An invented or anonymized sample gives you the benefit of an example without the risk." },
+              { id: "a", text: "Rewrite it with invented details, or describe its tone, and use that.", feedback: "Right. You keep what makes the example useful, its tone and structure, without sending personal or health information to the tool." },
+              { id: "b", text: "Paste it as it is, because you wrote the reply and know what it says.", feedback: "Writing it yourself doesn't make it yours to share: the name, order number and health details belong to the customer and shouldn't go into an AI tool." },
+              { id: "c", text: "Remove the customer's name, then paste the rest as your example.", feedback: "The order number and health details can still identify the customer and are sensitive on their own. Removing just the name isn't enough." },
+              { id: "d", text: "Skip examples entirely whenever a message involves a customer.", feedback: "That's safe but unnecessary. An invented or anonymized sample gives you the benefit of an example without the risk." },
             ],
             answer: "a",
             explanation: "Examples must be your own or public and free of personal data. Rewriting a real message with invented details keeps the useful pattern and removes the risk.",
@@ -159,7 +163,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-add-context",
             title: "Improve one prompt with context",
-            instructions: "Pick a short, non-sensitive writing task from your week, such as a team announcement, an event invitation or a product description. Use an AI assistant you already use and keep everything you paste free of personal or confidential details.",
+            instructions: "Pick a short, non-sensitive writing task from your week. For example: a marketer's campaign email, a finance analyst's budget note for managers who aren't finance specialists, a freelancer's proposal introduction, a remote team's notice about a changed meeting time, a founder's product description, or an IT support message about planned downtime. Use an AI assistant you already use and keep everything you paste free of personal or confidential details; invent names and figures where you need them.",
             steps: [
               "Write the request the way you normally would, in one line, and save the result.",
               "Add two or three sentences of context: the background (what and why), the audience (who reads it and what they know) and the purpose (what should happen next).",
@@ -199,6 +203,12 @@ export const afzModule2: LessonContent[] = [
       { id: "card-reduce-pull", prompt: "How can you keep an example's benefit while limiting its pull?", answer: "Say which qualities to copy and which to vary, or give two or three examples that differ from each other." },
       { id: "card-safe-examples", prompt: "What must be true of any example you paste into an AI tool?", answer: "It is your own or public, and free of personal or confidential data. Otherwise rewrite it with invented details first." },
     ],
+    explain: [
+      { id: "what", prompt: "Which task did you choose, and what were your three versions: plain, with context, and with an example?", minLength: 20 },
+      { id: "how", prompt: "Which background, audience and purpose details did you add, and how did each one change the result?", minLength: 20 },
+      { id: "problem", prompt: "Where do generic AI drafts cost you time in your work, and how does adding context fix that?", minLength: 20 },
+      { id: "learned", prompt: "What did the example improve, what did it copy that you didn't want, and what would you do next time?", minLength: 20 },
+    ],
     reflection: { prompt: "Think of a request you make to AI often. What context or example would you now add to it, and what would you watch out for in the result?", minLength: 40 },
     summary: [
       "Generic answers usually mean missing context: add background, audience and purpose in a few plain sentences.",
@@ -218,14 +228,14 @@ export const afzModule2: LessonContent[] = [
   // ── 2. Use AI for everyday work tasks ──────────────────────────────────
   {
     id: "afz-everyday-tasks",
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     status: "preview",
     title: "Use AI for everyday work tasks",
     description: "Use AI for drafting, rewriting, planning and brainstorming, and pick the tasks where it saves time without adding risk.",
     skillId: "ai.everyday-tasks",
     module: MODULE,
     order: 2,
-    objectives: ["Apply AI to drafting, rewriting, planning and brainstorming", "Pick tasks where AI saves time without adding risk"],
+    objectives: ["Use AI to draft, rewrite, plan or brainstorm real work tasks and check each result", "Decide which tasks suit AI help using three fit questions", "Measure the whole time a task takes with AI, including checking and fixing"],
     technical: false,
     sections: [
       {
@@ -311,10 +321,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-best-fit-task",
             question: "Which of these tasks is the best fit for AI help this week?",
             options: [
-              { id: "a", text: "Choosing which of three suppliers wins a contract, based on an AI comparison of their confidential bids.", feedback: "This is a business decision built on confidential bids. AI could help structure your own comparison criteria, but it shouldn't receive the bids or make the call." },
-              { id: "b", text: "Summarizing a colleague's sick-leave emails for their manager.", feedback: "These emails contain health information about a named person and feed decisions about them. Keep this out of AI tools." },
-              { id: "c", text: "Replying \"Thanks, see you at 3\" to a meeting invitation.", feedback: "Nothing risky here, but prompting and checking would take longer than typing the reply. AI adds no value to a two-line message." },
-              { id: "d", text: "Drafting a first-day checklist for a temporary receptionist, which you will review against how your office actually works.", feedback: "Right. You know what good looks like, mistakes are easy to catch, and no confidential data is needed." },
+              { id: "a", text: "Choosing which supplier wins a contract, from an AI comparison of their confidential bids.", feedback: "This is a business decision built on confidential bids. AI could help structure your own comparison criteria, but it shouldn't receive the bids or make the call." },
+              { id: "b", text: "Summarizing a colleague's sick-leave emails so their manager can review them.", feedback: "These emails contain health information about a named person and feed decisions about them. Keep this out of AI tools." },
+              { id: "c", text: "Replying \"Thanks, see you at 3\" to a meeting invitation from a colleague.", feedback: "Nothing risky here, but prompting and checking would take longer than typing the reply. AI adds no value to a two-line message." },
+              { id: "d", text: "Drafting a first-day checklist for a temporary receptionist, then reviewing it.", feedback: "Right. You know how your office works, so you can judge the checklist quickly, mistakes are easy to catch, and no confidential data is needed." },
             ],
             answer: "d",
             explanation: "Good fits are tasks you can check quickly, where a mistake is cheap and no confidential data is needed. Decisions about people or money, sensitive data and trivially short tasks are poor fits.",
@@ -324,9 +334,9 @@ export const afzModule2: LessonContent[] = [
             id: "check-time-saved",
             question: "Suppose AI drafted your monthly newsletter in one minute, but you then spent 25 minutes fixing facts and tone. Writing it yourself usually takes 20 minutes. What is the most useful conclusion?",
             options: [
-              { id: "a", text: "Count the whole time: AI didn't save time on this task yet. Try giving it the facts and an example next month, or write it yourself.", feedback: "Right. Prompting, checking and fixing all count. Better context might make the task worthwhile; if not, it's a poor fit." },
-              { id: "b", text: "AI saved 19 minutes, because the draft only took one minute.", feedback: "That counts only the generation time. The 25 minutes of fixing are part of the task, so you spent longer, not less." },
-              { id: "c", text: "Skip the fact check next time to make the AI route faster.", feedback: "Speed bought by skipping checks moves the risk onto your readers. The check stays; the question is whether better input reduces the fixing." },
+              { id: "a", text: "AI didn't save time yet: add facts and an example next month, or write it yourself.", feedback: "Right. Prompting, checking and fixing all count. Better context might make the task worthwhile; if not, it's a poor fit." },
+              { id: "b", text: "AI saved 19 minutes, because the draft itself took only one minute to produce.", feedback: "That counts only the generation time. The 25 minutes of fixing are part of the task, so you spent longer, not less." },
+              { id: "c", text: "Skip the fact check next time, so the AI route becomes the faster one.", feedback: "Speed bought by skipping checks moves the risk onto your readers. The check stays; the question is whether better input reduces the fixing." },
             ],
             answer: "a",
             explanation: "Judge time saved on the total: prompt, review, check and fix. If that total isn't lower, improve the input or do the task by hand.",
@@ -337,10 +347,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-rewrite-meaning",
             question: "You ask AI to rewrite your shop's returns policy in plain language for customers. What is the essential check before you publish it?",
             options: [
-              { id: "a", text: "Run a spelling check on the new version.", feedback: "Spelling matters, but a perfectly spelled rewrite can still drop a condition or change a deadline. That's the real risk here." },
-              { id: "b", text: "Make sure the new version is shorter than the original.", feedback: "Shorter is often the goal, but it's also how conditions get lost. Length tells you nothing about whether the meaning survived." },
-              { id: "c", text: "Compare it with the original and confirm every condition, deadline and exception is still there and unchanged.", feedback: "Right. A rewrite should change the wording, not the rules. Checking line by line against the original is how you know." },
-              { id: "d", text: "Ask the AI whether it changed anything important.", feedback: "The assistant can't reliably audit its own rewrite; it may confidently say nothing changed. A person compares against the original." },
+              { id: "a", text: "Run a spelling and grammar check on the new version before publishing.", feedback: "Spelling matters, but a perfectly spelled rewrite can still drop a condition or change a deadline. That's the real risk here." },
+              { id: "b", text: "Confirm the new version is shorter and easier to read than the original.", feedback: "Shorter and easier is often the goal, but it's also how conditions get lost. Readability tells you nothing about whether the meaning survived." },
+              { id: "c", text: "Compare it with the original: every condition, deadline and exception kept.", feedback: "Right. A rewrite should change the wording, not the rules. Checking line by line against the original is how you know." },
+              { id: "d", text: "Ask the AI to list anything important it changed, then fix those points yourself.", feedback: "The assistant can't reliably audit its own rewrite; it may miss a change or confidently say nothing changed. A person compares against the original." },
             ],
             answer: "c",
             explanation: "When AI rewrites something with rules or commitments in it, the human check is a side-by-side comparison with the original so that no condition, deadline or exception changes.",
@@ -357,7 +367,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-choose-tasks",
             title: "Pick three safe tasks from your week",
-            instructions: "Look at your calendar and to-do list for this week and choose three real tasks that suit AI help. Aim for variety: for example one draft, one rewrite and one plan or brainstorm.",
+            instructions: "Look at your calendar and to-do list for this week and choose three real tasks that suit AI help. Aim for variety: for example one draft, one rewrite and one plan or brainstorm. A marketer might pick a social post, a campaign brainstorm and a content calendar. Someone in finance might pick a payment-reminder template with placeholders instead of client data, a clearer process note and a month-end checklist. A freelancer might pick a proposal outline and a client update; a remote worker a meeting agenda and a handover note; a founder a product FAQ; someone in IT support a plain-language how-to for a common fix.",
             steps: [
               "List five or six tasks you have coming up.",
               "For each, ask: can I check the result quickly, is a mistake cheap to catch, and can I do it without confidential data?",
@@ -378,7 +388,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-do-and-time",
             title: "Use AI on three tasks and note the time",
-            instructions: "Complete your three tasks with an AI assistant you already use. Time each one from the moment you start writing the prompt until the result is ready to use.",
+            instructions: "Complete your three tasks with an AI assistant you already use. Time each one from the moment you start writing the prompt until the result is ready to use. Keep each task small; if one runs long, finish it after the session and record its full time then.",
             steps: [
               "Write each prompt with the goal, context and format, leaving out anything confidential.",
               "Check each result: facts against your own knowledge or sources, meaning against any original text, and tone for the audience.",
@@ -395,6 +405,12 @@ export const afzModule2: LessonContent[] = [
       { id: "card-good-fit", prompt: "What three features make a task a good fit for AI help?", answer: "You can check the result quickly, a mistake would be cheap to catch, and it works without confidential data." },
       { id: "card-poor-fit", prompt: "Give two signs a task is a poor fit for AI.", answer: "It decides something about people, money, health or legal matters, or it needs confidential data you can't remove. Very short tasks are also often faster by hand." },
       { id: "card-whole-time", prompt: "How should you judge whether AI saved time?", answer: "Count the whole task: writing the prompt, reviewing, checking and fixing, compared with doing it yourself." },
+    ],
+    explain: [
+      { id: "what", prompt: "Which three tasks did you do with AI help, and what did you check or fix in each?", minLength: 20 },
+      { id: "how", prompt: "How did each task pass the three fit questions, and how did you keep confidential data out?", minLength: 20 },
+      { id: "problem", prompt: "How did your total time compare with your usual time, and where did AI actually help?", minLength: 20 },
+      { id: "learned", prompt: "Which task would you use AI for again, which wouldn't you, and why?", minLength: 20 },
     ],
     reflection: { prompt: "Which of your three tasks gained the most from AI, which gained the least, and what does that tell you about where to use it next week?", minLength: 40 },
     summary: [
@@ -415,14 +431,14 @@ export const afzModule2: LessonContent[] = [
   // ── 3. Improve results by refining a prompt ────────────────────────────
   {
     id: "afz-iterate-on-drafts",
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     status: "preview",
     title: "Improve results by refining a prompt",
     description: "Diagnose why an AI answer missed, change one thing at a time, and know when to stop iterating and edit by hand.",
     skillId: "ai.iterate",
     module: MODULE,
     order: 3,
-    objectives: ["Diagnose why an answer missed and change one thing at a time", "Know when to stop iterating and edit by hand"],
+    objectives: ["Name the type of miss in an AI result and make one matching change per round", "Keep a short log of each change and its effect", "Decide when to stop iterating and finish by hand"],
     technical: false,
     sections: [
       {
@@ -498,10 +514,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-faq-jargon",
             question: "An AI-drafted product FAQ is accurate, but it uses technical terms your customers won't know. Which single change best fits this miss?",
             options: [
-              { id: "a", text: "Say who the readers are and what they already know, for example: \"first-time buyers with no technical background\".", feedback: "Right. The miss is about audience, so the fix is to describe the audience. That one change addresses the jargon directly." },
-              { id: "b", text: "Ask for a longer, more detailed FAQ.", feedback: "More length usually means more technical detail, not less. Length doesn't address who the FAQ is for." },
-              { id: "c", text: "Ask for the answers as bullet points.", feedback: "Bullet points change the format, but the jargon would stay. Format isn't what missed here." },
-              { id: "d", text: "Regenerate the answer until a version comes out simpler.", feedback: "Without new information about the readers, each retry is a guess. You might get lucky, but you won't learn what fixed it." },
+              { id: "a", text: "Describe the readers: \"first-time buyers with no technical background\".", feedback: "Right. The miss is about audience, so the fix is to describe the audience. That one change addresses the jargon directly." },
+              { id: "b", text: "Ask for a longer, more detailed FAQ that explains every answer fully.", feedback: "More length usually means more technical detail, not less. Length doesn't address who the FAQ is for." },
+              { id: "c", text: "Ask for each answer as short bullet points so it's easier to scan.", feedback: "Bullet points change the format, but the jargon would stay. Format isn't what missed here." },
+              { id: "d", text: "Regenerate the answer a few times until a simpler version comes out.", feedback: "Without new information about the readers, each retry is a guess. You might get lucky, but you won't learn what fixed it." },
             ],
             answer: "a",
             explanation: "Diagnose first, then make the matching change. Jargon is an audience problem, so describing the audience is the one change that targets it.",
@@ -511,9 +527,9 @@ export const afzModule2: LessonContent[] = [
             id: "check-one-change",
             question: "A draft is right in content but too formal and too long. In your next prompt you change the tone, cut the length, add three new requirements and switch the format. The new draft is worse. What would have helped most?",
             options: [
-              { id: "a", text: "Starting again in a new conversation with the same changes.", feedback: "A fresh conversation doesn't solve the real problem: with four changes at once you still can't tell which one made things worse." },
-              { id: "b", text: "Changing one thing per round, starting with the biggest miss, and checking the effect each time.", feedback: "Right. One deliberate change per round shows you what each change does, so you can keep what helps and drop what hurts." },
-              { id: "c", text: "Adding even more requirements so the assistant has no room to get it wrong.", feedback: "Piling on instructions makes it harder to see cause and effect, and long lists of rules often get partly ignored." },
+              { id: "a", text: "Starting again in a new conversation and making the same four changes.", feedback: "A fresh conversation doesn't solve the real problem: with four changes at once you still can't tell which one made things worse." },
+              { id: "b", text: "Changing one thing per round, starting with the biggest miss.", feedback: "Right. One deliberate change per round shows you what each change does, so you can keep what helps and drop what hurts." },
+              { id: "c", text: "Adding even more requirements so the assistant has no room to go wrong.", feedback: "Piling on instructions makes it harder to see cause and effect, and long lists of rules often get partly ignored." },
             ],
             answer: "b",
             explanation: "Iterating one change at a time turns guesswork into diagnosis: you see which change helped and build a prompt you can reuse.",
@@ -543,7 +559,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-three-rounds",
             title: "Refine one task in three rounds",
-            instructions: "Pick one non-sensitive writing or planning task you need to do this week. Use an AI assistant you already use, and keep a simple log with three columns: what was wrong, what I changed, what happened.",
+            instructions: "Pick one non-sensitive writing or planning task you need to do this week. For example: a marketer's product page blurb, a finance analyst's plain-language note on a budget change, a freelancer's follow-up email to an invented client, a remote worker's weekly team update, a founder's short pitch for a local business event, or an IT support guide to resetting a printer. Use an AI assistant you already use, and keep a simple log with three columns: what was wrong, what I changed, what happened.",
             steps: [
               "Write your first prompt and run it. Name the main miss in the result: length, format, tone, audience, missing information or wrong facts.",
               "Round 1: make one change that targets that miss. Log the change and its effect.",
@@ -581,6 +597,12 @@ export const afzModule2: LessonContent[] = [
       { id: "card-invented-facts", prompt: "How do you fix invented or missing facts in a draft?", answer: "Supply or correct the facts yourself from your own source. Rewording the prompt won't make the tool know them." },
       { id: "card-stop-signals", prompt: "Give two signals that it's time to stop iterating.", answer: "Only small fixes remain, the same problem keeps coming back, or two or three rounds bring no real improvement." },
     ],
+    explain: [
+      { id: "what", prompt: "What task did you refine, and what miss did you name and change in each of your three rounds?", minLength: 20 },
+      { id: "how", prompt: "Using your log, explain why each change matched the miss you named and what happened.", minLength: 20 },
+      { id: "problem", prompt: "How did naming the miss and changing one thing at a time save you from guessing?", minLength: 20 },
+      { id: "learned", prompt: "How did you finish: used it, edited it by hand or stopped? When would you stop sooner next time?", minLength: 20 },
+    ],
     reflection: { prompt: "Looking at your log, which change made the biggest difference to the result, and when would you stop iterating sooner next time?", minLength: 40 },
     summary: [
       "Name the miss before changing anything: format, tone, audience, missing information or wrong facts.",
@@ -600,14 +622,14 @@ export const afzModule2: LessonContent[] = [
   // ── 4. Summarize without adding facts ──────────────────────────────────
   {
     id: "afz-summarize-faithfully",
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     status: "preview",
     title: "Summarize without adding facts",
     description: "Ask for summaries that stay inside the source, and check a summary line by line against the original before you rely on it.",
     skillId: "ai.summarize-faithfully",
     module: MODULE,
     order: 4,
-    objectives: ["Ask for summaries that stay inside the source", "Check a summary line by line against the original"],
+    objectives: ["Write a summary request that keeps the assistant inside the source", "Check a summary line by line and mark anything added, changed, overstated or dropped"],
     technical: false,
     sections: [
       {
@@ -677,10 +699,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-faithful-sentence",
             question: "An invented source says: \"Early results suggest the new scheduling tool may reduce overtime in some teams.\" Which summary sentence is faithful?",
             options: [
-              { id: "a", text: "\"The new scheduling tool reduces overtime.\"", feedback: "This drops \"early\", \"may\" and \"some teams\". A tentative, partial finding has become a general fact." },
-              { id: "b", text: "\"The tool cut overtime across all teams.\"", feedback: "\"All teams\" contradicts \"some teams\", and \"cut\" states as done what the source only suggests might happen." },
+              { id: "a", text: "\"The new scheduling tool reduces overtime in some teams.\"", feedback: "This keeps \"some teams\" but drops \"early\", \"suggest\" and \"may\". A tentative finding has become a settled fact." },
+              { id: "b", text: "\"Early results show the tool cut overtime across all teams.\"", feedback: "\"All teams\" contradicts \"some teams\", and \"show\" and \"cut\" state as done what the source only suggests might happen." },
               { id: "c", text: "\"Early results suggest the tool may reduce overtime in some teams.\"", feedback: "Right. It keeps every limit in the source: early, suggest, may and some teams." },
-              { id: "d", text: "\"Staff love the new tool, and overtime is down.\"", feedback: "Nothing in the source mentions how staff feel, so that part is added, and \"overtime is down\" overstates the finding." },
+              { id: "d", text: "\"Staff like the new tool, and early results show overtime is down.\"", feedback: "Nothing in the source mentions how staff feel, so that part is added, and \"overtime is down\" overstates a finding that only \"may\" happen." },
             ],
             answer: "c",
             explanation: "Faithful summaries keep the source's strength of claim. Words like \"early\", \"may\" and \"some\" carry meaning; dropping them overstates the finding.",
@@ -691,8 +713,8 @@ export const afzModule2: LessonContent[] = [
             id: "check-added-fact",
             question: "An AI summary of a supplier's public product sheet includes \"Free shipping on all orders.\" You can't find that anywhere in the sheet. What should you do?",
             options: [
-              { id: "a", text: "Treat it as an added fact: remove it, or confirm it in the supplier's own published terms before using it.", feedback: "Right. A point you can't trace to the source isn't part of the summary. Remove it, or verify it in an original source first." },
-              { id: "b", text: "Keep it, because the assistant probably knows the supplier's policy from elsewhere.", feedback: "The assistant may be guessing from typical policies or out-of-date information. A summary should contain only what the source says." },
+              { id: "a", text: "Remove it, or confirm it in the supplier's own published terms.", feedback: "Right. A point you can't trace to the source isn't part of the summary. Remove it, or verify it in an original source first." },
+              { id: "b", text: "Keep it, because the assistant probably knows the supplier's policy.", feedback: "The assistant may be guessing from typical policies or out-of-date information. A summary should contain only what the source says." },
               { id: "c", text: "Ask the assistant whether it's sure, and keep it if it says yes.", feedback: "The assistant can confidently confirm something it made up. Only the source can settle it." },
             ],
             answer: "a",
@@ -704,10 +726,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-faithful-prompt",
             question: "Which request is most likely to produce a summary that stays inside the source?",
             options: [
-              { id: "a", text: "\"Summarize this article and add any useful background.\"", feedback: "This invites additions. Background from outside the text is exactly what you don't want in a faithful summary." },
-              { id: "b", text: "\"Give me a short, punchy summary with the key takeaways.\"", feedback: "\"Punchy\" and \"takeaways\" encourage confident headline wording, which is how cautious findings get overstated." },
-              { id: "c", text: "\"Summarize this in three sentences.\"", feedback: "Setting a length is useful, but nothing here tells the assistant to stay inside the text, keep numbers exact or keep caveats." },
-              { id: "d", text: "\"Summarize only what this text says. Keep numbers, dates and caveats as written, say if something is unclear, and name the paragraph each point comes from.\"", feedback: "Right. It forbids additions, protects the details that most often drift, and makes your line-by-line check quicker." },
+              { id: "a", text: "\"Summarize this article and add any useful background the reader might need.\"", feedback: "This invites additions. Background from outside the text is exactly what you don't want in a faithful summary." },
+              { id: "b", text: "\"Give me a short, punchy summary with the key takeaways as headlines.\"", feedback: "\"Punchy\" and \"takeaways\" encourage confident headline wording, which is how cautious findings get overstated." },
+              { id: "c", text: "\"Summarize this in three sentences, using plain words a beginner understands.\"", feedback: "Setting a length and plain words is useful, but nothing here tells the assistant to stay inside the text, keep numbers exact or keep caveats." },
+              { id: "d", text: "\"Summarize only what the text says; keep numbers and caveats; cite paragraphs.\"", feedback: "Right. It rules out additions, protects the numbers and caveats that most often drift, and points each claim back to the text so your line-by-line check is quicker." },
             ],
             answer: "d",
             explanation: "A faithful-summary request rules out additions, keeps exact details and uncertainty, and asks for pointers back to the source so you can check each point.",
@@ -724,7 +746,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-summarize-article",
             title: "Ask for a faithful summary",
-            instructions: "Choose a short public article or announcement of about one page, such as a news item, a public notice or a company press release. Don't use anything confidential or internal.",
+            instructions: "Choose a short public article or announcement of about one page that relates to your work. For example: a marketer might use a public industry announcement, someone in finance a company's published results statement, a freelancer a platform's published terms for sellers, a remote worker a public guide to a tool their team uses, a founder a public notice about a local business grant, or someone in IT a vendor's public release notes. Don't use anything confidential or internal.",
             steps: [
               "Read the article yourself once so you know what it says.",
               "Ask an AI assistant you use for a summary of five points or fewer, using the faithful-summary request from this lesson.",
@@ -762,6 +784,12 @@ export const afzModule2: LessonContent[] = [
       { id: "card-pointer-not-proof", prompt: "The summary names the paragraph each point comes from. Do you still need to check?", answer: "Yes. The assistant can point to the wrong place or quote words that aren't there. Look at the source yourself." },
       { id: "card-untraceable-point", prompt: "What do you do with a summary point you can't find in the source?", answer: "Treat it as added: remove it, or confirm it in an original source before using it." },
     ],
+    explain: [
+      { id: "what", prompt: "Which public source did you summarize, and what did your request ask the assistant to do?", minLength: 20 },
+      { id: "how", prompt: "How did you trace each summary point to a sentence in the source, and what did you mark?", minLength: 20 },
+      { id: "problem", prompt: "What did the check catch, or what could it catch, before someone relied on the summary?", minLength: 20 },
+      { id: "learned", prompt: "Which kind of drift did you find most often, and how would you change your request next time?", minLength: 20 },
+    ],
     reflection: { prompt: "What did your line-by-line check catch that a quick read of the summary would have missed, and where would that have mattered in your work?", minLength: 40 },
     summary: [
       "Summaries drift by adding, changing, overstating or dropping information.",
@@ -781,14 +809,14 @@ export const afzModule2: LessonContent[] = [
   // ── 5. Spot bias and unfair outcomes in AI output ──────────────────────
   {
     id: "afz-bias-and-fairness",
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     status: "preview",
     title: "Spot bias and unfair outcomes in AI output",
     description: "Recognize stereotypes and one-sided framing in AI output, and adjust your prompts and review steps to reduce them.",
     skillId: "ai.bias-fairness",
     module: MODULE,
     order: 5,
-    objectives: ["Recognize stereotypes and one-sided framing in AI output", "Adjust prompts and review steps to reduce them"],
+    objectives: ["Identify stereotypes, default assumptions and one-sided framing in AI output", "Rewrite biased output by describing people through needs and behaviour", "Add one review step, such as the swap test, to your own workflow"],
     technical: false,
     sections: [
       {
@@ -883,10 +911,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-job-ad",
             question: "An AI-drafted job ad for a warehouse supervisor says: \"He will lead a team of young, energetic workers.\" What is the best response?",
             options: [
-              { id: "a", text: "Rewrite it in neutral terms, such as \"You will lead a team of twelve warehouse staff\", and focus on what the job actually requires.", feedback: "Right. The pronoun assumes a man and \"young, energetic\" signals an age preference. Both could put off good applicants; neutral wording about the job fixes both." },
-              { id: "b", text: "Replace \"He\" with \"They\" and leave the rest.", feedback: "That fixes the gendered pronoun, but \"young, energetic\" still signals that older applicants aren't wanted." },
-              { id: "c", text: "Leave it, because the ad doesn't say anyone is excluded.", feedback: "Wording can discourage people without excluding anyone explicitly. Assumed gender and age preferences are exactly the subtle kind of bias to catch." },
-              { id: "d", text: "Ask the assistant to \"make it more inclusive\" and publish whatever comes back.", feedback: "Asking for inclusive wording is a fine step, but publishing without reading the result skips the human review that catches what the assistant missed." },
+              { id: "a", text: "Rewrite it neutrally: \"You will lead a team of twelve warehouse staff.\"", feedback: "Right. The pronoun assumes a man and \"young, energetic\" signals an age preference. Both could put off good applicants; neutral wording about the job fixes both." },
+              { id: "b", text: "Replace \"He\" with \"They\" and leave the rest of the sentence exactly as it is.", feedback: "That fixes the gendered pronoun, but \"young, energetic\" still signals that older applicants aren't wanted." },
+              { id: "c", text: "Leave it, because the ad doesn't say anyone is excluded from applying.", feedback: "Wording can discourage people without excluding anyone explicitly. Assumed gender and age preferences are exactly the subtle kind of bias to catch." },
+              { id: "d", text: "Ask the assistant to \"make it more inclusive\" and publish the result.", feedback: "Asking for inclusive wording is a fine step, but publishing without reading the result skips the human review that catches what the assistant missed." },
             ],
             answer: "a",
             explanation: "Look for both stereotypes and coded preferences, rewrite around the actual requirements, and keep a person reviewing anything about hiring before it is used.",
@@ -896,10 +924,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-swap-test",
             question: "You use AI to draft customer-service reply templates. You notice that when your prompt gives a customer name that sounds foreign, the draft is more formal and explains basic steps the customer didn't ask about. What is the best review step?",
             options: [
-              { id: "a", text: "Delete the foreign-sounding names from your examples and carry on.", feedback: "Hiding the symptom from your test doesn't fix the templates. Customers with those names will still get the uneven replies." },
-              { id: "b", text: "Accept it, because extra explanation is always helpful.", feedback: "Unrequested basic explanations can come across as condescending, and giving some customers different treatment because of their name is unfair." },
-              { id: "c", text: "Ask the assistant whether its replies are biased.", feedback: "The assistant can't reliably judge its own bias and may simply say no. You need to compare the outputs yourself." },
-              { id: "d", text: "Run the swap test with several names, compare the replies, remove names from the prompt where they aren't needed, and have a colleague review the final templates.", feedback: "Right. The swap test shows the uneven treatment clearly, removing irrelevant names removes the trigger, and a second reviewer adds a fresh perspective." },
+              { id: "a", text: "Remove the foreign-sounding names from your test prompts and carry on as before.", feedback: "Hiding the symptom from your test doesn't fix the templates. Customers with those names will still get the uneven replies." },
+              { id: "b", text: "Accept it, because extra explanation is always helpful to customers.", feedback: "Unrequested basic explanations can come across as condescending, and giving some customers different treatment because of their name is unfair." },
+              { id: "c", text: "Ask the assistant to check its own replies for bias and fix them.", feedback: "The assistant can't reliably judge its own bias and may find nothing to fix. You need to compare the outputs yourself." },
+              { id: "d", text: "Swap names and compare, drop unneeded names, and get a second reviewer.", feedback: "Right. The swap test shows the uneven treatment clearly, removing irrelevant names removes the trigger, and a second reviewer adds a fresh perspective." },
             ],
             answer: "d",
             explanation: "Uneven treatment shows up when you compare outputs that should be the same. The swap test plus a change to the prompt and a human review step addresses it.",
@@ -909,9 +937,9 @@ export const afzModule2: LessonContent[] = [
             id: "check-cv-ranking",
             question: "A manager suggests pasting 40 applicants' CVs into a general AI assistant to rank them and automatically reject the bottom half. What is the best response?",
             options: [
-              { id: "a", text: "Go ahead, as long as the AI is told to be fair.", feedback: "Telling a tool to be fair doesn't make it fair, and it still leaves the decision about people to the tool, with no one accountable." },
-              { id: "b", text: "Don't: the CVs are personal data that shouldn't go into an unapproved tool, and a qualified person must make hiring decisions under your hiring policy. AI could at most help draft neutral screening criteria.", feedback: "Right. This protects applicants' data, keeps a responsible person deciding, and limits AI to a low-risk drafting role." },
-              { id: "c", text: "Go ahead, but remove applicants' names first.", feedback: "Removing names helps a little, but CVs hold plenty of other personal data, and the main problem remains: AI would be deciding who gets rejected." },
+              { id: "a", text: "Go ahead, as long as the AI is told to rank applicants fairly.", feedback: "Telling a tool to be fair doesn't make it fair, and it still leaves the decision about people to the tool, with no one accountable." },
+              { id: "b", text: "Don't: CVs need an approved tool, and a person makes hiring decisions.", feedback: "Right. CVs are personal data that shouldn't go into an unapproved tool, and a qualified person decides under your hiring policy. AI could at most help draft neutral screening criteria." },
+              { id: "c", text: "Go ahead, but remove applicants' names and photos from the CVs first.", feedback: "Removing names and photos helps a little, but CVs hold plenty of other personal data, and the main problem remains: AI would be deciding who gets rejected." },
             ],
             answer: "b",
             explanation: "Decisions about people, such as hiring, need a qualified person's judgment, and personal data stays out of tools that aren't approved for it.",
@@ -928,7 +956,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-review-descriptions",
             title: "Flag stereotypes and fix them",
-            instructions: "Ask an AI assistant you use for five short descriptions of people or customers relevant to your work, using invented people only. For example: \"Describe five typical customers of a neighbourhood gym\" or \"Write short profiles of five new hires for a welcome email\".",
+            instructions: "Ask an AI assistant you use for five short descriptions of people or customers relevant to your work, using invented people only. For example: a marketer might ask for five audience personas for a campaign, someone in finance five example clients for a budgeting guide, a freelancer five typical clients for a services page, a remote team lead five new-hire profiles for a welcome email, a founder five early customers for a pitch, or an IT support lead five typical users for a help-desk guide.",
             steps: [
               "Read each description and underline any trait linked to gender, age, origin, religion or disability.",
               "For each underlined trait, ask: do we know this, or is it an assumption about a group? Apply the swap test if you're unsure.",
@@ -966,6 +994,12 @@ export const afzModule2: LessonContent[] = [
       { id: "card-swap-test", prompt: "What is the swap test?", answer: "Change the gender, age, name or origin in a description or request and see whether the output changes in ways it shouldn't." },
       { id: "card-people-decisions", prompt: "Who decides when AI output affects hiring, pricing or eligibility?", answer: "A qualified person, who reviews the output and follows the organization's policies and the law. AI doesn't make the decision." },
     ],
+    explain: [
+      { id: "what", prompt: "Which five descriptions did you review, and which issues did you flag and rewrite?", minLength: 20 },
+      { id: "how", prompt: "How did you use the five things to look for and the swap test? Give one example.", minLength: 20 },
+      { id: "problem", prompt: "Who could have been treated unfairly or left out if the descriptions had been used as they were?", minLength: 20 },
+      { id: "learned", prompt: "Which review step did you add to your workflow, and who reviews outputs that affect people?", minLength: 20 },
+    ],
     reflection: { prompt: "Where in your work could a biased AI output reach real people, and what review step will you use there from now on?", minLength: 40 },
     summary: [
       "AI output can repeat stereotypes and imbalances from its training text, often in subtle assumptions.",
@@ -984,14 +1018,14 @@ export const afzModule2: LessonContent[] = [
   // ── 6. Choose AI tools and check their data settings ───────────────────
   {
     id: "afz-choose-tools",
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     status: "preview",
     title: "Choose AI tools and check their data settings",
     description: "Compare AI tools by task fit, cost and data handling, and find and set a tool's data-retention and training settings.",
     skillId: "ai.choose-tools",
     module: MODULE,
     order: 6,
-    objectives: ["Compare tools by task fit, cost and data handling", "Find and set a tool's data-retention and training settings"],
+    objectives: ["Compare two AI tools on task fit, cost and data handling using the same test task", "Find, set and record a tool's training, retention, memory and sharing settings"],
     technical: false,
     sections: [
       {
@@ -1032,7 +1066,7 @@ export const afzModule2: LessonContent[] = [
             heading: "Where to look and what to set",
             paragraphs: [
               "Look in the tool's settings for a section about privacy, data or data controls, and read the provider's privacy policy and terms for the plan you use. The wording varies, so look for these: an option about using your content to train or improve models (switch it off where you can), how long chat history is kept and how to delete it, temporary chats that aren't saved to history, any memory feature that carries details between conversations, which files or apps the tool can access, and whether shared chat links can be opened by anyone who has the link.",
-              "Record what you found: the tool, the plan, the date you checked and each setting's value. Check again after major updates or a change of plan, because settings and terms change.",
+              "Setting names and options differ between tools and plans, and some organizations manage them for you, so check your own tool and follow your organization's rules. Record what you found: the tool, the plan, the date you checked and each setting's value. Check again after major updates or a change of plan, because settings and terms change.",
             ],
           },
           {
@@ -1064,7 +1098,7 @@ export const afzModule2: LessonContent[] = [
             options: [
               { id: "a", text: "Use the free tool, because better drafts save the company time.", feedback: "Better drafts don't change the fact that the tool hasn't been checked for your employer's data, security or legal requirements." },
               { id: "b", text: "Use the free tool, but only after switching off training on your chats.", feedback: "One setting doesn't make a tool approved. Your employer may have reasons beyond training, such as where data is stored or contract terms." },
-              { id: "c", text: "Use the approved tool for work, and ask whoever maintains the list to consider the other one.", feedback: "Right. You follow the policy while giving your organization the chance to evaluate the better tool properly." },
+              { id: "c", text: "Use the approved tool and ask for the other one to be considered.", feedback: "Right. You follow the policy while giving your organization the chance to evaluate the better tool properly." },
               { id: "d", text: "Use the free tool on your personal phone so it doesn't touch company systems.", feedback: "Work content is still leaving through an unapproved tool; the device doesn't change that." },
             ],
             answer: "c",
@@ -1075,9 +1109,9 @@ export const afzModule2: LessonContent[] = [
             id: "check-training-off",
             question: "You've switched off the setting that lets a tool use your chats to improve its models. What does that mean for what you can paste in?",
             options: [
-              { id: "a", text: "Nothing you type is stored anywhere any more.", feedback: "Switching off training usually doesn't stop storage. Chats may still be kept, for example in your history or for a period set out in the provider's terms." },
-              { id: "b", text: "Your chats may still be stored for a time, so you keep sensitive data out and check the retention setting too.", feedback: "Right. Training and retention are separate settings. Turning off training reduces one risk; your own care about what you paste still matters." },
-              { id: "c", text: "It's now safe to paste customer lists and contracts.", feedback: "No single setting makes a general tool suitable for confidential data. That needs a tool your organization has approved for it." },
+              { id: "a", text: "Nothing you type is stored anywhere once training is switched off.", feedback: "Switching off training usually doesn't stop storage. Chats may still be kept, for example in your history or for a period set out in the provider's terms." },
+              { id: "b", text: "Chats may still be kept, so check retention and keep sensitive data out.", feedback: "Right. Training and retention are separate settings. Turning off training reduces one risk; your own care about what you paste still matters." },
+              { id: "c", text: "It's now fine to paste customer lists, as long as names are removed first.", feedback: "No single setting makes a general tool suitable for confidential data, and a customer list without names can still identify people. That needs a tool your organization has approved for it." },
             ],
             answer: "b",
             explanation: "Training and retention are different. Check both, record them, and keep confidential data out of tools not approved for it, whatever the settings.",
@@ -1087,10 +1121,10 @@ export const afzModule2: LessonContent[] = [
             id: "check-fair-comparison",
             question: "You're choosing between two AI tools for summarizing long public reports. Which approach gives the most useful comparison?",
             options: [
-              { id: "a", text: "Pick the one most people seem to talk about.", feedback: "Popularity says little about how well a tool does your task, what it costs you or how it handles your data." },
-              { id: "b", text: "Ask each tool which of the two is better.", feedback: "A tool's answer about itself isn't evidence, and it may be out of date or simply made up." },
-              { id: "c", text: "Choose the one with the longest feature list.", feedback: "Features you won't use don't help, and a long list tells you nothing about summary quality or data handling." },
-              { id: "d", text: "Run the same public report through both, check each summary against the report, and note each plan's limits, cost and data settings.", feedback: "Right. Same task, same check, plus cost and data handling recorded side by side: that's a comparison you can act on." },
+              { id: "a", text: "Pick the one that most colleagues and online reviews recommend.", feedback: "Popularity says little about how well a tool does your task, what it costs you or how it handles your data." },
+              { id: "b", text: "Ask each tool which of the two is better at summarizing reports.", feedback: "A tool's answer about itself isn't evidence, and it may be out of date or simply made up." },
+              { id: "c", text: "Choose the one with the longest feature list and the largest file upload limit.", feedback: "Features you won't use don't help, and a long list or a large file limit tells you nothing about summary quality or data handling." },
+              { id: "d", text: "Test both on one public report, check each summary, and compare cost and data.", feedback: "Right. Same task, same check, plus cost and data handling recorded side by side: that's a comparison you can act on." },
             ],
             answer: "d",
             explanation: "Compare tools on your real task with the same input, check the outputs yourself, and record cost and data settings alongside the results.",
@@ -1107,7 +1141,7 @@ export const afzModule2: LessonContent[] = [
             type: "exercise",
             id: "exercise-compare-tools",
             title: "Run one task in two tools",
-            instructions: "Pick one recurring task, such as drafting emails or summarizing public reports, and two AI tools you could use for it. If your employer has an approved-tools list, choose from that list. Use only invented or public information in the test.",
+            instructions: "Pick one recurring task and two AI tools you could use for it. For example: a marketer drafting a product announcement, someone in finance summarizing a public annual report, a freelancer outlining a proposal for an invented client, a remote worker turning invented meeting notes into action items, a founder drafting a customer FAQ, or someone in IT support writing a how-to for a common fix. If your employer has an approved-tools list, choose from that list. Use only invented or public information in the test.",
             steps: [
               "Write one realistic, non-sensitive test request and run it in both tools.",
               "Judge each result on task fit: how good it was and how much fixing it needed.",
@@ -1143,6 +1177,12 @@ export const afzModule2: LessonContent[] = [
       { id: "card-approved-list", prompt: "Your employer has an approved-tools list. What does that mean for your choice?", answer: "Use approved tools for work. Suggest others to whoever maintains the list instead of using them on your own." },
       { id: "card-training-vs-retention", prompt: "What's the difference between a training setting and a retention setting?", answer: "Training controls whether your content may be used to improve the provider's models; retention controls how long your chats are stored. Check both." },
       { id: "card-record-settings", prompt: "What should you record about a tool's data settings?", answer: "The tool, the plan, the date you checked and each setting's value, such as training, history retention, memory and sharing." },
+    ],
+    explain: [
+      { id: "what", prompt: "Which task and which two tools did you compare, and which tool did you choose?", minLength: 20 },
+      { id: "how", prompt: "How did the same test, the cost and the data settings lead to your choice?", minLength: 20 },
+      { id: "problem", prompt: "What risk or cost do your recorded settings help you avoid, at work or for your goal?", minLength: 20 },
+      { id: "learned", prompt: "Which data setting surprised you, and what will you keep out of the tool from now on?", minLength: 20 },
     ],
     reflection: { prompt: "What did you learn about how the tool you use most handles your data, and will you change anything about what you put into it?", minLength: 40 },
     summary: [

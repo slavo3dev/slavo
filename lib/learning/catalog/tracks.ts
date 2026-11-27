@@ -38,12 +38,12 @@ export const tracks: Track[] = [
     ],
     prerequisiteSkills: [],
     exampleProjects: [
-      { title: "Personal AI use policy", description: "A one-page set of rules for which tasks you use AI for and how you check the results." },
+      { title: "Personal AI policy and workflow", description: "A one-page set of rules for using AI, and a reusable AI-assisted workflow for one task from your own work, tested three times." },
       { title: "Verified summary", description: "An AI-assisted summary of your own notes, with every point checked against the original." },
     ],
     availability: {
       status: "preview",
-      note: "Day 1 and the rest of module one are available as preview lessons, and you can build a personal 3-month plan. Later lessons are outlines. Progress is not saved yet.",
+      note: "All 16 lessons are available as preview lessons while they await content review, and you can build a personal 3-month plan. Progress is not saved yet.",
       preview: { href: "/learn/ai-from-zero/day-1", label: "Try the Day 1 preview", scope: "Day 1 of 9" },
     },
     icon: "GraduationCap",

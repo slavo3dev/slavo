@@ -46,6 +46,8 @@ lines.push(`Generated from the lesson library (\`scripts/content/recall-review.t
 lines.push("");
 lines.push("**How to review.** For each question check: one option is clearly best; the others are plausible but wrong; the scenario is realistic and invented (no real people, companies, studies, laws or prices); it tests the lesson's objectives, not trivia; and the explanation teaches. Mark a lesson reviewed by setting its `status` to `\"reviewed\"` (which also turns on hard gating for it) once all nine of its questions pass.");
 lines.push("");
+lines.push("**Phase 02C (28 Dec).** All 16 lessons moved to version 2026-12-28.1. 89 recall questions and 34 practice checks were reworded so the right option no longer stands out by its length (ids and answer letters unchanged). The question-by-question change list, with reasons, is in [23a](23a-educational-content-review.md).");
+lines.push("");
 lines.push("**↻ = revised in B6.** These 18 questions were flagged during drafting (vague wording, or a correct option that stood out by length). Each was rewritten in B6; under each one is the original flag and what changed. The questions were drafted with AI-assisted authoring and none is approved yet, so please review them like the rest. The safety-lesson review is in [22a](22a-safety-lesson-review.md).");
 lines.push("");
 lines.push("## Contents");

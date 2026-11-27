@@ -6,6 +6,8 @@ Generated from the lesson library (`scripts/content/recall-review.ts`). 16 lesso
 
 **How to review.** For each question check: one option is clearly best; the others are plausible but wrong; the scenario is realistic and invented (no real people, companies, studies, laws or prices); it tests the lesson's objectives, not trivia; and the explanation teaches. Mark a lesson reviewed by setting its `status` to `"reviewed"` (which also turns on hard gating for it) once all nine of its questions pass.
 
+**Phase 02C (28 Dec).** All 16 lessons moved to version 2026-12-28.1. 89 recall questions and 34 practice checks were reworded so the right option no longer stands out by its length (ids and answer letters unchanged). The question-by-question change list, with reasons, is in [23a](23a-educational-content-review.md).
+
 **↻ = revised in B6.** These 18 questions were flagged during drafting (vague wording, or a correct option that stood out by length). Each was rewritten in B6; under each one is the original flag and what changed. The questions were drafted with AI-assisted authoring and none is approved yet, so please review them like the rest. The safety-lesson review is in [22a](22a-safety-lesson-review.md).
 
 ## Contents
@@ -29,12 +31,12 @@ Generated from the lesson library (`scripts/content/recall-review.ts`). 16 lesso
 
 ## 1. ai-zero-day-1
 
-**What AI can and cannot do** · AI From Zero, module 1: Use AI safely · skill `ai.limits` · lesson version 2026-12-27.2 · status **preview**
+**What AI can and cannot do** · AI From Zero, module 1: Use AI safely · skill `ai.limits` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Distinguish drafting help from trustworthy evidence.
-- Recognize when to verify a source or consult a qualified person.
+- Decide whether an AI task is drafting help you can check yourself or a claim that needs an original source.
+- Choose the right check for an AI answer: compare it with your own material, verify it in an original source, or go to a qualified person.
 
 ### 1.1 `recall-agenda-added-item`
 
@@ -66,9 +68,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 A finance assistant gets an AI explanation of a tax rule that is clear, well organized and confident. What does that tell them about whether it is correct?
 
 - a) It is probably correct, because a muddled tool wouldn't write so clearly.
-- b) It is correct if it uses the right technical terms.
+- b) It is correct if it uses the right technical terms and names the rule.
 - c) It is correct as long as the tool didn't say it was unsure.
-- **✓ d) Nothing on its own; the rule should be checked in a reliable original source.**
+- **✓ d) Nothing by itself; the rule still needs checking in an official source.**
 
 **Answer:** d. **Explanation:** Generative AI produces plausible text. Clarity and confidence say nothing about truth, so claims are checked in reliable original sources.
 
@@ -78,7 +80,7 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Which of these tasks is the best fit for AI as drafting help?
 
-- **✓ a) Making a paragraph you wrote friendlier in tone, then reading the result before you use it.**
+- **✓ a) Making a paragraph you wrote friendlier, then reading it before use.**
 - b) Producing a final figure for a report that nobody will check afterwards.
 - c) Deciding whether a sudden, severe pain needs a doctor straight away.
 - d) Writing a quote from a named expert to put in a press release.
@@ -134,7 +136,7 @@ A support agent uses an AI tool that searched the web and shows the pages it use
 
 - a) Nothing; a tool that searched has already verified its answer.
 - b) Only checking the answer if it looks surprising.
-- c) Making sure the answer is written in a friendly tone.
+- c) Rewording the answer in a friendly tone that matches the company style.
 - **✓ d) Opening the sources and checking they say what the answer claims.**
 
 **Answer:** d. **Explanation:** Searching or calculating tools still need a human checkpoint: inspect the sources and results before relying on the answer.
@@ -145,9 +147,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Elif, a software developer, uses AI to turn her own list of changes into release notes for customers. Which human check fits best? *(fictional scenario)*
 
-- a) Ask a colleague to look over the notes for spelling mistakes.
-- **✓ b) Compare each line with her change list and remove anything that isn't on it.**
-- c) None, because the input was her own list.
+- a) Ask a colleague to read the notes and fix any spelling or grammar mistakes.
+- **✓ b) Compare each line with her change list and cut anything not on it.**
+- c) None, because the input was her own list of changes.
 
 **Answer:** b. **Explanation:** When AI drafts from your own material, the fitting check is comparing every line of the draft with that material before you use it.
 
@@ -155,11 +157,12 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 2. afz-how-ai-answers
 
-**How generative AI produces answers** · AI From Zero, module 1: Use AI safely · skill `ai.how-llms-work` · lesson version 2026-12-27.2 · status **preview**
+**How generative AI produces answers** · AI From Zero, module 1: Use AI safely · skill `ai.how-llms-work` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Explain in plain words why a fluent AI answer can still be wrong, and tell when a tool is predicting text, looking something up or calculating.
+- Explain in plain words why a fluent AI answer can still be wrong.
+- Label an AI answer as predicted, looked up or calculated, and choose the check that fits it.
 
 ### 2.1 ↻ `recall-explain-to-colleague`
 
@@ -180,7 +183,7 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A recruiter asks an assistant who currently leads a competitor company. No search is shown, and the answer names someone confidently. Why should the recruiter be cautious? *(fictional scenario)*
 
-- **✓ a) The answer comes from training patterns that stop at a cut-off date, so it may be outdated or invented.**
+- **✓ a) The name comes from patterns learned before a cut-off date, so it may be outdated.**
 - b) Assistants are not allowed to name real people, so the name must be made up.
 - c) There's no need for caution, because names are simple facts a model can't get wrong.
 
@@ -194,7 +197,7 @@ A bookkeeper's AI tool shows that it ran a calculation to total a list of invoic
 
 - a) Find the total in an original source, such as a published report.
 - b) No check is needed, because calculation features don't make mistakes.
-- **✓ c) Redo the calculation, or at least add up the amounts again independently.**
+- **✓ c) Add up the invoice amounts again independently.**
 - d) Ask the tool whether it is sure about the total.
 
 **Answer:** c. **Explanation:** How an answer was produced decides how you check it. For a calculation, redo it yourself.
@@ -205,9 +208,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A teacher asks an assistant for ten ideas for a classroom display. How should the ideas be checked?
 
-- a) Look up each idea in an original source.
-- **✓ b) With the teacher's own judgment of whether the ideas suit the class.**
-- c) Redo the calculation behind each idea.
+- a) Look up each idea in an original source before using it.
+- **✓ b) By judging whether the ideas suit the class.**
+- c) Redo the calculation behind each idea to see if it adds up.
 
 **Answer:** b. **Explanation:** Creative requests produce predicted text you judge yourself. Facts, numbers and quotes are the parts that need an original source.
 
@@ -230,10 +233,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Why can a language model produce a sentence that is well formed, confident and false?
 
-- a) Because it deliberately misleads people when it doesn't know the answer.
-- b) Because your prompt contained a spelling mistake.
-- c) Because it only makes mistakes on very difficult questions.
-- **✓ d) Because it learned to produce likely-sounding text, not to check whether text is true.**
+- a) It deliberately misleads people when it doesn't know the answer.
+- b) It copied a false sentence from a web page while writing the answer.
+- c) It only makes mistakes on very difficult or unusual questions.
+- **✓ d) It learned to produce likely-sounding text, not to check facts.**
 
 **Answer:** d. **Explanation:** A model predicts likely continuations. Polish and confidence come from that prediction, so they prove nothing about truth.
 
@@ -256,7 +259,7 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 A fundraiser uses an assistant with search turned on. When she opens the page it cites, the page gives a different date from the one in the answer. What should she do? *(fictional scenario)*
 
 - a) Use the answer's date, because the tool may have combined several sources.
-- **✓ b) Go with what the source says, or check further, because the answer misread its source.**
+- **✓ b) Go with the source, or check further; the answer misread it.**
 - c) Pick a date between the two to be safe.
 - d) Use the answer's date, because the answer was written more recently than the page.
 
@@ -279,11 +282,12 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 3. afz-protect-confidential-information
 
-**Protect confidential information** · AI From Zero, module 1: Use AI safely · skill `data.confidentiality` · lesson version 2026-12-27.2 · status **preview**
+**Protect confidential information** · AI From Zero, module 1: Use AI safely · skill `data.confidentiality` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Recognize passwords, personal data and confidential work data before they reach an AI tool, and rewrite a request so it still works without them.
+- Identify passwords, personal data and confidential work data in a request before it reaches an AI tool.
+- Rewrite a request so it still gets the job done without the sensitive details.
 
 ### 3.1 `recall-error-with-access-key`
 
@@ -346,7 +350,7 @@ A teammate says: "This general assistant promises it never trains on our chats, 
 - a) Nothing; a tool that never trains on chats is safe for any data.
 - **✓ b) Training is one risk; the tool still isn't approved for client contracts.**
 - c) Only that the contracts should be shortened or summarized first.
-- d) Only that client names should be removed; the terms can stay.
+- d) Only that client names should be removed first; the contract terms can stay.
 
 **Answer:** b. **Explanation:** Confidential work data stays out of tools not approved for it. A promise about training doesn't change that, because sending is hard to undo.
 
@@ -406,20 +410,21 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 4. afz-verify-ai-claims
 
-**Verify AI-generated claims** · AI From Zero, module 1: Use AI safely · skill `ai.verify-claims` · lesson version 2026-12-27.2 · status **preview**
+**Verify AI-generated claims** · AI From Zero, module 1: Use AI safely · skill `ai.verify-claims` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Check every factual claim in an AI draft against an original source before you use it, and spot invented citations, numbers and quotes.
+- Mark every factual claim in an AI draft, including the ordinary-looking ones.
+- Check each claim in an original source and decide whether it is confirmed, corrected or removed.
 
 ### 4.1 `recall-ordinary-founding-year`
 
 Ana checks the two surprising numbers in an AI-written company profile but skips the sentence giving the year the company was founded, because it looks ordinary. What is the problem? *(fictional scenario)*
 
-- a) None; ordinary details are rarely wrong.
+- a) None; ordinary details like a founding year are rarely wrong in a draft.
 - b) She should have checked the founding year first, because dates matter most.
 - c) She should have asked the tool to double-check the year.
-- **✓ d) Ordinary-looking claims can be wrong too; every claim should be marked and checked.**
+- **✓ d) Ordinary-looking claims can be wrong too, so every claim gets checked.**
 
 **Answer:** d. **Explanation:** People usually check the surprising claims and miss the ordinary ones. Mark every claim in the draft first, then check each one.
 
@@ -429,10 +434,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An AI draft for a team outing gives a museum's opening hours and entry price. Which is the original source to check them in?
 
-- **✓ a) The museum's own website or published visitor information.**
-- b) A travel blog that mentions the museum.
-- c) A discussion forum where visitors share tips.
-- d) A second AI assistant's answer to the same question.
+- **✓ a) The museum's own website or visitor information.**
+- b) A popular travel blog that reviewed the museum last month.
+- c) A discussion forum where recent visitors share tips and prices.
+- d) A second AI assistant asked the same thing.
 
 **Answer:** a. **Explanation:** An original source is where a fact comes from, such as an organization's own page for its prices and hours. Repeats elsewhere aren't original.
 
@@ -445,7 +450,7 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 An AI draft says a supplier delivers within five working days. The supplier's own published terms say ten. Which state does this claim end in? *(fictional scenario)*
 
 - a) Confirmed: the supplier does state a delivery time, so note where.
-- **✓ b) Corrected: change it to ten working days and note the supplier's terms.**
+- **✓ b) Corrected: change it to ten working days and note the terms.**
 - c) Removed: the draft got it wrong, so delete the delivery time entirely.
 - d) Confirmed: five and ten days are close enough for a planning draft.
 
@@ -509,9 +514,9 @@ An AI-drafted advert says a small company's app is "the most popular booking app
 
 - a) Keep it, because advertising is allowed to be enthusiastic.
 - b) Soften it to "one of the most popular" and keep it.
-- **✓ c) Remove it, or clearly mark it as unverified.**
+- **✓ c) Remove it from the advert before it is published.**
 
-**Answer:** c. **Explanation:** Comparisons such as "the most popular" are claims. If you can't confirm one in an original source, remove it or mark it as unverified.
+**Answer:** c. **Explanation:** Comparisons such as "the most popular" are claims. If you can't confirm one in an original source, remove it. Marking a claim as unverified is only for drafts that stay internal, never for published text.
 
 Review: ☐ approve ☐ change ☐ remove · Notes:
 
@@ -530,11 +535,12 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 5. afz-keep-a-person-responsible
 
-**Keep a person responsible for AI-assisted decisions** · AI From Zero, module 1: Use AI safely · skill `ai.human-oversight` · lesson version 2026-12-27.2 · status **preview**
+**Keep a person responsible for AI-assisted decisions** · AI From Zero, module 1: Use AI safely · skill `ai.human-oversight` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Decide when AI may draft, when a person must review, and when AI shouldn't be used, and name who signs off.
+- Place a task at the right level of AI use: draft freely, draft and review, or don't use AI to decide.
+- Name who reviews or decides for each task, and what they check against.
 
 ### 5.1 `recall-level-school-fair`
 
@@ -592,8 +598,8 @@ Where in a workflow should the review of AI-assisted work go?
 
 - **✓ a) Before the point where the work leaves your hands.**
 - b) After the recipient replies, so you know whether there was a problem.
-- c) Once a month, across everything that was sent.
-- d) Only when someone complains about the work.
+- c) Once a month, looking back across everything that was sent.
+- d) Only when someone raises a complaint about the work afterwards.
 
 **Answer:** a. **Explanation:** Put the review step in your workflow before the point where work leaves your hands.
 
@@ -653,11 +659,12 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 6. afz-structure-a-prompt
 
-**Structure a clear prompt** · AI From Zero, module 1: Use AI safely · skill `ai.prompt-structure` · lesson version 2026-12-27.2 · status **preview**
+**Structure a clear prompt** · AI From Zero, module 1: Use AI safely · skill `ai.prompt-structure` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Write a prompt with a goal, context, constraints and an output format, and turn a vague request into a structured one.
+- Write a prompt with a goal, context, constraints and an output format.
+- Rewrite a vague request as a structured prompt and compare the two results.
 
 ### 6.1 `recall-which-part-readers`
 
@@ -688,10 +695,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A support manager's prompt ends with: "Avoid jargon, keep it under 120 words, and don't mention prices." Which part is this?
 
-- a) Goal
-- b) Context
-- c) Format
-- **✓ d) Constraints**
+- a) Goal, because it says what the reply is for
+- b) Context, because it describes the customer
+- c) Format, because it sets how long the reply is
+- **✓ d) Constraints, because it sets rules to follow**
 
 **Answer:** d. **Explanation:** Constraints are limits and rules: length, tone, what to avoid and what not to invent.
 
@@ -701,10 +708,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An HR coordinator's prompt is just "Write a job advert." Which addition gives the assistant information it can't know?
 
-- a) "You are the world's best copywriter."
-- **✓ b) A description of the role, the team and the kind of person who should apply.**
-- c) "Please make it really good."
-- d) "Think carefully before answering."
+- a) "You are the world's best copywriter, so write like one."
+- **✓ b) A short note on the role, the team and who should apply.**
+- c) "Please make it really good and professional."
+- d) "Think carefully, step by step, before answering."
 
 **Answer:** b. **Explanation:** You don't need special phrases. Give the information a capable colleague would ask you for.
 
@@ -714,9 +721,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A colleague says the secret to good prompts is knowing the right magic phrases. What does this lesson say instead?
 
-- a) That's right; certain keywords unlock much better answers.
+- a) That's right; certain keywords reliably unlock much better answers.
 - b) Longer prompts always work better, whatever they contain.
-- **✓ c) You need the information a capable colleague would ask you for, not special phrases.**
+- **✓ c) Give the information a capable colleague would ask for.**
 
 **Answer:** c. **Explanation:** A good prompt gives the assistant what it can't know. Each of the four parts removes a guess.
 
@@ -726,10 +733,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A small business owner asks for a product description and gets something bland that could describe any product. What is the most likely cause?
 
-- **✓ a) The prompt left gaps, such as who the customers are and what makes the product different, so the model filled them with generic text.**
-- b) The tool is deliberately holding back its best writing.
-- c) Product descriptions are too short for AI to write well.
-- d) The owner didn't use enough exclamation marks to show enthusiasm.
+- **✓ a) The prompt left gaps, so the model filled them with generic text.**
+- b) The tool holds back its best writing unless you ask it to try harder.
+- c) Product descriptions are too short a format for AI to write well.
+- d) The owner didn't tell the assistant to be creative and original.
 
 **Answer:** a. **Explanation:** A vague prompt makes the model guess, and it fills gaps with the most generic likely text. Adding context removes those guesses.
 
@@ -740,8 +747,8 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 You want AI to draft a meeting invitation, but you don't know the room yet. Which instruction should you add?
 
 - a) "Choose a plausible room name so the invitation looks complete."
-- **✓ b) "If any detail is missing, mark it as a question instead of filling it in."**
-- c) Nothing; the model will know to leave the room out.
+- **✓ b) "If a detail is missing, mark it as a question."**
+- c) Nothing; a good model will notice the gap and leave the room out.
 
 **Answer:** b. **Explanation:** Ask the model to use only what you've given and to mark anything missing as a question. You still check the result.
 
@@ -769,7 +776,7 @@ Marta, a shop owner, used a structured prompt that said "Use only the informatio
 - a) Keep it, because the constraint means the model must have had a reason.
 - b) Offer the discount, since customers will already expect it.
 - c) Accept that structured prompts don't work and stop using them.
-- **✓ d) Remove the discount, and check the rest of the draft against her own information.**
+- **✓ d) Remove it and check the rest against what she provided.**
 
 **Answer:** d. **Explanation:** Asking the model not to invent reduces made-up details but doesn't remove the need to check the result against what you provided.
 
@@ -777,21 +784,22 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 7. afz-give-context-and-examples
 
-**Give AI context and examples** · AI From Zero, module 2: Get useful results · skill `ai.context-and-examples` · lesson version 2026-12-27.2 · status **preview**
+**Give AI context and examples** · AI From Zero, module 2: Get useful results · skill `ai.context-and-examples` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Add the background, audience and an example of good output to a prompt
-- Explain when examples help and when they bias the result
+- Add the background, audience and purpose to a prompt
+- Add a clearly labelled example of good output to a prompt
+- Decide when an example helps and when it narrows or biases the result
 
 ### 7.1 `recall-ctx-new-colleague-question`
 
 Priya works in HR and asks an AI assistant for "an announcement about the updated leave policy". Before she rewrites the request, which question best tells her what to add?
 
 - a) Which words would make the announcement sound more professional?
-- **✓ b) If I handed this to a new colleague with no other information, what would they ask me first?**
-- c) How long should the announcement be?
-- d) Which AI assistant writes the best announcements?
+- **✓ b) What would a new colleague with no other information ask me first?**
+- c) How long should it be, and should it use headings?
+- d) Which AI assistant is best at writing official HR announcements?
 
 **Answer:** b. **Explanation:** The assistant only knows what you tell it. Imagining what a capable new colleague would need to ask is a quick way to find the missing context.
 
@@ -806,7 +814,7 @@ Omar, a finance analyst, starts with: "Explain why we went over budget this quar
 - a) "Readers are regional managers who aren't finance specialists. Keep it clear, thorough and friendly in tone."
 - b) "Travel costs rose after two extra client visits. Readers are regional managers who aren't finance specialists."
 - c) "Readers are regional managers, not finance specialists. The goal is that they agree to a travel limit next quarter."
-- **✓ d) "Travel rose after two extra client visits. Readers: non-specialist regional managers. Goal: they agree a travel limit."**
+- **✓ d) "Two extra client visits raised travel costs. Readers: non-specialist managers. Goal: they agree a travel limit."**
 
 **Answer:** d. **Explanation:** Background explains what is happening and why, audience says who reads the result and what they know, and purpose says what it should achieve. Each one closes a different gap.
 
@@ -816,10 +824,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A teacher is asking AI for a note to parents about a class trip. Which sentence in her prompt states the purpose?
 
-- a) "Most parents read school messages on their phones."
-- b) "The trip is to the town museum next Friday."
-- **✓ c) "The goal is that every family returns the signed consent form by Wednesday."**
-- d) "Keep the tone warm and friendly."
+- a) "Most parents read school messages on their phones, often in a hurry."
+- b) "The trip is to the town museum next Friday, leaving school at 9:00."
+- **✓ c) "Every family should return the signed consent form by Wednesday."**
+- d) "Keep the tone warm and friendly, and avoid any school jargon."
 
 **Answer:** c. **Explanation:** Purpose names what should happen after someone reads the result, such as getting a reply or a decision. It helps the assistant decide what to lead with.
 
@@ -829,10 +837,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 In which situation is adding one example of good output most likely to help?
 
-- **✓ a) A marketing coordinator wants new social posts to match the voice of past posts that customers liked, and has a good one to share.**
-- b) A shop owner wants completely fresh ideas for a new campaign, unlike anything done before.
-- c) A project manager's draft is missing the real launch date.
-- d) A support agent's only sample reply contains a customer's name and account details.
+- **✓ a) A marketer wants new posts to match the voice of a past post that customers liked.**
+- b) A shop owner wants completely fresh campaign ideas, unlike anything done before.
+- c) A project manager's draft keeps leaving out the real launch date.
+- d) A support agent's best sample reply includes a customer's account number.
 
 **Answer:** a. **Explanation:** Examples help most when tone, structure or level of detail matters and you already have a suitable sample that is your own or public.
 
@@ -842,10 +850,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Jonas pastes last month's team newsletter, which was about an office move, as an example for this month's newsletter about a new expenses process. Which label works best?
 
-- a) "Here's last month's newsletter. Write this month's."
-- **✓ b) "Here is an example of the style I want. Match its tone and length, not its topic."**
-- c) "Copy this newsletter as closely as you can."
-- d) "This is perfect. Do the same again."
+- a) "Here's last month's newsletter as a guide. Write this month's newsletter in the same way."
+- **✓ b) "Use this only as a style guide: copy its tone and length, not its topic."**
+- c) "Copy this newsletter as closely as you can, so the two issues feel consistent."
+- d) "This one was perfect. Do the same again, but about the new expenses process."
 
 **Answer:** b. **Explanation:** Label an example and say what to match. Naming the qualities to copy, and what not to copy, keeps the benefit of the example without the old content.
 
@@ -855,9 +863,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A support team lead uses an old reply as the example for new customer replies. Every new draft repeats the support hours from that old reply, which have since changed. What is the best fix?
 
-- a) Ask the assistant to double-check the hours before it writes.
-- b) Stop using examples for customer replies.
-- **✓ c) Update or remove the outdated detail in the example, give the current hours as a fact, and check each draft before sending.**
+- a) Add "double-check the support hours" to the prompt and keep the example.
+- b) Stop using examples for customer replies, since they keep copying old details.
+- **✓ c) Fix the hours in the example, give the current hours, and check each draft.**
 
 **Answer:** c. **Explanation:** Whatever is in an example tends to be copied, including outdated facts or stereotypes. Fix the example, supply current facts, and check the result.
 
@@ -867,10 +875,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Elif owns a small café and wants genuinely new ideas for a loyalty scheme, then a tidy one-page write-up of her favourite idea. How should she use examples?
 
-- **✓ a) Ask for ideas without any example first, then add an example only when she wants the write-up in a particular format.**
+- **✓ a) Ask for ideas with no example, then add one only to shape the write-up.**
 - b) Paste another café's loyalty scheme first, so the assistant knows what she means.
-- c) Give the same example at both stages so the results are consistent.
-- d) Avoid examples at both stages, because they always bias results.
+- c) Give the same example at both stages, so the ideas and write-up stay consistent.
+- d) Use no example at either stage, because examples always bias the result.
 
 **Answer:** a. **Explanation:** When you want new ideas, try without an example first. Add an example afterwards to fix tone or format, where copying is what you want.
 
@@ -880,10 +888,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A software team lead wants AI to write project updates in the style of a colleague's excellent status email. That email names a client, a contract value and internal system details. What should the team lead do?
 
-- a) Paste it, because it was shared inside the company.
-- b) Delete the client's name and paste the rest.
-- c) Ask the colleague whether they mind, then paste it unchanged.
-- **✓ d) Rewrite it with invented names and details, or describe its qualities, such as its headings and length, and use that instead.**
+- a) Paste it as it is, because the email was already shared inside the company.
+- b) Delete the client's name, then paste the rest so the structure is kept.
+- c) Ask the colleague for permission first, then paste the email unchanged.
+- **✓ d) Rewrite it with invented details, or describe its headings and its length.**
 
 **Answer:** d. **Explanation:** Any example you paste must be your own or public and free of personal or confidential data. Rewrite it with invented details or describe what makes it good.
 
@@ -893,9 +901,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A colleague believes that getting a specific answer means writing a full page of background or finding clever wording. What is the more accurate advice?
 
-- a) Special phrasing matters most, so learn the right magic words.
-- b) A full page is right; the more you write, the better the result.
-- **✓ c) Two or three plain sentences covering background, audience and purpose usually change the result more than any clever wording.**
+- a) Find the right special phrases; clever wording matters more than background.
+- b) Write a full page; the more background you give, the better the result.
+- **✓ c) Two or three plain sentences on background, audience and purpose.**
 
 **Answer:** c. **Explanation:** You don't need long prompts. A few plain sentences of background, audience and purpose usually make the biggest difference.
 
@@ -903,12 +911,13 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 8. afz-everyday-tasks
 
-**Use AI for everyday work tasks** · AI From Zero, module 2: Get useful results · skill `ai.everyday-tasks` · lesson version 2026-12-27.2 · status **preview**
+**Use AI for everyday work tasks** · AI From Zero, module 2: Get useful results · skill `ai.everyday-tasks` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Apply AI to drafting, rewriting, planning and brainstorming
-- Pick tasks where AI saves time without adding risk
+- Use AI to draft, rewrite, plan or brainstorm real work tasks and check each result
+- Decide which tasks suit AI help using three fit questions
+- Measure the whole time a task takes with AI, including checking and fixing
 
 ### 8.1 ↻ `recall-every-closure-to-customers`
 
@@ -929,9 +938,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Kofi, a marketing assistant, asks AI for a long list of names for a new product line. What is Kofi's part in this job?
 
-- a) Use the first name on the list, since the assistant ranks its best idea first.
-- **✓ b) Pick the few that fit the brand and audience, and check them before anyone relies on them.**
-- c) Ask for more and more names until one feels perfect.
+- a) Use the first name on the list, since assistants put their strongest idea first.
+- **✓ b) Pick the few that fit the brand and audience, then check them.**
+- c) Keep asking for more names until one feels perfect, then use that one.
 
 **Answer:** b. **Explanation:** In brainstorming, AI supplies many options and a person who knows the situation chooses, judges and checks what to use.
 
@@ -941,10 +950,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A teacher asks AI for a plan of revision sessions for the term. The plan is well organized, but one session falls on a school holiday and another clashes with exam week. What should the teacher do?
 
-- **✓ a) Adjust the plan to the real calendar and constraints she knows about, then use it.**
-- b) Discard it, because a plan with mistakes is useless.
-- c) Use it as it is; students can sort out clashes themselves.
-- d) Ask the assistant to look up the school calendar itself.
+- **✓ a) Fix the two dates using the calendar she knows, then use the plan.**
+- b) Start again from scratch, because a plan with two mistakes can't be trusted.
+- c) Use it as it is and let students sort out any clashes themselves.
+- d) Ask the assistant to look up the school calendar and fix the dates.
 
 **Answer:** a. **Explanation:** In planning, AI breaks work into steps and a person adjusts the plan to the real people, dates and constraints.
 
@@ -954,10 +963,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Which of these tasks should a customer-service team keep away from AI?
 
-- a) Drafting a checklist for handling a common type of enquiry.
-- b) Brainstorming questions to ask customers in a feedback survey.
-- **✓ c) Deciding which individual customers get a refund outside the normal policy.**
-- d) Rewriting the team's own help article to be friendlier.
+- a) Drafting a checklist for handling the team's most common type of enquiry.
+- b) Brainstorming questions to ask customers in the next feedback survey.
+- **✓ c) Deciding which customers should get refunds outside the normal policy.**
+- d) Rewriting the team's own public help article so it sounds friendlier.
 
 **Answer:** c. **Explanation:** Tasks whose output decides something about people, money, health or legal matters are poor fits for AI, however capable the tool seems.
 
@@ -967,10 +976,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A new team member at a bookkeeping firm asks AI to explain an unfamiliar rule for a client's filing, and plans to send the answer to the client unchanged. Why is this a poor fit?
 
-- a) AI can't explain rules in plain language.
-- b) The answer would take too long to generate.
-- c) It's only a problem if the answer turns out to be long.
-- **✓ d) They can't check the facts themselves, and the client will rely on the answer for a legal and financial matter.**
+- a) AI can't explain rules in plain language, so the client would be confused.
+- b) Prompting and checking would take longer than typing the answer by hand.
+- c) The answer would be too short to cover every detail the client needs.
+- **✓ d) Nobody involved can check it, and the client relies on it for a legal matter.**
 
 **Answer:** d. **Explanation:** Avoid AI for tasks where you can't check the facts yourself, especially when the result touches money or legal matters and someone will rely on it.
 
@@ -980,10 +989,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Sofia in accounts wants AI to help write a polite reminder for overdue invoices. Her spreadsheet lists client names and amounts owed. What is the safest way to use AI here? *(fictional scenario)*
 
-- a) Paste the spreadsheet so each reminder is personal.
-- **✓ b) Ask for a reminder template with placeholders for name and amount, then fill them in herself.**
-- c) Paste only the amounts, without names.
-- d) Skip AI, because any finance task is too risky.
+- a) Paste the spreadsheet so that each reminder can be made personal.
+- **✓ b) Ask for a template with name and amount placeholders, then fill them in.**
+- c) Paste only the amounts owed, with the client names taken out first.
+- d) Skip AI entirely, because any task touching finance is too risky.
 
 **Answer:** b. **Explanation:** A good fit works without confidential data, or the sensitive parts can be removed first. Templates with placeholders keep the data out of the tool.
 
@@ -993,9 +1002,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A developer says AI saves them a lot of time because it writes release notes instantly. What should they measure before deciding?
 
-- a) How quickly the assistant produces the text.
-- b) How many words the notes contain.
-- **✓ c) The whole time from starting the prompt to having notes ready to publish, compared with writing them by hand.**
+- a) How quickly the assistant produces a full set of release notes.
+- b) How many release notes they now publish each month compared with before.
+- **✓ c) Total time from prompt to publishable notes, versus writing them by hand.**
 
 **Answer:** c. **Explanation:** Judge time saved on the whole task: writing the prompt, reviewing, checking and fixing, compared with doing it yourself.
 
@@ -1005,10 +1014,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A support team lead asks AI to draft a notice about a service outage. The draft confidently says service will be back "within the hour", which nobody has confirmed. What does this show about drafting with AI?
 
-- **✓ a) The assistant removes the blank page, but the person supplies the facts and makes the final decisions.**
-- b) The draft is probably right, because the assistant chose its words carefully.
-- c) Drafting is a poor fit for AI in every case.
-- d) The lead should ask the assistant to sound less certain and send it.
+- **✓ a) The person supplies the facts; the draft is only a starting point.**
+- b) The draft is probably right, since the assistant chose its words carefully.
+- c) Drafting notices is a poor fit for AI, so the lead should write them by hand.
+- d) The lead should ask it to sound less certain, then send the notice.
 
 **Answer:** a. **Explanation:** When AI drafts, it fills gaps with plausible guesses. You supply the real facts and decide what goes out.
 
@@ -1018,10 +1027,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An HR coordinator is deciding which tasks to try with AI this month. Which set of features describes a good fit?
 
-- a) The task is long, important and urgent.
+- a) The task is long, important and urgent, so saving time matters most.
 - b) The task is new to her, so the assistant can fill in what she doesn't know.
-- c) The task involves people's records, because AI is good at handling lots of detail.
-- **✓ d) She knows what good looks like, a mistake would be cheap to catch, and no confidential data is needed.**
+- c) The task involves lots of staff records, because AI handles detail well.
+- **✓ d) She can judge it, errors are cheap, and it needs no confidential data.**
 
 **Answer:** d. **Explanation:** A good fit is quick to check, cheap to get wrong and works without confidential data. Missing any of the three makes it a weaker fit.
 
@@ -1029,21 +1038,22 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 9. afz-iterate-on-drafts
 
-**Improve results by refining a prompt** · AI From Zero, module 2: Get useful results · skill `ai.iterate` · lesson version 2026-12-27.2 · status **preview**
+**Improve results by refining a prompt** · AI From Zero, module 2: Get useful results · skill `ai.iterate` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Diagnose why an answer missed and change one thing at a time
-- Know when to stop iterating and edit by hand
+- Name the type of miss in an AI result and make one matching change per round
+- Keep a short log of each change and its effect
+- Decide when to stop iterating and finish by hand
 
 ### 9.1 `recall-iter-first-step`
 
 Grace asks AI for a short training handout and the result misses in some way. What should she do first?
 
-- a) Rewrite the whole prompt from scratch.
-- b) Ask again with the same prompt and hope for a better version.
-- **✓ c) Name what's wrong: length or format, tone, audience, missing information, or wrong facts.**
-- d) Add several new instructions at once to cover every possibility.
+- a) Rewrite the whole prompt from scratch, with clearer wording this time.
+- b) Ask again with the same prompt, since a second version is often better.
+- **✓ c) Name the type of miss first, such as format, tone, audience or wrong facts.**
+- d) Add several new instructions at once so every possible gap is covered.
 
 **Answer:** c. **Explanation:** Diagnose before you change anything. Most misses fall into a few types, and each type points to a specific fix.
 
@@ -1054,9 +1064,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 A manager wanted three short bullet points for a slide, but got four long paragraphs. The content itself is fine. Which single change fits this miss?
 
 - **✓ a) State the format: "three bullet points, each under 15 words".**
-- b) Describe the audience in more detail.
-- c) Ask for a friendlier tone.
-- d) Provide more facts about the topic.
+- b) Describe the audience: "senior managers who are short on time".
+- c) Ask for a punchier, more direct tone so it reads well on a slide.
+- d) Add more facts about the topic so the key points stand out clearly.
 
 **Answer:** a. **Explanation:** Match the fix to the miss. A wrong length or format is fixed by stating the format you want.
 
@@ -1066,10 +1076,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A small hotel's apology email to a guest is accurate but sounds cold and stiff. What is the matching fix? *(fictional scenario)*
 
-- a) Ask for the email to be shorter.
-- b) Paste in more details about the guest's stay, including their name and booking.
-- c) Regenerate until a warmer version appears.
-- **✓ d) Describe the tone you want, such as "warm, sincere and plain", or show a short example of that tone.**
+- a) Ask for the email to be shorter and to get to the point faster.
+- b) Add the guest's name and booking details so it feels more personal.
+- c) Regenerate it a few times until a warmer version happens to appear.
+- **✓ d) Describe the tone you want, such as "warm and sincere", or show a sample.**
 
 **Answer:** d. **Explanation:** Each miss has its own fix. For wrong tone, describe the tone you want or show a short example of it.
 
@@ -1079,9 +1089,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A draft company history for a website says the invented firm Larkspur Print was founded in a year that's wrong. How should the writer fix it? *(fictional scenario)*
 
-- a) Ask the assistant to "please be accurate about dates".
-- **✓ b) Check the date in the company's own records and correct it themselves.**
-- c) Reword the prompt so the assistant tries again.
+- a) Add "please be accurate about dates" to the prompt and run it again.
+- **✓ b) Check the year in the company's own records and correct it by hand.**
+- c) Reword the prompt so it asks for the founding year more clearly.
 
 **Answer:** b. **Explanation:** Wrong or invented facts can't be prompted away. Check them against a source and correct them yourself.
 
@@ -1091,10 +1101,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An event coordinator's invitation draft has a good tone and length, but it leaves out the venue and start time, which were never in the prompt. What is the best next change?
 
-- **✓ a) Supply the venue and start time in the prompt, or add them by hand.**
-- b) Ask the assistant to fill in sensible details.
-- c) Ask for a more detailed invitation.
-- d) Change the tone to be more formal.
+- **✓ a) Supply the venue and start time, in the prompt or by hand.**
+- b) Ask the assistant to fill in sensible details for the venue and time.
+- c) Ask for a more detailed and complete invitation in the next round.
+- d) Change the tone to be more formal so the invitation looks official.
 
 **Answer:** a. **Explanation:** When information is missing, supply it yourself. The assistant can't know facts that only you have.
 
@@ -1106,8 +1116,8 @@ Hana keeps a short log of each round: what was wrong, what she changed and what 
 
 - a) It proves to her manager that she spent enough time on the task.
 - b) It lets the assistant remember her preferences in future conversations.
-- **✓ c) It shows which change helped, and turns into instructions she can reuse next time.**
-- d) It means she can skip checking the final result.
+- **✓ c) It shows which change helped and becomes instructions she can reuse.**
+- d) It means she can skip checking the final result, since each round was logged.
 
 **Answer:** c. **Explanation:** Logging one change per round shows cause and effect, and the log becomes a reusable set of instructions.
 
@@ -1145,10 +1155,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A manager's AI-drafted feedback for a team member keeps coming out generic. A colleague suggests pasting the team member's full name and the complaints received about them, "so it gets it right". What is the best response?
 
-- a) Paste them, since the earlier rounds are already in the conversation anyway.
-- b) Paste them, then delete the conversation afterwards.
-- c) Paste only the complaints, without the name.
-- **✓ d) Keep personal details out; use invented or general points to shape the structure, and write the specifics by hand.**
+- a) Paste them, since earlier rounds are already in the conversation anyway.
+- b) Paste them, then delete the conversation as soon as the draft is done.
+- c) Paste only the complaints, with the team member's name left out.
+- **✓ d) Keep personal details out, and add the specifics by hand afterwards.**
 
 **Answer:** d. **Explanation:** Keep every round free of sensitive data, even when the tool remembers earlier messages. Add personal specifics yourself, outside the tool.
 
@@ -1156,12 +1166,12 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 10. afz-summarize-faithfully
 
-**Summarize without adding facts** · AI From Zero, module 2: Get useful results · skill `ai.summarize-faithfully` · lesson version 2026-12-27.2 · status **preview**
+**Summarize without adding facts** · AI From Zero, module 2: Get useful results · skill `ai.summarize-faithfully` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Ask for summaries that stay inside the source
-- Check a summary line by line against the original
+- Write a summary request that keeps the assistant inside the source
+- Check a summary line by line and mark anything added, changed, overstated or dropped
 
 ### 10.1 ↻ `recall-sum-wrong-person`
 
@@ -1182,9 +1192,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An invented shop's policy says: "Refunds are available within 30 days of purchase, except for sale items." A summary for new staff says: "Refunds are available within 30 days of purchase." Why does this matter? *(hypothetical scenario)*
 
-- a) It doesn't; summaries are meant to leave out detail.
-- b) The summary added a deadline that wasn't in the source.
-- **✓ c) Dropping the exception means staff may promise refunds on sale items that the policy doesn't allow.**
+- a) It doesn't; summaries are meant to leave out details to stay short.
+- b) The summary added a 30-day deadline that the policy never mentioned.
+- **✓ c) Staff may promise refunds on sale items, which the policy excludes.**
 
 **Answer:** c. **Explanation:** Conditions, exceptions and limits carry meaning. A summary that drops them is shorter but no longer faithful.
 
@@ -1194,10 +1204,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An invented quarterly report says: "Sales could rise next quarter or stay flat, depending on a new contract." An AI summary for the leadership team says: "Sales will rise next quarter." How should you correct it? *(hypothetical scenario)*
 
-- a) Keep it; leaders prefer a clear message.
-- b) Add a line explaining why sales will rise.
-- c) Ask the assistant to make the summary more confident.
-- **✓ d) Restore the uncertainty: sales could rise or stay flat, depending on the new contract.**
+- a) Keep it, because leaders need a clear message rather than a hedge.
+- b) Keep it, and add a line from the assistant explaining why sales will rise.
+- c) Ask the assistant to make the summary shorter and more confident.
+- **✓ d) Restore it: sales could rise or stay flat, depending on the contract.**
 
 **Answer:** d. **Explanation:** A faithful summary keeps the source's level of certainty. Turning "could" into "will" overstates the finding.
 
@@ -1220,9 +1230,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Your meeting notes say a report is due "next week or the one after, to be confirmed". Why include "If something is unclear, say it's unclear instead of guessing" in your summary request?
 
-- a) It makes the summary shorter.
-- **✓ b) It stops the assistant from picking one date and presenting it as settled.**
-- c) It lets the assistant look up the correct date.
+- a) It makes the summary shorter by leaving out dates nobody has confirmed.
+- **✓ b) It stops the assistant picking one date and presenting it as settled.**
+- c) It lets the assistant check the calendar and find the correct date.
 
 **Answer:** b. **Explanation:** Asking the assistant to flag what is unclear keeps uncertainty visible instead of turning it into a confident guess.
 
@@ -1232,10 +1242,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A summary point says "Applications close on Friday (paragraph 4)". You open the source and paragraph 4 says applications close on Monday. What should you do? *(hypothetical scenario)*
 
-- a) Trust the summary, because it named the paragraph.
-- b) Ask the assistant which date is right and use its answer.
-- **✓ c) Correct the point to Monday from the source, and keep checking the other points the same way.**
-- d) Delete the whole summary and never use AI summaries again.
+- a) Keep Friday, because the summary named the paragraph it came from.
+- b) Ask the assistant which date is right and use the answer it gives.
+- **✓ c) Correct it to Monday, then check the other points the same way.**
+- d) Delete the whole summary and stop using AI summaries for this work.
 
 **Answer:** c. **Explanation:** A paragraph reference makes checking faster but isn't proof. The assistant can point to the wrong place, so the source always decides.
 
@@ -1245,10 +1255,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Which method best checks whether an AI summary of a public report is faithful?
 
-- a) Read the summary once and see whether it sounds right.
-- b) Ask a second AI tool to confirm the summary.
-- c) Check that the summary is much shorter than the report.
-- **✓ d) Number the summary points and, for each, find the sentence in the report that supports it.**
+- a) Read the summary carefully once and see whether it sounds right.
+- b) Ask a second AI tool to compare the summary with the report.
+- c) Check that every key word from the report appears in the summary.
+- **✓ d) Find the sentence in the report that supports each summary point.**
 
 **Answer:** d. **Explanation:** Check line by line: every summary point should trace to a sentence in the source. Anything that doesn't is fixed or removed.
 
@@ -1258,10 +1268,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An operations manager wants a quick summary of a confidential supplier contract using a general AI assistant that their company hasn't approved. What should they do?
 
-- **✓ a) Use a tool their organization has approved for that kind of document, or summarize it without AI.**
-- b) Paste it, as long as they check the summary carefully.
-- c) Paste only the first half of the contract.
-- d) Paste it and ask the assistant to keep it private.
+- **✓ a) Use a tool the company has approved for contracts, or summarize it without AI.**
+- b) Paste it, as long as they check the summary carefully against it.
+- c) Paste only the clauses they need, leaving the rest of the contract out.
+- d) Paste it with temporary chat on and ask the assistant to keep it private.
 
 **Answer:** a. **Explanation:** Public articles and your own non-sensitive notes are fine to summarize. Contracts, customer records and internal reports need an approved tool, or no AI.
 
@@ -1271,8 +1281,8 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An invented update says: "The north branch served 120 customers on Saturday and the south branch served 80." The summary says: "Each branch served 120 customers on Saturday." Which request line would most likely have prevented this, alongside your own check? *(hypothetical scenario)*
 
-- a) "Keep it short and readable."
-- b) "Add helpful context about each branch."
+- a) "Keep it short, readable and easy to scan for busy managers."
+- b) "Add helpful context about each branch's usual Saturday trade."
 - **✓ c) "Keep numbers, dates and names exactly as written."**
 
 **Answer:** c. **Explanation:** Numbers, dates and names drift easily in summaries. Ask for them exactly as written, and still check them against the source.
@@ -1281,21 +1291,22 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 11. afz-bias-and-fairness
 
-**Spot bias and unfair outcomes in AI output** · AI From Zero, module 2: Get useful results · skill `ai.bias-fairness` · lesson version 2026-12-27.2 · status **preview**
+**Spot bias and unfair outcomes in AI output** · AI From Zero, module 2: Get useful results · skill `ai.bias-fairness` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Recognize stereotypes and one-sided framing in AI output
-- Adjust prompts and review steps to reduce them
+- Identify stereotypes, default assumptions and one-sided framing in AI output
+- Rewrite biased output by describing people through needs and behaviour
+- Add one review step, such as the swap test, to your own workflow
 
 ### 11.1 `recall-bias-machine-neutral`
 
 A colleague says: "AI can't be biased. It's a machine, so its output is neutral." What is the most accurate reply?
 
-- a) That's right, as long as the prompt is polite.
-- **✓ b) It learns from large amounts of human writing that contains stereotypes, so it can repeat them, often in subtle assumptions.**
-- c) Only older AI tools were biased; current ones are neutral.
-- d) AI is only biased when someone deliberately programs it to be.
+- a) That's right, as long as the prompt itself is polite and neutral.
+- **✓ b) It learns from human writing, so it can repeat that writing's stereotypes.**
+- c) Only older AI tools were biased; current tools have fixed that problem.
+- d) AI is biased only when someone deliberately builds a bias into it.
 
 **Answer:** b. **Explanation:** AI output can repeat stereotypes and imbalances from the human writing it learned from, usually politely and in what it assumes.
 
@@ -1305,10 +1316,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An invented primary school uses AI to draft example stories for its newsletter. Every story features a mother, a father and two children who all celebrate the same holiday. What is the best fix? *(fictional scenario)*
 
-- a) Leave it, since no single story says anything negative.
-- b) Remove all families from the newsletter.
-- c) Ask the assistant to "be diverse" and publish what comes back without reading it.
-- **✓ d) Ask for a range of households and traditions without stereotypes, then check the stories against the real community you serve.**
+- a) Leave the stories as they are, since none of them says anything negative.
+- b) Remove all family stories from the newsletter to avoid the issue.
+- c) Ask the assistant to "be diverse" and publish the new stories unread.
+- **✓ d) Ask for a range of households and traditions, then review the stories.**
 
 **Answer:** d. **Explanation:** Default assumptions present one kind of person or household as typical and leave others out. Ask for a range and review the result yourself.
 
@@ -1318,9 +1329,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A community worker asks AI to describe a neighbourhood for a funding application. The draft describes residents only through problems such as unemployment and crime. What is the best response?
 
-- **✓ a) Recognize the one-sided framing and ask for a balanced description, including the area's strengths, then check it against what you know.**
-- b) Keep it, because funders want to see need.
-- c) Add more statistics about problems to make it convincing.
+- **✓ a) Ask for a balanced description that includes strengths, then check it.**
+- b) Keep it, because funders mainly want to see how great the need is.
+- c) Add more figures about crime and unemployment to make the case stronger.
 
 **Answer:** a. **Explanation:** One-sided framing presents one view as fact or describes a group only through its problems. Ask for balance and check against what you know.
 
@@ -1330,10 +1341,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A manager uses AI to suggest wording for performance feedback. How would they apply the swap test?
 
-- a) Swap to a different AI tool and compare the answers.
-- b) Ask the assistant to rewrite the feedback in a different tone.
-- **✓ c) Run the same request with only the name or gender changed, and compare whether the wording shifts in ways it shouldn't.**
-- d) Swap the order of the feedback points to see which reads better.
+- a) Run the same request in a different AI tool and compare the answers.
+- b) Ask the assistant to rewrite the feedback in a more neutral tone.
+- **✓ c) Rerun it with only the name or gender changed and compare the wording.**
+- d) Swap the order of the feedback points and compare which reads better.
 
 **Answer:** c. **Explanation:** The swap test changes only the gender, age, name or origin and compares outputs. Differences that shouldn't be there reveal bias.
 
@@ -1343,10 +1354,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Ana is writing a prompt for marketing copy for accounting software for freelancers. Her draft says: "Write for women over 50 who aren't good with technology." How should she change it?
 
-- a) Change it to "men over 50" so it's balanced.
-- **✓ b) Describe readers by their needs and behaviour, such as "freelancers who want simple invoicing and clear tax reminders".**
-- c) Keep it, because being specific always improves AI output.
-- d) Remove all audience information from the prompt.
+- a) Change it to "men and women over 50" so that it's more balanced.
+- **✓ b) Describe needs instead: "freelancers who want simple invoicing".**
+- c) Keep it, because a specific audience always improves AI output.
+- d) Remove all audience information from the prompt to stay neutral.
 
 **Answer:** b. **Explanation:** Describe people by their needs, goals and behaviour. Mention age, gender or origin only when it is genuinely relevant to the task.
 
@@ -1356,10 +1367,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A trainer asks AI to write role-play scenarios for customer-service training, and adds: "List the assumptions you made about the customers." Why is that line useful?
 
-- **✓ a) It makes the assistant's assumptions visible, so the trainer can spot and challenge any that are stereotypes.**
-- b) It guarantees the scenarios contain no bias.
-- c) It makes the scenarios more realistic.
-- d) It means the scenarios don't need a second reader.
+- **✓ a) It makes hidden assumptions visible so the trainer can challenge them.**
+- b) It guarantees the scenarios contain no stereotypes or bias at all.
+- c) It makes the scenarios more realistic and closer to real customers.
+- d) It means the scenarios no longer need a second reader to check them.
 
 **Answer:** a. **Explanation:** Asking the assistant to list its assumptions turns hidden defaults into something you can review and correct.
 
@@ -1384,9 +1395,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A communications team publishes AI-assisted articles that often describe people. When should they review the drafts for bias?
 
-- a) Only when a draft feels off to the writer.
-- b) Only after a reader complains.
-- **✓ c) As a routine step for every draft that describes people, ideally with a second reader who has a different perspective.**
+- a) Whenever a draft feels off to the writer or to the editor who signs it off.
+- b) After publishing, as soon as any reader raises a concern about the article.
+- **✓ c) Routinely, for every draft that describes people, with a second reader.**
 
 **Answer:** c. **Explanation:** Make the bias check part of your routine for anything describing people, not just when something feels wrong, and use a second reader where you can.
 
@@ -1396,10 +1407,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A team lead uses AI to draft reference letters for two invented employees with very similar records. One letter is warm and detailed; the other is short and cautious. What should the team lead do? *(fictional scenario)*
 
-- **✓ a) Treat it as possible uneven treatment: compare the inputs, rewrite both from the actual records, and check for wording that differs without reason.**
-- b) Send them as written, since the AI must have had a reason.
-- c) Make both letters short, so neither employee is favoured.
-- d) Regenerate the shorter letter until it is as long as the other.
+- **✓ a) Compare the inputs, then rewrite both letters from the actual records.**
+- b) Send them as written, since the AI must have had a reason for the difference.
+- c) Make both letters equally short, so that neither employee is favoured.
+- d) Regenerate the shorter letter until it's as long as the warmer one.
 
 **Answer:** a. **Explanation:** Uneven treatment shows up as more detail, warmth or benefit of the doubt for some people. Compare outputs that should be alike and rewrite from evidence.
 
@@ -1407,21 +1418,21 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 12. afz-choose-tools
 
-**Choose AI tools and check their data settings** · AI From Zero, module 2: Get useful results · skill `ai.choose-tools` · lesson version 2026-12-27.2 · status **preview**
+**Choose AI tools and check their data settings** · AI From Zero, module 2: Get useful results · skill `ai.choose-tools` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Compare tools by task fit, cost and data handling
-- Find and set a tool's data-retention and training settings
+- Compare two AI tools on task fit, cost and data handling using the same test task
+- Find, set and record a tool's training, retention, memory and sharing settings
 
 ### 12.1 `recall-tools-what-to-compare`
 
 Lina's small accounting firm has no approved-tools list yet. She's choosing an AI assistant to help draft client emails. What should she compare? *(fictional scenario)*
 
-- a) Which tool has the most impressive demonstrations online.
-- **✓ b) Task fit, cost and data handling, using the same realistic test in each tool.**
-- c) Only the price, since all tools write emails well enough.
-- d) Which tool her friends use at home.
+- a) Which tool has the most impressive demonstrations and reviews online.
+- **✓ b) Task fit, cost and data handling, using the same test in each tool.**
+- c) Only the price, since every tool writes emails about equally well.
+- d) Which tool her friends and family already use and like at home.
 
 **Answer:** b. **Explanation:** Compare AI tools on task fit, cost and data handling. Where an approved list exists, it comes first.
 
@@ -1431,10 +1442,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An HR coordinator wants to test two AI tools for drafting job descriptions. Which test request is best?
 
-- a) A real job description that includes the current employee's name and salary.
-- b) A trick question to see which tool makes mistakes.
-- c) A request for a poem, to see which is more creative.
-- **✓ d) A realistic description for an invented role, run in both tools and judged on how much fixing each result needs.**
+- a) A real job description, with the current employee's name and salary.
+- b) A deliberately tricky question, to see which tool makes more mistakes.
+- c) A request for a short poem, to see which tool is more creative.
+- **✓ d) A description for an invented role, judged on how much fixing it needs.**
 
 **Answer:** d. **Explanation:** Test task fit with the same realistic, non-sensitive request in each tool, and judge the results on quality and how much fixing they need.
 
@@ -1444,9 +1455,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A freelance translator is weighing a free plan against a paid plan of an AI tool. What belongs in the cost comparison?
 
-- a) Only the monthly fee.
-- **✓ b) The fee, the plan's limits and features, and the time spent checking and fixing results.**
-- c) Whether the free plan has an advertisement on the page.
+- a) Only the monthly fee per person, since that is what the business pays.
+- **✓ b) The fee, the plan's limits, and the time spent fixing results.**
+- c) The fee and the number of features listed on the plan's pricing page.
 
 **Answer:** b. **Explanation:** Count cost broadly: subscription, the plan's limits and features, and the time you spend checking and fixing the output.
 
@@ -1456,10 +1467,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Your team checked an AI tool's data terms last year on the free plan. Your company has since moved everyone to a business plan. What should you do?
 
-- a) Nothing; data terms are the same for every plan of a tool.
-- b) Assume the business plan is safer and skip checking.
-- **✓ c) Check the settings and terms for the business plan, and record what you find with the date.**
-- d) Ask the assistant what its data terms are.
+- a) Nothing; data terms are usually the same for every plan of a tool.
+- b) Skip it; a business plan is always safer than the free one was.
+- **✓ c) Check the business plan's settings and terms, and record the date.**
+- d) Ask the assistant to explain the data terms of the new plan.
 
 **Answer:** c. **Explanation:** Data handling can differ between plans of the same tool. Check again after a plan change or major update, and record the date.
 
@@ -1469,10 +1480,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Marek mentioned an invented client's name in one AI chat, and later the tool brings that name up in an unrelated conversation. Which setting should Marek look at first? *(fictional scenario)*
 
-- **✓ a) The memory feature, to review or delete what it has stored and switch it off if he doesn't need it.**
-- b) The display language.
-- c) The notification settings.
-- d) The theme, switching to dark mode.
+- **✓ a) The memory setting: review or delete what it stored, or turn it off.**
+- b) The training setting, so his chats can't be used to improve models.
+- c) The history retention period, so old chats are kept for less time.
+- d) The shared links setting, so nobody else can open that conversation.
 
 **Answer:** a. **Explanation:** Memory features carry details from one conversation to the next. Check them along with training, retention and sharing settings.
 
@@ -1482,10 +1493,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Nadia wants to send a colleague a link to an AI chat with her draft project plan. What should she check first?
 
-- a) Whether the chat is long enough to be worth sharing.
-- b) Nothing; shared links only work for the person they're sent to.
-- c) Whether the assistant agrees the plan is ready to share.
-- **✓ d) Whether anyone with the link can open it, and that the chat contains nothing sensitive.**
+- a) Whether the chat is long and polished enough to be worth sharing.
+- b) Nothing, because a shared link only opens for the person it's sent to.
+- c) Whether her colleague already has an account with the same AI tool.
+- **✓ d) Who can open the link, and that the chat holds nothing sensitive.**
 
 **Answer:** d. **Explanation:** Sharing settings are part of data handling. Find out who can open a shared chat link before you send one.
 
@@ -1495,10 +1506,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 An office manager has checked the data settings of the AI tool the team will use. What should they record?
 
-- a) Just the name of the tool.
-- **✓ b) The tool, the plan, the date checked and the value of each setting, such as training, history retention, memory and sharing.**
-- c) Only whether training is switched off.
-- d) A screenshot of the tool's home page.
+- a) Just the name of the tool and whether the team likes using it.
+- **✓ b) The tool, plan, date checked and each setting's value.**
+- c) Only whether the training setting is switched off for the team.
+- d) A screenshot of the tool's home page and its pricing page.
 
 **Answer:** b. **Explanation:** Record the tool, plan, date and each setting's value. Settings and terms change, so the date tells you when to check again.
 
@@ -1533,12 +1544,13 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 13. afz-research-with-sources
 
-**Research with AI and trace every source** · AI From Zero, module 3: Make AI part of your work · skill `ai.research-with-sources` · lesson version 2026-12-27.1 · status **preview**
+**Research with AI and trace every source** · AI From Zero, module 3: Make AI part of your work · skill `ai.research-with-sources` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Use AI to plan research and find leads, then confirm them in original sources
-- Keep a source log for every finding
+- Use an AI assistant to turn a work question into sub-questions and leads
+- Confirm findings by reading them in original sources
+- Record every lead in a source log with a status: confirmed, unconfirmed or contradicted
 
 ### 13.1 `recall-best-research-request`
 
@@ -1546,7 +1558,7 @@ Lena, an HR specialist, needs to understand how organizations in her sector hand
 
 - a) "Give me the exact parental leave figures for my sector, with sources, so I can paste them into my report."
 - **✓ b) "Break my question into sub-questions and suggest which kinds of organizations would publish reliable answers."**
-- c) "Tell me what most organizations do, and say how confident you are so I know whether to trust it."
+- c) "Tell me what most organizations in my sector do, and rate how confident you are in each point."
 
 **Answer:** b. **Explanation:** AI helps most with the work before the facts: sharper sub-questions, search terms and where answers are likely published. The facts come from original sources you read yourself.
 
@@ -1556,9 +1568,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Oskar, a teacher, opens a real article that an AI assistant cited. It discusses the topic, but makes a much more cautious claim than the assistant said it did. Which kind of citation failure is this?
 
-- a) The citation doesn't exist.
-- b) The citation isn't the original source.
-- **✓ c) The source exists but doesn't say what was claimed.**
+- a) The citation is made up and the article doesn't exist.
+- b) The article repeats a claim from an earlier, original source.
+- **✓ c) The source is real but doesn't say what was claimed.**
 
 **Answer:** c. **Explanation:** A citation can point to a real source and still fail, because the claim is stronger, older, narrower or absent when you read it. Only reading the passage yourself shows this.
 
@@ -1568,10 +1580,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Your AI assistant has web search turned on. It answers with a short summary and a link to a government page. What's the right next step before using the summary?
 
-- **✓ a) Open the page and read the passage that supports the claim, then check it says the same thing.**
-- b) Use the summary, since search means the answer came from a real page.
-- c) Check that the link opens; if it does, the claim is confirmed.
-- d) Ask the assistant to summarize the same page again and compare the two answers.
+- **✓ a) Open the page and read the passage behind the claim yourself.**
+- b) Use the summary, since search means it was written from a real, official page.
+- c) Check that the link opens on the government site, then treat the claim as confirmed.
+- d) Ask the assistant to quote the exact sentence from the page, then use the summary.
 
 **Answer:** a. **Explanation:** Search gives the assistant real pages to point at, but its summary is still a lead. A claim is confirmed only when you've read the supporting passage in the source.
 
@@ -1582,8 +1594,8 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 Femi, an operations manager at an invented firm called Coldharbor Freight, wants to research typical warehouse lease terms ahead of a negotiation with a named landlord. How should he phrase his research prompt? *(fictional scenario)*
 
 - a) Include the landlord's name, the address and the draft terms, so the assistant gives tailored leads.
-- b) Paste the draft lease but remove the landlord's name, since the terms alone aren't sensitive.
-- **✓ c) Ask in general terms about typical lease terms for warehouses of that kind, with no names or deal details.**
+- b) Paste the draft lease with the landlord's name removed, since the terms alone aren't sensitive.
+- **✓ c) Ask in general terms about typical warehouse lease terms, with no names or deal details.**
 
 **Answer:** c. **Explanation:** Keep confidential and personal details out of research prompts. A question described in general terms is enough for the assistant to suggest sub-questions and sources.
 
@@ -1593,10 +1605,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Ana, a marketing coordinator, starts her research with the question "What about video on social media?" What's the most useful way to improve it before asking an AI assistant for help?
 
-- a) Make it longer by listing every platform and every type of video she can think of.
-- **✓ b) Write it as one sentence that says what she wants to know, why she needs it and how recent the answer must be.**
-- c) Leave it open, so the assistant can decide which angle is most important.
-- d) Ask the assistant to rewrite it as a formal research title.
+- a) List every platform and video format she cares about, so the assistant covers them all.
+- **✓ b) Say in one sentence what she needs to know, why, and how recent it must be.**
+- c) Leave it open so the assistant can pick the most important angle for her.
+- d) Ask the assistant to rewrite it as a formal research question first.
 
 **Answer:** b. **Explanation:** The research loop starts with a one-sentence question that includes why you need the answer and how recent it must be. That sentence guides every step after it.
 
@@ -1631,9 +1643,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Rosa runs a small bakery and is checking a claim about customers preferring online ordering. The only source she finds that agrees is a page from a company that sells online ordering systems. What's the best way to treat it? *(fictional scenario)*
 
-- **✓ a) Note that the publisher has a reason to present it one way, check whether it's the original and covers her kind of customers, and look for other sources.**
-- b) Mark it confirmed, since the source agrees with the claim.
-- c) Ignore it completely, because companies never publish reliable information.
+- **✓ a) Note the seller's motive, check it's original and fits her customers, and seek other sources.**
+- b) Mark it confirmed, since it's the original page and it states the claim in plain words.
+- c) Leave it out entirely, because a company selling ordering systems can never be a fair source.
 
 **Answer:** a. **Explanation:** Judge the source, not just the match: is it the original, is it recent enough, who published it and why, and does it cover the same place, group and time as your question?
 
@@ -1643,9 +1655,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 A colleague asks where one of your findings came from. Your log row shows the finding, the report's title and the status "confirmed". What's missing that would let them check it quickly?
 
-- a) The prompt you gave the AI assistant and its full answer.
-- **✓ b) The publisher and date of the report, where in it the finding appears, and the date you opened it.**
-- c) A second, independent source that says the same thing.
+- a) The prompt you gave the AI assistant and its full answer, so they can see the origin.
+- **✓ b) The publisher, the report's date, the page or section, and the date you opened the report.**
+- c) A second, independent source that says the same thing, so they can cross-check it.
 
 **Answer:** b. **Explanation:** A source log row records the finding, the source with publisher and date, where in the source it appears, when you opened it and a status, so the finding can be traced.
 
@@ -1653,20 +1665,20 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 14. afz-disclose-ai-use
 
-**Disclose AI use appropriately** · AI From Zero, module 3: Make AI part of your work · skill `ai.disclosure` · lesson version 2026-12-27.2 · status **preview**
+**Disclose AI use appropriately** · AI From Zero, module 3: Make AI part of your work · skill `ai.disclosure` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Decide when AI assistance should be disclosed
-- Write a short, honest disclosure
+- Decide whether AI help on a piece of work should be disclosed, giving a one-sentence reason
+- Write a one- or two-sentence disclosure that says what AI did, what you did and who checked it
 
 ### 14.1 `recall-client-contract`
 
 Jonas, a freelance designer, has a client contract saying AI-generated images may only be used with the client's written approval. He generated a background with AI, then reworked it heavily. What should he do?
 
-- a) Use it without asking, because his reworking makes it his own design.
-- **✓ b) Ask the client for written approval before using it, explaining what AI did and what he changed.**
-- c) Use it and add a small "AI-assisted" credit at the end of the project files.
+- a) Use it without asking, since heavy reworking means the final image isn't AI-generated.
+- **✓ b) Get the client's written approval first, explaining what AI made and what he changed.**
+- c) Use it, and tell the client in the handover notes that AI made the starting image.
 
 **Answer:** b. **Explanation:** When an employer, school, client, publisher or platform has a rule, it decides. Follow it even when your own judgment says the AI help was small.
 
@@ -1691,9 +1703,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Grace, a department head, writes a signed opinion column for the staff newsletter each month. This month an AI assistant wrote most of it from a few bullet points. There's no rule on AI use. What's the best choice?
 
-- a) Publish it as usual, because there's no rule and the ideas were hers.
+- a) Publish it as usual: there's no rule, and the ideas and points were all her own.
 - **✓ b) Disclose that AI drafted it from her points, or rewrite it in her own words.**
-- c) Ask the newsletter editor to publish it without her name.
+- c) Ask the editor to run it unsigned, so readers don't assume she wrote every word.
 
 **Answer:** b. **Explanation:** Without a rule, lean towards disclosing when the reader would care, when AI did a lot, or when the work is presented as personal. A signed column meets all three.
 
@@ -1734,7 +1746,7 @@ An AI assistant wrote the full first draft of a customer newsletter, which Sam t
 - a) Nothing; any mention of AI meets the need to disclose.
 - b) It should be removed, since a lightly edited newsletter doesn't need a note.
 - c) It should be longer and more technical, describing how the AI works.
-- **✓ d) It understates what AI did: AI drafted the newsletter, not just the wording.**
+- **✓ d) It understates what AI did: AI drafted the whole newsletter, not just the wording.**
 
 **Answer:** d. **Explanation:** A disclosure must be accurate as well as present. Don't understate AI's role, and don't hide it where readers won't see it.
 
@@ -1768,10 +1780,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Ruth, an HR specialist, used an AI assistant to brainstorm ideas for interview questions, then wrote and checked the final set herself. Her company requires AI use to be noted. Which note is best?
 
-- a) "AI-assisted."
-- b) "Created by AI."
-- **✓ c) "An AI assistant suggested initial ideas. I wrote and checked the final questions."**
-- d) No note, because the final questions are her own work.
+- a) "This question set was prepared with AI assistance as part of our process."
+- b) "These interview questions were generated by an AI assistant and checked by HR."
+- **✓ c) "AI suggested initial ideas. I wrote and checked the final questions."**
+- d) No note: she wrote the final questions herself, so the brainstorm doesn't count as use.
 
 **Answer:** c. **Explanation:** Be specific without being technical. A note that says what AI did and what you did tells readers what to trust; a bare label doesn't.
 
@@ -1779,19 +1791,20 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 15. afz-personal-ai-policy
 
-**Write a personal AI use policy** · AI From Zero, module 3: Make AI part of your work · skill `ai.personal-policy` · lesson version 2026-12-27.2 · status **preview**
+**Write a personal AI use policy** · AI From Zero, module 3: Make AI part of your work · skill `ai.personal-policy` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Write one page of rules for which tasks you use AI for and how you check the results
+- Write a one-page personal AI use policy covering allowed tasks, data that never goes in, checking, review and disclosure
+- Test the policy on two real tasks and fix each gap the tests reveal
 
 ### 15.1 `recall-why-decide-once`
 
 Marcus, a sales representative, says he doesn't need a personal AI policy because he'll judge each case when it comes up. What's the strongest reason to write one anyway?
 
-- **✓ a) Decisions made in a hurry drift; a policy makes them once, calmly, so he follows careful rules on busy days.**
-- b) A written policy protects him from blame if an AI tool makes a mistake.
-- c) Employers always require staff to have a written personal AI policy.
+- **✓ a) Hurried decisions drift; deciding once, calmly, keeps him careful on busy days.**
+- b) A written policy shows he took care, which protects him if an AI tool makes a mistake.
+- c) His employer will expect one, so writing it now saves time at his next review.
 
 **Answer:** a. **Explanation:** A personal AI policy turns many small, hurried decisions into rules made once and calmly, so good habits hold up on busy days.
 
@@ -1801,10 +1814,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Elif's draft policy covers which tasks she uses AI for, which data never goes in, how she checks results and when she discloses. Which required area is missing?
 
-- a) A list of her favourite prompts.
-- b) A history of the AI tools she has tried.
-- **✓ c) Review: who looks at AI-assisted work before it counts.**
-- d) A comparison of the costs of different AI tools.
+- a) Prompts: a list of the prompts that work best for her tasks.
+- b) Examples: AI outputs she liked, saved to reuse as templates.
+- **✓ c) Review: who checks AI-assisted work before it counts.**
+- d) Costs: what each AI tool costs and who pays for it.
 
 **Answer:** c. **Explanation:** A personal AI policy covers five areas: allowed tasks, forbidden data, verification, review and disclosure.
 
@@ -1826,7 +1839,7 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Which of these is the most useful rule for the "data that never goes in" section of a personal AI policy?
 
-- a) "I'm careful with customer information."
+- a) "I'm always careful with customer information and think before I paste anything."
 - b) "I only paste customer information when I'm in a hurry and it's really needed."
 - c) "I use my judgment about what's too sensitive to share."
 - **✓ d) "I replace customer names and contact details with roles before pasting anything."**
@@ -1880,7 +1893,7 @@ While testing her policy on a real task, Chloe, an operations planner, notices i
 
 - a) Upload the recording today, since the policy doesn't forbid it.
 - **✓ b) Write a rule on recordings, within any organization rules, then carry on.**
-- c) Note the gap, and fix it at the next scheduled review in a few months.
+- c) Note the gap for now, and fix it at the policy's next scheduled review in a few months.
 - d) Ask the AI tool whether uploading meeting recordings to it is allowed.
 
 **Answer:** b. **Explanation:** Testing a policy on real tasks shows where it's unclear, silent or impossible to follow. Fix each gap with a new or clearer rule.
@@ -1891,9 +1904,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Ben's team is switching to a different AI assistant next month. His policy's review date isn't for several more months. What's the sensible thing to do?
 
-- **✓ a) Review the policy when the switch happens, since a change of tools is a reason to review it.**
-- b) Wait for the review date, because that's what the policy says.
-- c) Delete the policy and write a new one only if problems come up with the new tool.
+- **✓ a) Review the policy at the switch, since a new tool is a reason to review it.**
+- b) Wait for the review date, because that's when the policy says to review it.
+- c) Delete the policy and only write a new one if the new tool causes problems.
 
 **Answer:** a. **Explanation:** A policy has a review date, and it should also be reviewed after a change of role or tools, such as a new AI assistant with different data settings.
 
@@ -1901,20 +1914,20 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 ## 16. afz-measure-value
 
-**Measure whether AI actually helps** · AI From Zero, module 3: Make AI part of your work · skill `ai.measure-value` · lesson version 2026-12-27.2 · status **preview**
+**Measure whether AI actually helps** · AI From Zero, module 3: Make AI part of your work · skill `ai.measure-value` · lesson version 2026-12-28.1 · status **preview**
 
 **Learning objectives**
 
-- Set up a log of time saved and quality issues for an AI-assisted task
-- Decide to keep, change or stop using AI for a task, citing the evidence
+- Set up a log of minutes and problems for one recurring task, with and without AI
+- Decide to keep, change or stop using AI for a task, citing average times and problem counts
 
 ### 16.1 `recall-instant-draft`
 
 A colleague says AI saves her a lot of time on client briefs because the draft appears almost instantly. What's the best response?
 
-- a) Agree, since the quick draft is clear evidence of the saving.
-- **✓ b) Suggest she measures the whole task, start to usable brief, both with and without AI.**
-- c) Tell her AI never really saves time once checking is included.
+- a) Agree: a draft in seconds instead of an hour is clear evidence of a saving.
+- **✓ b) Suggest she times the whole task, start to usable brief, with and without AI.**
+- c) Point out that checking AI output always takes longer than writing it yourself.
 
 **Answer:** b. **Explanation:** Feeling faster isn't the same as being faster. Measure the whole task, including prompting, checking and fixing, and compare it with doing it without AI.
 
@@ -1949,10 +1962,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 When timing a weekly report, Ivy accepts the AI version once it's "roughly right", but polishes the version she writes without AI until it's ready to send. What's wrong with her comparison?
 
-- a) Nothing, as long as she records the times accurately.
+- a) Nothing, as long as she records the minutes for each run accurately.
 - b) She should polish only the AI version, to give AI a fair chance.
-- c) She should stop timing and simply judge which version reads better.
-- **✓ d) The quality bar differs; both versions must be good enough to actually send.**
+- c) She should drop the timing and simply judge which version reads better.
+- **✓ d) The finish line differs; both versions must be ready to send.**
 
 **Answer:** d. **Explanation:** Keep the quality bar the same: time both versions until they're good enough to use. Otherwise the comparison favours whichever version stopped earlier.
 
@@ -1962,9 +1975,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Omar, an office administrator, has done his first few AI runs of a recurring task, and they took longer than doing it without AI. A colleague says that proves AI doesn't help. What's the best view?
 
-- a) The colleague is right; slower runs mean he should stop now.
-- **✓ b) Early runs are often slower while he learns the prompts; he should note that and judge mainly on the later runs.**
-- c) He should leave out every slow AI run so the results look fairer.
+- a) The colleague is right: slower runs show AI doesn't suit this task, so stop.
+- **✓ b) Early runs are slower while he learns; note that and judge on the later runs.**
+- c) He should drop every slow AI run from the log, so the comparison is fairer.
 
 **Answer:** b. **Explanation:** Expect the first few AI runs to be slower while you learn the prompts. Note it, and look at the later runs when you decide.
 
@@ -1975,8 +1988,8 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 Which of these should Tess, a support team lead, record as a problem in her measurement log?
 
 - **✓ a) Her manager asked her to rewrite a reply because the tone was wrong.**
-- b) She felt tired while doing the task that afternoon.
-- c) She used a different AI prompt than the day before.
+- b) She felt tired and rushed, so the task took longer than usual that afternoon.
+- c) She switched to a different AI prompt from the one she used the day before.
 
 **Answer:** a. **Explanation:** Problems are issues you or a reviewer find before or after the work goes out, such as a wrong fact, a missed point, the wrong tone or a request for changes.
 
@@ -2000,10 +2013,10 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Selma's log shows that AI clearly shortens a recurring task, and the AI versions have had no more problems than the versions without AI. What's the best decision?
 
-- a) Change the prompt anyway, since there's always room to improve.
-- **✓ b) Keep using AI for this task, and record the evidence behind the decision.**
-- c) Stop, because relying on AI for a task is risky in itself.
-- d) Keep measuring for several more months before deciding.
+- a) Change the prompt anyway, since even a working workflow can always be improved.
+- **✓ b) Keep using AI for it, and record the evidence behind the decision.**
+- c) Stop, because relying on AI for a recurring task is a risk in itself.
+- d) Keep measuring for several more months before deciding anything.
 
 **Answer:** b. **Explanation:** Keep when AI saves meaningful time and problems are no worse than without it, and write down the evidence.
 
@@ -2013,9 +2026,9 @@ Review: ☐ approve ☐ change ☐ remove · Notes:
 
 Which record of a keep, change or stop decision is most useful to look back on later?
 
-- a) "Decided to keep. AI works well for this."
-- b) A copy of the full log with no written decision.
-- **✓ c) The average time with and without AI, the problem counts each way, the decision and one sentence on why.**
+- a) "Kept AI for weekly replies. It saves time and the quality is fine."
+- b) A copy of the full two-week log, with every run, and no separate written decision.
+- **✓ c) Average minutes each way, problem counts, the decision and one sentence on why.**
 
 **Answer:** c. **Explanation:** Write the decision down with its evidence: average time each way, problem counts and a sentence on why.
 

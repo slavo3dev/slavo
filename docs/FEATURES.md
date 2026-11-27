@@ -167,7 +167,7 @@ A read-only catalog endpoint, `GET /api/learning/catalog`, returns the path, mod
   - optional time guidance, never a timer.
 
   A session completes when its activities are done.
-- **Lessons** at `/lessons/<id>`: 18 preview lessons, covering all of AI From Zero's 3-month path (Day 1 is `/lessons/ai-zero-day-1`) and AI for Marketing month one. Later marketing months are labelled outlines.
+- **Lessons** at `/lessons/<id>`: 18 preview lessons, covering all of AI From Zero's 3-month path (Day 1 is `/lessons/ai-zero-day-1`) and AI for Marketing month one. Later marketing months are labelled outlines. AI From Zero's lessons were audited in Phase 02C (version `2026-12-28.1`): each has measurable objectives, its own four explain prompts and role examples, and its questions are balanced so the right answer can't be picked out by length. All stay preview until the content owner approves them.
 - **PDF roadmap** (`POST /api/plans/roadmap`): milestones, weekly objectives, every scheduled session, projects and versions, marked as an unsaved preview.
 - For visitors everything is an unsaved preview. Details: [`slavo-3.0/14`](./slavo-3.0/14-phase-01c-implementation-report.md) and [`slavo-3.0/16`](./slavo-3.0/16-phase-01d-implementation-report.md).
 

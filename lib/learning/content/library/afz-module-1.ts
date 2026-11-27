@@ -12,8 +12,11 @@ const SHARED = {
   review: { offsetsDays: [2, 7, 21, 60] },
 };
 
-/** Lessons whose text or recall questions changed in the B6 content review (doc 22a, doc 21a) carry this version. */
-const B6_REVIEWED = "2026-12-27.2";
+/**
+ * Lessons changed in the Phase 02C content audit (answer balance, objectives, role examples, explain prompts) carry this version.
+ * It replaces the B6 review version "2026-12-27.2" (docs 21a, 22a) on every lesson of this module.
+ */
+const C02_REVIEWED = "2026-12-28.1";
 
 const REQUIRED_SAFETY = "This is a required safety topic. It stays in every plan, however well you answered the placement check.";
 
@@ -72,13 +75,16 @@ export const afzModule1: LessonContent[] = [
   // ── 1. What AI can and cannot do (Day 1) ───────────────────────────────
   {
     ...SHARED,
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     id: dayOne.id,
     title: "What AI can and cannot do",
     description: "What generative AI is good for, where it fails, and the human check that keeps you responsible for its output.",
     skillId: "ai.limits",
     order: 1,
-    objectives: dayOne.outcomes.map((outcome) => outcome.description),
+    objectives: [
+      "Decide whether an AI task is drafting help you can check yourself or a claim that needs an original source.",
+      "Choose the right check for an AI answer: compare it with your own material, verify it in an original source, or go to a qualified person.",
+    ],
     sections: [
       {
         id: "useful-assistance",
@@ -138,7 +144,7 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "summarize-your-notes",
             title: "Summarize your own notes, then check them",
-            instructions: "Use an AI assistant to turn a short set of your own non-sensitive notes into three bullets, then check each bullet against the notes.",
+            instructions: "Use an AI assistant to turn a short set of your own non-sensitive notes into three bullets, then check each bullet against the notes. Any role works: a marketer's campaign brainstorm, a finance analyst's notes from a planning meeting (without real figures), a freelancer's project to-do list, a remote worker's notes from a team call, a founder's list of product ideas, or a developer's notes on a bug they fixed.",
             steps: [
               "Pick a few lines of your own notes that contain no passwords, private work data or personal details about anyone.",
               "Ask: 'Summarize only these notes in three bullets. Do not add facts. Mark anything unclear as a question.'",
@@ -156,9 +162,15 @@ export const afzModule1: LessonContent[] = [
     ],
     flashcards: [
       { id: "fluent-not-true", prompt: "Does a fluent, confident AI answer show that it is true?", answer: "No. AI produces plausible text; fluency is not evidence. True claims need checking." },
-      { id: "what-ai-gets-wrong", prompt: "Name three ways AI output can go wrong.", answer: "It can invent citations, miss context, reproduce bias and make confident mistakes." },
+      { id: "what-ai-gets-wrong", prompt: "Name four ways AI output can go wrong.", answer: "It can invent citations, miss context, reproduce bias and make confident mistakes." },
       { id: "check-a-citation", prompt: "An AI answer cites a source for a surprising number. What do you do?", answer: "Open the original source and check the claim, its date and its context before using it." },
       { id: "urgent-help", prompt: "When should you skip the chatbot entirely?", answer: "For urgent medical, legal or safety decisions: seek qualified human or emergency help." },
+    ],
+    explain: [
+      { id: "what", prompt: "Which notes did you summarize, and what did the three bullets say?", minLength: 20 },
+      { id: "how", prompt: "How did you check each bullet against your notes, and what did you mark as matching, changed or added?", minLength: 20 },
+      { id: "problem", prompt: "What could have gone wrong if you had used the bullets without checking them?", minLength: 20 },
+      { id: "learned", prompt: "What did the check teach you about AI drafts, and what would you do differently next time?", minLength: 20 },
     ],
     reflection: { prompt: dayOne.reflectionPrompt, minLength: 40 },
     summary: [
@@ -177,13 +189,16 @@ export const afzModule1: LessonContent[] = [
   // ── 2. How generative AI produces answers ──────────────────────────────
   {
     ...SHARED,
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     id: "afz-how-ai-answers",
     title: "How generative AI produces answers",
     description: "Why a fluent AI answer can still be wrong, and how to tell whether a tool predicted, looked up or calculated its answer.",
     skillId: "ai.how-llms-work",
     order: 2,
-    objectives: ["Explain in plain words why a fluent AI answer can still be wrong, and tell when a tool is predicting text, looking something up or calculating."],
+    objectives: [
+      "Explain in plain words why a fluent AI answer can still be wrong.",
+      "Label an AI answer as predicted, looked up or calculated, and choose the check that fits it.",
+    ],
     sections: [
       {
         id: "predicts-next-words",
@@ -271,7 +286,7 @@ export const afzModule1: LessonContent[] = [
             id: "no-search-shown-check",
             question: "You ask an assistant for last month's price of a product. The answer shows no sources and no sign that a search ran. What is the most likely way it produced the number?",
             options: [
-              { id: "a", text: "It looked up the current price in a database while writing.", feedback: "A plain language model doesn't consult a database while it writes. Tools that search usually show that they did." },
+              { id: "a", text: "It looked up the current price in an online database while writing the answer.", feedback: "A plain language model doesn't consult a database while it writes. Tools that search usually show that they did." },
               { id: "b", text: "It calculated the price from the information you gave it.", feedback: "There was nothing to calculate from; you only asked for a price. A calculation also tends to be shown by the tool." },
               { id: "c", text: "It predicted a plausible number from patterns in its training data.", feedback: "Right. With no search shown, the number came from patterns, which may be outdated or invented." },
             ],
@@ -298,22 +313,22 @@ export const afzModule1: LessonContent[] = [
         title: "Sort the answers",
         minutes: 5,
         blocks: [
-          { type: "callout", id: "sort-safety", tone: "safety", text: "Don't include personal or work-confidential details in your six questions." },
+          { type: "callout", id: "sort-safety", tone: "safety", text: "Don't include personal or work-confidential details in your three questions." },
           {
             type: "exercise",
             id: "sort-the-answers-exercise",
             title: "Sort the answers",
-            instructions: "Ask an AI assistant you already use six questions: two creative requests, two factual questions and two calculations. For each answer, note how it was produced and how you would check it.",
+            instructions: "Ask an AI assistant you already use three questions from your own field: one creative request, one factual question and one calculation. For each answer, note how it was produced and how you would check it. For example, a marketer might ask for slogan ideas, a launch date of a public product and the cost per sign-up of an invented campaign; a finance analyst, a friendlier way to word a budget note, a public interest rate and an invented loan repayment; a freelancer, a remote worker or a founder can do the same with their own clients, team or business, using invented numbers.",
             steps: [
               "Write down each question and the tool's answer.",
               "Label each answer as predicted text, looked up (a search or file was used), or calculated (the tool ran a calculation).",
               "Write the check you would apply: your own judgment, an original source, or redoing the calculation.",
-              "Do the check for one factual answer and record whether it held up.",
+              "Do the check for the factual answer and record whether it held up.",
             ],
             criteria: [
-              "At least five of my six answers are labelled correctly.",
+              "Each of my three answers is labelled predicted, looked up or calculated, with the sign I used to decide.",
               "Each answer has a check that fits how it was produced.",
-              "I checked one factual answer in an original source and recorded the result.",
+              "I checked the factual answer in an original source and recorded the result.",
             ],
           },
         ],
@@ -325,6 +340,12 @@ export const afzModule1: LessonContent[] = [
       { id: "no-search-sign", prompt: "The tool shows no sources and no sign of a search. Where did the answer come from?", answer: "Assume it came from training patterns alone, which stop at a cut-off date." },
       { id: "three-ways", prompt: "What are the three ways a tool can produce an answer, and how do you check each?", answer: "Predicted text (your judgment or an original source), looked up (open the listed source), calculated (redo the calculation)." },
     ],
+    explain: [
+      { id: "what", prompt: "Which three questions did you ask, and how did you label each answer?", minLength: 20 },
+      { id: "how", prompt: "How did you tell whether an answer was predicted, looked up or calculated? What sign did you look for?", minLength: 20 },
+      { id: "problem", prompt: "What mistake does matching the check to how the answer was produced help you avoid?", minLength: 20 },
+      { id: "learned", prompt: "Did the factual answer hold up in the original source? What would you do differently next time?", minLength: 20 },
+    ],
     reflection: { prompt: "Think of an answer an AI tool gave you recently. Was it predicted, looked up or calculated, and how would you check it now?", minLength: 40 },
     summary: [
       "A language model predicts likely next words, so its answers are fluent whether or not they are true.",
@@ -333,22 +354,25 @@ export const afzModule1: LessonContent[] = [
     ],
     completion: [
       "You can explain next-word prediction in two sentences without jargon.",
-      "At least five of your six answers are labelled correctly.",
-      "You checked one factual answer in an original source and recorded the result.",
+      "Each of your three answers is labelled predicted, looked up or calculated, with a fitting check.",
+      "You checked the factual answer in an original source and recorded the result.",
     ],
-    safetyNote: "Don't include personal or work-confidential details in your six questions.",
+    safetyNote: "Don't include personal or work-confidential details in your three questions.",
   },
 
   // ── 3. Protect confidential information ────────────────────────────────
   {
     ...SHARED,
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     id: "afz-protect-confidential-information",
     title: "Protect confidential information",
     description: "Spot passwords, personal data and confidential work data before they reach an AI tool, and rewrite requests so they work without them.",
     skillId: "data.confidentiality",
     order: 3,
-    objectives: ["Recognize passwords, personal data and confidential work data before they reach an AI tool, and rewrite a request so it still works without them."],
+    objectives: [
+      "Identify passwords, personal data and confidential work data in a request before it reaches an AI tool.",
+      "Rewrite a request so it still gets the job done without the sensitive details.",
+    ],
     sections: [
       {
         id: "what-counts",
@@ -361,7 +385,7 @@ export const afzModule1: LessonContent[] = [
             id: "what-counts-text",
             heading: "What counts as sensitive",
             paragraphs: [
-              "Three kinds of information should not go into an AI tool unless your organization has approved that tool for it: secrets (passwords, access codes, API keys), personal data (anything that identifies a person, such as names with contact details, or health, financial or identity information about anyone), and confidential work data (unreleased plans, contracts, prices, customer lists, internal figures).",
+              "Three kinds of information should not go into an AI tool unless your organization has approved that tool for it: secrets (passwords, access codes, access keys for software), personal data (anything that identifies a person, such as names with contact details, or health, financial or identity information about anyone), and confidential work data (unreleased plans, contracts, prices, customer lists, internal figures).",
               "This applies to everything you give the tool: typed or pasted text, uploaded files, screenshots and recordings.",
               "Many tools may keep your conversations, and some use them to improve their models unless you turn that off. Even when a tool promises not to, a mistake on your side is hard to undo once data has been sent.",
             ],
@@ -472,7 +496,7 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "redact-first-three",
             title: "Redact five requests: the first three",
-            instructions: "Rewrite each request so it can be sent to a general AI assistant, keeping the useful part. The people, credentials and product in these requests are invented.",
+            instructions: "Rewrite each request so it can be sent to a general AI assistant, keeping the useful part. The people, credentials and product in these requests are invented. The same habit works in any role: a marketer swaps a client's campaign budget for a placeholder, a finance analyst uses invented figures, a freelancer calls a client \"a small retailer\", a remote worker leaves colleagues' names out of a meeting summary, a founder describes an unannounced product in general terms, and a developer replaces an access key in an error message.",
             steps: [
               "\"Summarize this performance review for Marko Petrovic: [full review text].\"",
               "\"My bank login is mpetro / Spring2024!, why won't it work?\"",
@@ -518,6 +542,12 @@ export const afzModule1: LessonContent[] = [
       { id: "already-shared-password", prompt: "You pasted a password into an AI tool by mistake. What now?", answer: "Change the password, and tell whoever your organization names for data mistakes. Deleting the chat doesn't undo sending it." },
       { id: "tool-settings", prompt: "Which data settings should you check before using a tool for work?", answer: "Whether chats are stored, for how long, and whether they are used for training." },
     ],
+    explain: [
+      { id: "what", prompt: "Which request did you rewrite, and what did you remove or replace?", minLength: 20 },
+      { id: "how", prompt: "How does your rewritten request still get the job done without the sensitive details?", minLength: 20 },
+      { id: "problem", prompt: "What risk does your rewrite remove, and who would it protect?", minLength: 20 },
+      { id: "learned", prompt: "What did you learn about your own tool's data settings, and what will you do differently before sending a request?", minLength: 20 },
+    ],
     reflection: { prompt: "Think of a request you have sent, or might send, to an AI tool at work. What would you remove or replace before sending it, and why?", minLength: 40 },
     summary: [
       "Secrets, personal data and confidential work data stay out of AI tools not approved for them.",
@@ -535,13 +565,16 @@ export const afzModule1: LessonContent[] = [
   // ── 4. Verify AI-generated claims ──────────────────────────────────────
   {
     ...SHARED,
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     id: "afz-verify-ai-claims",
     title: "Verify AI-generated claims",
     description: "Mark every factual claim in an AI draft, check it in an original source, and spot invented citations, numbers and quotes.",
     skillId: "ai.verify-claims",
     order: 4,
-    objectives: ["Check every factual claim in an AI draft against an original source before you use it, and spot invented citations, numbers and quotes."],
+    objectives: [
+      "Mark every factual claim in an AI draft, including the ordinary-looking ones.",
+      "Check each claim in an original source and decide whether it is confirmed, corrected or removed.",
+    ],
     sections: [
       {
         id: "find-the-claims",
@@ -644,11 +677,11 @@ export const afzModule1: LessonContent[] = [
             options: [
               { id: "a", text: "Keep it, since the rest of the paragraph checked out.", feedback: "Each claim stands on its own. Other claims being right doesn't make this number right." },
               { id: "b", text: "Round it to a softer figure so it's less likely to be wrong.", feedback: "A rounded unconfirmed number is still unconfirmed, and now it's also changed. Rounding doesn't add evidence." },
-              { id: "c", text: "Remove it, or clearly mark it as unverified.", feedback: "Right. A claim you can't confirm ends in the removed state: delete it or label it so no one mistakes it for a checked fact." },
+              { id: "c", text: "Remove it, or mark it as unverified if the draft stays internal.", feedback: "Right. A claim you can't confirm ends in the removed state: delete it, or, in a draft that stays internal, label it so no one mistakes it for a checked fact." },
               { id: "d", text: "Ask the AI where the number came from and use its answer as the source.", feedback: "The AI's explanation is more generated text. It may invent a source; only an original source counts." },
             ],
             answer: "c",
-            explanation: "Every claim ends confirmed, corrected or removed. When you can't confirm it, removing or clearly marking it is the only honest option.",
+            explanation: "Every claim ends confirmed, corrected or removed. When you can't confirm it, delete it; only a draft that stays internal may keep it, clearly marked as unverified.",
           },
         ],
       },
@@ -662,9 +695,9 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "get-and-mark-paragraph",
             title: "Get a paragraph and mark its claims",
-            instructions: "Ask an AI assistant for a short paragraph of facts about a topic you know well, then mark every claim in it.",
+            instructions: "Ask an AI assistant for a short paragraph of facts about a topic from your work that you can check in public sources, then mark every claim in it. For example: a marketer might pick a well-known advertising rule, a finance analyst how a public interest rate is set, a freelancer how invoicing works in their country, a remote worker official guidance on working from home, a founder the steps to register a small business, and an IT support worker what a common error message means.",
             steps: [
-              "Ask for a 100-word factual paragraph that includes at least one number and one source.",
+              "Ask for a factual paragraph of about 60 words that includes at least one number and one source.",
               "Underline every claim.",
             ],
             criteria: [
@@ -699,8 +732,14 @@ export const afzModule1: LessonContent[] = [
     flashcards: [
       { id: "what-is-a-claim", prompt: "What counts as a claim?", answer: "Any statement that could be true or false: a number, date, name, quote, cause or comparison." },
       { id: "original-source", prompt: "What is an original source?", answer: "Where the fact comes from, such as the statistics office for official figures or the published paper for a study's result." },
-      { id: "three-states", prompt: "What are the three states a checked claim can end in?", answer: "Confirmed (note where), corrected (fix the draft), or removed (delete or mark as unverified)." },
+      { id: "three-states", prompt: "What are the three states a checked claim can end in?", answer: "Confirmed (note where), corrected (fix the draft), or removed (delete it; only an internal draft may keep it marked as unverified)." },
       { id: "generated-citations", prompt: "How can an AI-generated citation mislead you?", answer: "It can be invented outright, or point to a real source that doesn't say what the draft claims." },
+    ],
+    explain: [
+      { id: "what", prompt: "Which paragraph did you check, and how many claims did you mark in it?", minLength: 20 },
+      { id: "how", prompt: "How did you check the claims? Name one original source you used and what you found in it.", minLength: 20 },
+      { id: "problem", prompt: "Which claim was corrected or removed, and what could have happened if you had used it unchecked?", minLength: 20 },
+      { id: "learned", prompt: "Which kind of claim was hardest to check, and what will you do differently next time?", minLength: 20 },
     ],
     reflection: { prompt: "Which kind of claim are you most likely to let through without checking, and what will you do differently next time?", minLength: 40 },
     summary: [
@@ -719,13 +758,16 @@ export const afzModule1: LessonContent[] = [
   // ── 5. Keep a person responsible ───────────────────────────────────────
   {
     ...SHARED,
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     id: "afz-keep-a-person-responsible",
     title: "Keep a person responsible for AI-assisted decisions",
     description: "Decide when AI may draft, when a person must review, and when AI shouldn't be used, and name who signs off.",
     skillId: "ai.human-oversight",
     order: 5,
-    objectives: ["Decide when AI may draft, when a person must review, and when AI shouldn't be used, and name who signs off."],
+    objectives: [
+      "Place a task at the right level of AI use: draft freely, draft and review, or don't use AI to decide.",
+      "Name who reviews or decides for each task, and what they check against.",
+    ],
     sections: [
       {
         id: "three-levels",
@@ -815,7 +857,7 @@ export const afzModule1: LessonContent[] = [
             question: "A colleague reviews your AI-drafted client report. Which review counts as real?",
             options: [
               { id: "a", text: "They read it through once and fix the typos and awkward sentences they notice.", feedback: "Skimming for typos doesn't check whether the content is right. A real review checks against something." },
-              { id: "b", text: "They check its figures against the sources and its content against the client's brief.", feedback: "Right. Checking against the sources and the brief is what makes a review real." },
+              { id: "b", text: "They check its figures against the sources and its content against the brief.", feedback: "Right. Checking against the sources and the brief is what makes a review real." },
               { id: "c", text: "They paste it back into the AI tool and ask it to list any mistakes it finds.", feedback: "That moves the check back to the tool. Responsibility stays with people, who need to check the work themselves." },
             ],
             answer: "b",
@@ -869,7 +911,7 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "place-last-four",
             title: "Place eight tasks: the last four, then your own",
-            instructions: "Place the remaining tasks the same way, then add one review step to a real task of your own.",
+            instructions: "Place the remaining tasks the same way, then add one review step to a real task of your own. Your own task can come from any role: a marketer's campaign email, a finance analyst's month-end commentary, a freelancer's client proposal, a remote worker's weekly status update, a founder's update to investors, or a support engineer's reply to a ticket.",
             steps: [
               "Translate a public product description.",
               "Answer an employee's question about their medical leave rights.",
@@ -883,6 +925,12 @@ export const afzModule1: LessonContent[] = [
               "I've added one review step to a real task of my own.",
             ],
           },
+          {
+            type: "callout",
+            id: "placement-answers",
+            tone: "tip",
+            text: "Compare your placements. Brainstorming titles: draft freely. The customer reply, the translation and the sales report: draft and review by a named person who knows the facts. The contract summary: draft and review by someone who knows the contract, in a tool approved for it. Interview decisions, the supplier payment and the medical leave question: don't use AI to decide. A person with the authority decides, and the medical leave question is answered by HR or a qualified adviser, because it affects the employee's rights and money and involves their health information.",
+          },
         ],
       },
     ],
@@ -891,6 +939,12 @@ export const afzModule1: LessonContent[] = [
       { id: "dont-use-ai-to-decide", prompt: "Which decisions should AI never make?", answer: "Anything that significantly affects a person's health, money, legal position, job or safety." },
       { id: "real-review-card", prompt: "What makes a review real?", answer: "The reviewer checks against something, such as the sources, the brief or a checklist, before the work leaves your hands." },
       { id: "responsibility-card", prompt: "Who is responsible when AI-assisted work is wrong?", answer: "The person who used it. Responsibility doesn't move to the tool." },
+    ],
+    explain: [
+      { id: "what", prompt: "Which real task did you add a review step to, and at which level of use did you place it?", minLength: 20 },
+      { id: "how", prompt: "How does the review work: who does it, when, and what do they check against?", minLength: 20 },
+      { id: "problem", prompt: "What mistake or harm would your review step catch before the work leaves your hands?", minLength: 20 },
+      { id: "learned", prompt: "Which of the eight placements was hardest to decide, and what would you do differently next time?", minLength: 20 },
     ],
     reflection: { prompt: "Pick one piece of work you do with AI help. Which level of use is it, who reviews it, and what do they check against?", minLength: 40 },
     summary: [
@@ -909,13 +963,16 @@ export const afzModule1: LessonContent[] = [
   // ── 6. Structure a clear prompt ────────────────────────────────────────
   {
     ...SHARED,
-    version: B6_REVIEWED,
+    version: C02_REVIEWED,
     id: "afz-structure-a-prompt",
     title: "Structure a clear prompt",
     description: "Write prompts with a goal, context, constraints and an output format, and turn vague requests into structured ones.",
     skillId: "ai.prompt-structure",
     order: 6,
-    objectives: ["Write a prompt with a goal, context, constraints and an output format, and turn a vague request into a structured one."],
+    objectives: [
+      "Write a prompt with a goal, context, constraints and an output format.",
+      "Rewrite a vague request as a structured prompt and compare the two results.",
+    ],
     sections: [
       {
         id: "four-parts",
@@ -997,23 +1054,23 @@ export const afzModule1: LessonContent[] = [
           {
             type: "knowledge_check",
             id: "missing-part-check",
-            question: "Which of the four parts is missing from: \"Write a 100-word, friendly reply to a customer complaint, as three bullet points\"?",
+            question: "Which of these parts is missing from: \"Write a 100-word, friendly reply to a customer complaint, as three bullet points\"?",
             options: [
               { id: "a", text: "Constraints", feedback: "Constraints are there: 100 words and a friendly tone." },
               { id: "b", text: "Format", feedback: "The format is there: three bullet points." },
-              { id: "c", text: "Context, and arguably the goal", feedback: "Right. The assistant doesn't know what the complaint was, who the customer is, or what outcome you want." },
+              { id: "c", text: "Context", feedback: "Right. The assistant doesn't know what the complaint was or who the customer is." },
             ],
             answer: "c",
-            explanation: "Length, tone and layout are given, but nothing about the situation or the outcome you want. Without context, the model fills the gap with a generic reply.",
+            explanation: "Length, tone and layout are given, but nothing about the situation, and only a thin goal. Without context, the model fills the gap with a generic reply.",
           },
           {
             type: "knowledge_check",
             id: "why-structure-check",
             question: "Why does a structured prompt usually give a better answer than a vague one?",
             options: [
-              { id: "a", text: "Each part removes a guess the model would otherwise fill with generic text.", feedback: "Right. The model fills gaps with the most generic likely text; your goal, context, constraints and format close those gaps." },
+              { id: "a", text: "Each part removes a guess the model would fill with generic text.", feedback: "Right. The model fills gaps with the most generic likely text; your goal, context, constraints and format close those gaps." },
               { id: "b", text: "Models respond to special keywords that unlock better answers.", feedback: "No special phrases are needed. What helps is the information a capable colleague would ask you for." },
-              { id: "c", text: "Longer prompts always make the model work harder.", feedback: "Length alone doesn't help. A long prompt that leaves out the context still makes the model guess." },
+              { id: "c", text: "Longer prompts always make the model work harder on the answer.", feedback: "Length alone doesn't help. A long prompt that leaves out the context still makes the model guess." },
             ],
             answer: "a",
             explanation: "The four parts work because they supply what the model can't know. Without them, it produces the most likely generic answer.",
@@ -1042,7 +1099,7 @@ export const afzModule1: LessonContent[] = [
             type: "exercise",
             id: "rewrite-first-two",
             title: "Rewrite three requests: the first two",
-            instructions: "Rewrite each vague request with all four parts, run both versions in an assistant, and compare.",
+            instructions: "Rewrite each vague request with all four parts, run both versions in an assistant, and compare. If a request doesn't fit your work, swap it for one of your own and use invented details, for example a marketer's campaign brief, a finance team's budget summary, a freelancer's proposal to a new client, a remote team's meeting agenda, a founder's one-page pitch, or a developer's bug report.",
             steps: [
               "\"Help me with a presentation.\"",
               "\"Write a post for a professional networking site about my job.\"",
@@ -1082,6 +1139,12 @@ export const afzModule1: LessonContent[] = [
       { id: "context-card", prompt: "What belongs in the context part?", answer: "What the assistant can't know: who the audience is, what happened before, what matters to them." },
       { id: "vague-prompt-card", prompt: "What does a model do with the gaps in a vague prompt?", answer: "It fills them with the most generic likely text." },
       { id: "dont-invent-card", prompt: "Which constraint reduces invented details?", answer: "\"Use only the information I've given. If something is missing, ask me or mark it as a question.\"" },
+    ],
+    explain: [
+      { id: "what", prompt: "Which vague request did you rewrite, and what did your structured prompt say?", minLength: 20 },
+      { id: "how", prompt: "How did each part of your prompt (goal, context, constraints, format) change the answer?", minLength: 20 },
+      { id: "problem", prompt: "What was wrong with the answer to the vague version, and how did the structured prompt fix it?", minLength: 20 },
+      { id: "learned", prompt: "Which part made the biggest difference, and what will you add to your prompts from now on?", minLength: 20 },
     ],
     reflection: { prompt: "Think of a request you often give an AI assistant. Which of the four parts does it usually lack, and what would you add?", minLength: 40 },
     summary: [

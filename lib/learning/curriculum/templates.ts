@@ -7,7 +7,7 @@ import type { CurriculumTemplate, ProjectTemplate, TemplateMonth } from "./types
  * leadership), not repetition. AI From Zero offers 3 months only until
  * longer content exists.
  */
-export const TEMPLATES_VERSION = "templates.2026-12-21.1";
+export const TEMPLATES_VERSION = "templates.2026-12-28.1";
 
 const core = (...ids: string[]) => ids.map((id) => ({ id, priority: "core" as const }));
 const elective = (...ids: string[]) => ids.map((id) => ({ id, priority: "elective" as const }));
@@ -16,31 +16,47 @@ const elective = (...ids: string[]) => ids.map((id) => ({ id, priority: "electiv
 const safeUseChecklist: ProjectTemplate = {
   id: "afz.project.safe-use-checklist",
   title: "Safe-use checklist",
-  brief: "A one-page checklist you run before using any AI output at work: what never goes in, what gets verified, and who reviews.",
-  requirements: ["Five or more checklist items covering confidential data, verification and review", "Tried on two real, non-sensitive tasks", "A note of anything the checklist missed"],
+  brief: "A one-page checklist you run before you use AI at work: what never goes into an AI tool, what you verify and how, and who reviews the result before anyone relies on it.",
+  requirements: [
+    "Six or more yes-or-no items: at least two on data that never goes in, two on verifying claims, and two on review and sign-off",
+    "Every item is a check you can answer in under a minute, not a general value such as \"be careful\"",
+    "Used on two real tasks that need no confidential data, noting for each the task and any item you answered \"no\"",
+    "One change made to the checklist because of what the two tasks showed",
+  ],
   skills: ["data.confidentiality", "ai.verify-claims", "ai.human-oversight"],
   minutes: 30,
-  completion: ["Checklist covers data, verification and review", "Used on two tasks with notes"],
+  completion: ["Six or more yes-or-no items covering data, verification and review", "Used on two non-sensitive tasks, with a note for each", "At least one change made from what the tasks showed"],
 };
 
 const verifiedSummary: ProjectTemplate = {
   id: "afz.project.verified-summary",
   title: "Verified summary",
   brief: "An AI-assisted summary of your own notes or a public report, with every point checked against the original.",
-  requirements: ["A summary of 5–8 points", "Each point traced to the source", "A log of anything the AI added or changed"],
+  requirements: [
+    "A source you may use with AI: your own notes or a public report, with no confidential or personal data",
+    "A summary of 5–8 points, improved with at least one prompt change",
+    "Each point marked with where it comes from in the source, such as a page, section or heading",
+    "A change log of every point the AI added, changed or overstated, and whether you removed or corrected it",
+  ],
   skills: ["ai.summarize-faithfully", "ai.iterate"],
   minutes: 30,
-  completion: ["Every point traced to the source", "Added or changed points removed and logged"],
+  completion: ["Every point traced to a place in the source", "Every added or changed point removed or corrected, and logged", "No confidential or personal data used"],
 };
 
 const afzCapstone: ProjectTemplate = {
   id: "afz.capstone.personal-ai-policy",
   title: "Capstone: your personal AI use policy and workflow",
-  brief: "A one-page policy for how you use AI, tested on a real workflow from your week, with time and quality notes.",
-  requirements: ["One-page policy: allowed tasks, forbidden data, verification, review and disclosure", "One workflow redesigned with AI and run three times", "Time and quality notes for each run", "A keep, change or stop decision"],
+  brief: "A reusable AI-assisted workflow for one recurring task linked to your goal, run three times under a one-page personal AI policy, with a decision based on your notes.",
+  requirements: [
+    "A one-page policy with at least one concrete rule for each of five areas: tasks you use AI for, data that never goes in, how you verify, who reviews, and when you disclose",
+    "A written workflow for one recurring task linked to a goal you chose: when it starts, what goes in (with confidential details removed or an approved tool named), a reusable prompt with placeholders, the human checks and the finished output",
+    "Three runs on real material you may use or on invented material, each with the date, total minutes including checking and fixing, and any problem found (runs already in your two-week value log count if they used this workflow)",
+    "Your usual time for the task without AI, for comparison",
+    "A keep, change or stop decision that cites the three runs; if change, the specific change",
+  ],
   skills: ["ai.personal-policy", "ai.everyday-tasks", "data.confidentiality", "ai.verify-claims", "ai.human-oversight"],
   minutes: 90,
-  completion: ["Policy covers all five areas", "Workflow run three times with notes", "Decision supported by the notes"],
+  completion: ["Policy has a concrete rule for each of the five areas", "Workflow written so someone else could follow it, prompt and checks included", "Three runs logged with minutes and problems, with no personal data about colleagues or customers", "Decision cites the run notes and names the next step"],
 };
 
 /**
@@ -177,7 +193,7 @@ const mktSafeMonth: TemplateMonth = {
 export const templates: CurriculumTemplate[] = [
   {
     id: "ai-from-zero.3m",
-    version: "ai-from-zero.3m.tpl.2",
+    version: "ai-from-zero.3m.tpl.3",
     trackId: "ai-from-zero",
     durationMonths: 3,
     title: "AI From Zero: 3-month foundation",
@@ -188,14 +204,23 @@ export const templates: CurriculumTemplate[] = [
         objective: "Explain what AI can and can't do, keep sensitive data out, verify claims and keep a person responsible.",
         skills: core("ai.limits", "ai.how-llms-work", "data.confidentiality", "ai.verify-claims", "ai.human-oversight", "ai.prompt-structure"),
         project: safeUseChecklist,
-        completion: ["Safe-use checklist written and tried on two tasks", "Completion criteria met for every month-one lesson"],
+        completion: [
+          "Safe-use checklist written, used on two non-sensitive tasks and improved once",
+          "Every month-one lesson finished, including its practical exercise",
+          "Checklist names the data that never goes into an AI tool in my work, and who reviews AI-assisted work before it's used",
+        ],
       },
       {
         milestone: "Get useful results",
         objective: "Get reliable drafts and summaries from AI on everyday tasks, with context, iteration and a bias check.",
         skills: [...core("ai.context-and-examples", "ai.iterate", "ai.summarize-faithfully", "ai.everyday-tasks", "ai.bias-fairness"), ...elective("ai.choose-tools")],
         project: verifiedSummary,
-        completion: ["Verified summary with a change log", "Three everyday tasks done with AI and a human check"],
+        completion: [
+          "Verified summary delivered, every point traced to the source, with a change log",
+          "Three everyday tasks done with AI, each with a human check and its total time noted",
+          "One prompt improved by changing one thing at a time, before and after kept",
+          "One AI output checked for one-sided or stereotyped wording, and fixed if needed",
+        ],
       },
       {
         milestone: "Make AI part of your work",
@@ -203,7 +228,11 @@ export const templates: CurriculumTemplate[] = [
         skills: [...core("ai.disclosure", "ai.personal-policy"), ...elective("ai.research-with-sources", "ai.measure-value")],
         project: valueLog,
         capstone: afzCapstone,
-        completion: ["Capstone policy and workflow delivered", "Keep, change or stop decision recorded"],
+        completion: [
+          "A short disclosure written for one piece of AI-assisted work, or a note of why none is needed",
+          "Capstone delivered: policy, written workflow and three logged runs",
+          "Keep, change or stop decision recorded, citing the run notes",
+        ],
       },
     ],
     outcomeSkills: {

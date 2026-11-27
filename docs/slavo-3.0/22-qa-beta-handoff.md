@@ -4,6 +4,8 @@ For the QA testers and the owner. Handoff and feature freeze: **3 Jan 2027**. QA
 
 What's under test: AI From Zero with saved progress. The learner saves a plan, takes daily sessions, submits practical evidence, answers recall and mastery questions, and resumes after missed days with an adaptive schedule. Lessons whose question pool runs out go to a mentor review. B7 adds the **AI Learning Mentor overlay**: an "Ask AI Mentor" button on the workspace pages that opens a chat beside the lesson. Build details are in [report 21](./21-phase-02b2-part-b-implementation-report.md).
 
+**Content update, 28 Dec (Phase 02C, [report 23](./23-phase-02c-content-readiness-report.md)).** All 16 AI From Zero lessons moved to version `2026-12-28.1`. Many recall and practice questions are reworded so the right option no longer stands out by length; each lesson has new explain prompts and role examples, and the milestone and capstone criteria are new. Question ids and correct answers are unchanged, so the scenarios below are unaffected. Plans saved before the update keep their old milestone wording, and a session issued before it shows "this lesson was updated" in place of detailed feedback after an answer; both are expected. Please read a few reworded lessons at 390 px and 1440 px and report wording that is unclear or has two defensible answers as **major**.
+
 ## 1. Scope
 
 **In scope:**
@@ -94,7 +96,7 @@ Synthetic accounts on the local stack:
 
 ## 6. Known limitations (not bugs)
 
-1. **All lessons are `preview`.** The content owner hasn't marked any lesson reviewed, so nothing hard-gates; dependants are "Recommended after…". Safety topics are always in the plan.
+1. **All lessons are `preview`** (Phase 02C recommends the owner approve the three safety lessons first; [23](./23-phase-02c-content-readiness-report.md)). The content owner hasn't marked any lesson reviewed, so nothing hard-gates; dependants are "Recommended after…". Safety topics are always in the plan.
 2. **The projected finish assumes** a session on every study day and that each check passes. For 24-minute Mon/Wed/Fri plans it lands after the roadmap's end even with no missed days, because the roadmap doesn't count check and explanation minutes.
 3. **Resume lasts 14 days.** After that a new session starts; earlier answers still count.
 4. **No notifications** for mentors or learners. Mentors check `/app/mentor`. Adding a mentor is a database step for the owner.

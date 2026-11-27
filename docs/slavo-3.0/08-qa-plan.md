@@ -222,6 +222,8 @@ Manual, per release that touches UI:
 - [ ] Uses synthetic data only; no real people's or companies' confidential data.
 - [ ] AI and automation content includes verification and human approval where actions are external or irreversible.
 - [ ] Assessment items: one defensible correct answer (or a documented partial-credit key) and feedback that teaches.
+- [ ] The right option doesn't stand out: at most 10% longer than the longest wrong option, and not the longest (or shortest) in more than 4 of a lesson's 9 recall questions (enforced for AI From Zero by `tests/unit/content.test.ts`, Phase 02C).
+- [ ] Exercises end in a deliverable, offer role examples for technical and non-technical work, and have their own four explain prompts.
 - [ ] Non-coding content contains no code, unless it's marked optional and gated.
 - [ ] Resources verified by a named curator, with date and re-check date; link works; cost labeled.
 - [ ] Reading level suits the audience; jargon explained on first use.

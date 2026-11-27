@@ -37,7 +37,7 @@ The curriculum engine turns a **learner profile** and an **assessment placement*
 | Profession-specific projects | Project templates matching profession + track |
 | Assessments | Milestone checks reusing the assessment engine's item bank |
 | Daily reflection | A recurring task on every learning day |
-| Final capstone project | The track's capstone template, profession variant |
+| Final capstone project | The track's capstone template, profession variant. AI From Zero (template `tpl.3`, Phase 02C): a reusable AI-assisted workflow for one recurring task linked to the learner's goal, run three times under a one-page personal AI policy, with a keep, change or stop decision; acceptance criteria in [23a §6](./content-review/23a-educational-content-review.md#6-milestone-and-capstone-acceptance-criteria) |
 | Downloadable PDF roadmap | Rendered from the plan version (§10) |
 
 ## 2. Building blocks (catalog)

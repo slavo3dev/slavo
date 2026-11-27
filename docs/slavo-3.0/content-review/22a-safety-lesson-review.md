@@ -1,5 +1,7 @@
 # 22a. AI From Zero safety lessons: content review (B6)
 
+> **Superseded in part by [23a](23a-educational-content-review.md) (Phase 02C, 28 Dec).** The lessons are now version 2026-12-28.1; the answer-length figures below are out of date, and the four open questions are answered or carried forward in 23a §7.
+
 > **Private: quotes answer options.** For the content owner and reviewers only. Don't share it with learners. The full answer keys are in [21a](21a-recall-question-review.md).
 
 This review covers the three required safety lessons of AI From Zero, module 1. Each stays in every plan, whatever the placement result.

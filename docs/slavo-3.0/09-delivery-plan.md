@@ -147,6 +147,10 @@ Dates (owner, 26 Dec):
 | 4–6 Jan | Independent QA and bug fixes ([21 §9](./21-phase-02b2-part-b-implementation-report.md#9-owner-actions)) |
 | 7 Jan | Conditional production launch: 0700, deploy and persistence, each with owner approval |
 
+### Phase 02C — Educational content and launch readiness ✅ (in review, 28 Dec)
+
+Content audit of AI From Zero: assessments rebalanced so answers can't be guessed by length, measurable objectives, lesson-specific explain prompts, role examples, milestone and capstone acceptance criteria, content-upgrade rehearsal (local). All lessons stay `preview` pending owner approval ([23](./23-phase-02c-content-readiness-report.md), private [23a](./content-review/23a-educational-content-review.md)).
+
 ### Phase 02B.3 — After launch (approved scope)
 
 Attachments, human evidence reviews, test-out, catch-up sessions, profession-specific goal hints, the `learning_events` view, the methodology for AI for Marketing. Then gamification design (goal-based XP and milestone achievements).

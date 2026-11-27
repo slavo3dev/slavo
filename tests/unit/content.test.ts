@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tracks } from "lib/learning/catalog/tracks";
 import { getSkill } from "lib/learning/curriculum/skills";
 import { getTemplate } from "lib/learning/curriculum/templates";
-import { checkAnswer, evidenceKindsFor, explainPromptsFor, findCheck, findRecallCheck, RECALL_FOR_REVIEWED, statesStatistic, toPublicLesson, validateLesson, type LessonContent } from "lib/learning/content/model";
+import { checkAnswer, evidenceKindsFor, explainPromptsFor, findCheck, findRecallCheck, RECALL_FOR_REVIEWED, statesStatistic, toPublicLesson, validateLesson, type KnowledgeCheckBlock, type LessonContent } from "lib/learning/content/model";
 import { lessonContentForSkill, lessonLibrary } from "lib/learning/content/lessons";
 
 const context = { skill: getSkill, trackIds: tracks.map((track) => track.id) };
@@ -157,6 +157,30 @@ describe("recall pools and practical work (Phase 02B.2 Part B, B2)", () => {
     for (const lesson of afz) {
       const answers = new Set((lesson.recall ?? []).map((check) => check.answer));
       expect(answers.size, lesson.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("doesn't give the right answer away by its length (Phase 02C)", () => {
+    const length = (check: KnowledgeCheckBlock, right: boolean) => check.options.filter((option) => (option.id === check.answer) === right).map((option) => option.text.length);
+    for (const lesson of afz) {
+      const practice = lesson.sections.flatMap((section) => section.blocks).filter((block): block is KnowledgeCheckBlock => block.type === "knowledge_check");
+      for (const check of [...practice, ...(lesson.recall ?? [])]) {
+        // The right option is at most 10% longer than the longest wrong one.
+        expect(length(check, true)[0], `${lesson.id} ${check.id}`).toBeLessThanOrEqual(Math.max(...length(check, false)) * 1.1);
+      }
+      // …and it's the longest option in at most four of the nine recall questions.
+      const longest = (lesson.recall ?? []).filter((check) => length(check, true)[0] > Math.max(...length(check, false))).length;
+      expect(longest, lesson.id).toBeLessThanOrEqual(4);
+      // Nor does the opposite habit work: it's the shortest in at most four of the nine.
+      const shortest = (lesson.recall ?? []).filter((check) => length(check, true)[0] < Math.min(...length(check, false))).length;
+      expect(shortest, lesson.id).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("gives every AI From Zero lesson its own four explain prompts, tied to its practical work (Phase 02C)", () => {
+    for (const lesson of afz) {
+      expect(lesson.explain?.map((prompt) => prompt.id), lesson.id).toEqual(["what", "how", "problem", "learned"]);
+      for (const prompt of lesson.explain ?? []) expect(prompt.minLength, `${lesson.id} ${prompt.id}`).toBe(20);
     }
   });
 

@@ -140,7 +140,7 @@ Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment
 | Engine scheduling behaviour | `ENGINE_VERSION` (`lib/learning/curriculum/engine.ts`; currently `engine.2026-12-21.2`) |
 | A template | its `version` (`templates.ts`) |
 | The skill graph (minutes, prerequisites, resources) | `SKILL_GRAPH_VERSION` |
-| A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` (currently `lessons.2026-12-27.2`) |
+| A lesson's text or checks | that lesson's `version`, and `LESSONS_VERSION` (currently `lessons.2026-12-28.1`) |
 | Session assembly | `ASSEMBLY_VERSION` (currently `assembly.2026-12-27.1`) |
 | Saved-session composition, mastery or review-ladder rules | `PROGRESSION_VERSION` (`lib/learning/progression/compose.ts`; currently `progression.2026-12-28.1`). Catch-up, resume and the projected schedule (`progression/schedule.ts`) are pure and simulate `composeDay`; they never change completed history |
 | A lesson's recall questions | that lesson's `version` and `LESSONS_VERSION`; regenerate the private review document with `node_modules/.bin/jiti scripts/content/recall-review.ts` |
@@ -151,6 +151,9 @@ Every plan records `{ engine, template, skillGraph, lessons, catalog, assessment
 
 - A lesson's learn and practice section minutes must equal its skill's `minutes.learn` and `minutes.practice`; `validateLesson` enforces this.
 - Every new or changed lesson is `status: "preview"` until the content owner reviews it.
+- Assessment balance (Phase 02C, [23a](docs/slavo-3.0/content-review/23a-educational-content-review.md)): in AI From Zero, a question's right option is never more than 10% longer than its longest wrong option, and in each lesson it is the longest, or the shortest, in at most 4 of the 9 recall questions. Shorten the right option and make wrong options specific, believable mistakes; `tests/unit/content.test.ts` enforces it. Never change a question's id or answer letter to rebalance it: "seen before" is matched by id, and stored answer keys by lesson version.
+- Every AI From Zero lesson has its own four `explain` prompts (what, how, problem, learned; `minLength: 20`), tied to its exercise.
+- Milestone, project and capstone wording may change with a template `version` bump, but never their ids, minutes or skills: those feed the pinned legacy schedules. Saved plans keep the wording they were saved with.
 - Legacy minutes-per-day plans (Phases 01B–01C) must keep their exact schedules. `tests/unit/fixtures/legacy-plan-fingerprints.json` pins them. Don't regenerate the fixture to make a test pass.
 - When persistence arrives, regenerating a plan must keep completed learning history unchanged ([15 §6](docs/slavo-3.0/15-mobile-and-microlearning-architecture.md)).
 
