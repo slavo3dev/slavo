@@ -147,7 +147,6 @@ export function FounderIntroduction() {
         <div className="mt-4 max-w-2xl md:mt-0">
           <h2 id="founder-heading" className="text-3xl text-[#102a43] sm:text-4xl">For a world that keeps changing.</h2>
           <p className="mt-4 leading-7 text-[#526a83]">Slavo.io is built around a simple belief: people grow by learning together, practicing with purpose, and making useful things. We’re shaping the platform one thoughtful learning experience at a time.</p>
-          <p className="mt-3 text-sm text-[#526a83]">Slavo.io is part of Prototype.NEXT. LearningWar and AriClear remain separate products.</p>
         </div>
       </div>
     </section>

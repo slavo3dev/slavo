@@ -146,6 +146,16 @@ export const MainNavigation: FC<NavigationProps> = ({
 
             <li
               className={
+                router.pathname === "/about"
+                  ? "bg-blue-50"
+                  : "hover:text-blue-500 hover:bg-blue-50"
+              }
+            >
+              <Link href="/about">About</Link>
+            </li>
+
+            <li
+              className={
                 router.pathname === "/contact"
                   ? "bg-blue-50"
                   : "hover:text-blue-500 hover:bg-blue-50"
