@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { Configuration, OpenAIApi } from "openai";
+import OpenAI from "openai";
 
 type Persona = "mica" | "ari" | "mimi";
 
@@ -50,11 +50,9 @@ export default async function handler(
   res: NextApiResponse<Data>,
 ) {
   try {
-    const config = new Configuration({
+    const openAi = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
     });
-
-    const openAi = new OpenAIApi(config);
 
     const questionInput =
       typeof req.body?.questionInput === "string"
@@ -70,7 +68,7 @@ export default async function handler(
 
     const system = getSystemPrompt(persona);
 
-    const response: any = await openAi.createChatCompletion({
+    const response: any = await openAi.chat.completions.create({
       model: "gpt-3.5-turbo",
       temperature: 0.2,
       messages: [
@@ -90,7 +88,7 @@ export default async function handler(
       ],
     });
 
-    const answer = response?.data?.choices?.[0]?.message?.content;
+    const answer = response?.choices?.[0]?.message?.content;
     return res
       .status(200)
       .json({
