@@ -1,4 +1,5 @@
 import axios from "axios";
+import { authHeaders } from "lib/auth/client";
 import { useMemo, useState, FC } from "react";
 import { Loader } from "../ui/Loader";
 import ReactMarkdown from "react-markdown";
@@ -35,7 +36,7 @@ export const OpenAI: FC = () => {
       case "mica":
         return "Mica — Senior Lead Software Engineer (Technical)";
       case "ari":
-        return "Ari — Self-Help Coach / Psychologist (Habits + Mindset)";
+        return "AI Mentor — AI learning and career";
       case "mimi":
         return "Mimi — Career Coach (Tech Career)";
       default:
@@ -54,10 +55,11 @@ export const OpenAI: FC = () => {
     setIsLoading(true);
 
     try {
-      const res = await axios.post("/api/answerByAi", {
-        questionInput,
-        persona,
-      });
+      const res = await axios.post(
+        "/api/answerByAi",
+        { questionInput, persona },
+        { headers: await authHeaders() },
+      );
       const answer = res?.data?.answer;
       setAiRes(
         typeof answer === "string"
@@ -66,7 +68,11 @@ export const OpenAI: FC = () => {
       );
     } catch (error) {
       setErrMsg(
-        "We're sorry — we're having trouble retrieving an answer right now.\nPlease try again in a moment.",
+        axios.isAxiosError(error) && error.response?.status === 401
+          ? "Please log in to ask the AI Mentor."
+          : axios.isAxiosError(error) && error.response?.status === 429
+          ? "You've asked a lot of questions in a short time. Please wait a little and try again."
+          : "We're sorry — we're having trouble retrieving an answer right now.\nPlease try again in a moment.",
       );
     } finally {
       setIsLoading(false);
@@ -74,11 +80,11 @@ export const OpenAI: FC = () => {
   };
 
   const responseUI = errMsg ? (
-    <div className="text-gray-700 text-base p-6 whitespace-pre-line">
+    <div className="text-secondary text-base p-6 whitespace-pre-line">
       {errMsg}
     </div>
   ) : (
-    <div className="text-gray-700 text-base p-6">
+    <div className="text-secondary text-base p-6">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         // ✅ IMPORTANT: only pass if valid
@@ -98,20 +104,20 @@ export const OpenAI: FC = () => {
       <div className="bg-white shadow-inner rounded px-6 pt-6 pb-6 w-full lg:max-w-full">
         <div className="mb-5 flex flex-col gap-4">
           <div>
-            <h2 className="text-3xl font-bold text-gray-900">
-              Ari Mentor
-            </h2>
-            <p className="text-gray-600 mt-1">
-              Choose a mode and ask anything about engineering,
-              habits, or your career.
+            <h1 className="text-3xl font-bold text-primary">
+              AI Mentor
+            </h1>
+            <p className="text-secondary mt-1">
+              Choose a mode and ask about engineering, learning AI,
+              or your career.
             </p>
           </div>
 
           <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-            <label className="text-sm font-semibold text-gray-700">
+            <label className="text-sm font-semibold text-secondary">
               Mode
               <select
-                className="mt-2 block bg-white border-2 border-blue-500 text-gray-700 py-2 px-3 rounded-lg leading-tight focus:outline-none focus:border-blue-700 w-full md:w-[420px]"
+                className="mt-2 block bg-white border-2 border-primary text-secondary py-2 px-3 rounded-lg leading-tight focus:outline-none focus:border-primary w-full md:w-[420px]"
                 value={persona}
                 onChange={(e) =>
                   setPersona(e.target.value as Persona)
@@ -121,7 +127,7 @@ export const OpenAI: FC = () => {
                   Mica — Senior Lead Engineer (Technical)
                 </option>
                 <option value="ari">
-                  Ari — Self-Help Coach (Habits/Mindset)
+                  AI Mentor — AI Learning and Career
                 </option>
                 <option value="mimi">
                   Mimi — Career Coach (Tech Career)
@@ -129,9 +135,9 @@ export const OpenAI: FC = () => {
               </select>
             </label>
 
-            <div className="text-sm text-gray-500 md:text-right">
+            <div className="text-sm text-muted md:text-right">
               Active:{" "}
-              <span className="font-semibold text-gray-800">
+              <span className="font-semibold text-primary">
                 {personaLabel}
               </span>
             </div>
@@ -140,7 +146,7 @@ export const OpenAI: FC = () => {
           <textarea
             id="mentor-editor"
             rows={8}
-            className="shadow appearance-none block w-full py-3 px-3 text-sm text-gray-800 bg-blue-50 focus:ring-0 border rounded focus:outline-none focus:shadow-outline placeholder:italic placeholder:text-slate-400"
+            className="shadow appearance-none block w-full py-3 px-3 text-sm text-primary bg-subtle focus:ring-0 border rounded focus:outline-none focus:shadow-outline placeholder:italic placeholder:text-muted"
             placeholder="Ask anything…"
             required
             value={questionInput}
@@ -149,7 +155,7 @@ export const OpenAI: FC = () => {
 
           <div className="flex justify-end gap-2">
             <button
-              className="text-base border-2 border-gray-300 text-gray-700 bg-white rounded-lg font-medium hover:bg-gray-50 mt-1 px-4 py-2"
+              className="text-base border-2 border-border text-secondary bg-white rounded-lg font-medium hover:bg-subtle mt-1 px-4 py-2"
               type="button"
               onClick={() => {
                 setQuestionInput("");
@@ -162,12 +168,12 @@ export const OpenAI: FC = () => {
             </button>
 
             <button
-              className="text-base border-2 border-blue-500 text-gray-700 bg-white rounded-lg font-medium focus:ring-4 focus:ring-blue-200 hover:bg-blue-500 hover:text-white mt-1 px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="text-base border-2 border-primary text-secondary bg-white rounded-lg font-medium focus:ring-4 focus:ring-functional hover:bg-charcoal hover:text-white mt-1 px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
               type="button"
               disabled={isLoading || !canSend}
               onClick={handleApiAI}
             >
-              {isLoading ? "Thinking..." : "Ask Ari Mentor"}
+              {isLoading ? "Thinking..." : "Ask the AI Mentor"}
             </button>
           </div>
         </div>

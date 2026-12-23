@@ -26,14 +26,14 @@ export const PricingSection: FC<PricingSectionProps> = ({ pricingPlans }) => {
       <div className="container text-center px-3">
         <div className="mb-16">
 
-          <h2 className="max-w-lg mx-auto mb-4 text-4xl font-bold font-heading wow animate__animated animate__fadeIn" data-wow-delay=".2s">
+          <h2 className="max-w-lg mx-auto mb-4 text-4xl font-bold font-heading">
 
             <span>Start saving time today and</span>
-            <span className="text-blue-500"> choose </span>
+            <span className="text-primary"> choose </span>
             <span>your best plan</span>
           </h2>
 
-          <p className="max-w-sm mx-auto text-lg text-blueGray-400 wow animate__animated animate__fadeInDown" data-wow-delay=".5s">
+          <p className="max-w-sm mx-auto text-lg text-muted">
 
             Start Your Growth Today! Learn, Build and Grow as fast as possible!
           </p>

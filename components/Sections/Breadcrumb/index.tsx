@@ -4,26 +4,26 @@ import { breadcrumbItems } from "@/lib/constants/programsPageInfo";
 
 export const Breadcrumb = () => {
   return (
-    <section className="flex flex-col pt-16 pb-12 bg-white px-6 lg:px-10 justify-center items-center border-t-2 border-t-orange-950">
+    <section className="flex flex-col pt-16 pb-12 bg-white px-6 lg:px-10 justify-center items-center border-t-2 border-t-border">
       <div className="container">
-        <h1 className="text-2xl lg:text-5xl font-bold mb-5 wow animate__animated animate__fadeIn animated">
+        <h1 className="text-2xl lg:text-5xl font-bold mb-5">
           Programs
         </h1>
-        <ul className="flex text-gray-500 text-sm lg:text-sm pb-12 wow animate__animated animate__fadeIn animated">
+        <ul className="flex text-muted text-sm lg:text-sm pb-12">
           {breadcrumbItems.map((item, index) => (
             <li key={index} className="inline-flex items-center">
               {item.href ? (
-                <Link href={item.href} className="hover:text-blue-500 text-gray-800">
+                <Link href={item.href} className="hover:text-primary text-primary">
                   {item.label}
                 </Link>
               ) : (
-                <span className="text-gray-400">{item.label}</span>
+                <span className="text-muted">{item.label}</span>
               )}
               {index < breadcrumbItems.length - 1 && (
                 <svg
                   fill="currentColor"
                   viewBox="0 0 20 20"
-                  className="h-5 w-auto text-gray-300"
+                  className="h-5 w-auto text-border"
                 >
                   <path
                     fillRule="evenodd"

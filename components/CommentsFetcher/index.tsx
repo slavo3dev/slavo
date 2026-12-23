@@ -19,12 +19,17 @@ import {
 import UserInfoContext from "context/UserInfoContext";
 import { CommentsError } from "lib/err/err";
 import { CommentsPopup } from "../CommentsPopup";
+import { authFetch } from "lib/auth/client";
+import { authorLabel } from "lib/porch/public";
 
+/** Public comment shape from the API: the author's display name, their email only if shared, and `isMine`. */
 interface Comment {
   id?: string;
-  userInfo: string;
   message: string;
   sourceId: number | string;
+  isMine?: boolean;
+  authorName?: string | null;
+  authorEmail?: string | null;
 }
 
 interface CommentsProps {
@@ -33,8 +38,9 @@ interface CommentsProps {
   postRoute: "postPorchComments" | "postComments";
 }
 
-const fetcher = async (url: string) => {
-  const res = await fetch(url);
+// Sends the session (when signed in) so the API can mark the viewer's own comments.
+const fetcher = async ([url]: [string, string]) => {
+  const res = await authFetch(url);
 
   if (!res.ok) {
     throw new Error("Failed to fetch comments");
@@ -66,7 +72,7 @@ export const CommentsFetcher = ({
     mutate,
     isValidating,
   } = useSWR<Comment[]>(
-    sourceId ? `/api/${getRoute}?sourceId=${sourceId}` : null,
+    sourceId ? [`/api/${getRoute}?sourceId=${encodeURIComponent(String(sourceId))}`, userInfo?.id ?? "guest"] : null,
     fetcher,
     {
       revalidateOnFocus: false,
@@ -115,8 +121,7 @@ export const CommentsFetcher = ({
       return;
     }
 
-    const newComment: Comment = {
-      userInfo: userEmail,
+    const newComment = {
       message: comment,
       sourceId,
     };
@@ -125,7 +130,7 @@ export const CommentsFetcher = ({
       setError("");
       setSuccessMessage("");
 
-      const res = await fetch(`/api/${postRoute}`, {
+      const res = await authFetch(`/api/${postRoute}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -163,7 +168,7 @@ export const CommentsFetcher = ({
       return;
     }
 
-    if (selectedComment.userInfo !== userEmail) {
+    if (!selectedComment.isMine) {
       setError("You can only edit your own comments.");
       return;
     }
@@ -177,8 +182,8 @@ export const CommentsFetcher = ({
     if (!editingComment?.id) return;
 
     try {
-      const res = await fetch(
-        `/api/${postRoute}?id=${editingComment.id}`,
+      const res = await authFetch(
+        `/api/${postRoute}?id=${encodeURIComponent(editingComment.id)}`,
         {
           method: "PUT",
           headers: {
@@ -220,13 +225,13 @@ export const CommentsFetcher = ({
       return;
     }
 
-    if (commentToDelete.userInfo !== userEmail) {
+    if (!commentToDelete.isMine) {
       setError("You can only delete your own comments.");
       return;
     }
 
     try {
-      const res = await fetch(`/api/${postRoute}?id=${commentId}`, {
+      const res = await authFetch(`/api/${postRoute}?id=${encodeURIComponent(commentId)}`, {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
@@ -254,7 +259,7 @@ export const CommentsFetcher = ({
       <button
         type="button"
         onClick={toggleComments}
-        className="inline-flex items-center gap-3 rounded-2xl border border-blue-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="inline-flex items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-primary shadow-sm transition hover:border-primary hover:bg-subtle focus:outline-none focus:ring-2 focus:ring-functional"
       >
         <MessageSquare size={20} />
 
@@ -262,7 +267,7 @@ export const CommentsFetcher = ({
           {showComments ? "Hide comments" : "Show comments"}
         </span>
 
-        <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+        <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-subtle px-2 py-0.5 text-xs font-bold text-secondary">
           {commentsCount}
         </span>
 
@@ -276,7 +281,7 @@ export const CommentsFetcher = ({
         <div className="mt-4 space-y-4">
           <form
             onSubmit={onSubmit}
-            className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+            className="rounded-2xl border border-border bg-white p-3 shadow-sm"
           >
             <div className="flex flex-col gap-3 sm:flex-row">
               <textarea
@@ -284,14 +289,14 @@ export const CommentsFetcher = ({
                 onChange={onChange}
                 placeholder="Write your comment..."
                 rows={3}
-                className="min-h-[96px] flex-1 resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                className="min-h-[96px] flex-1 resize-y rounded-xl border border-border px-4 py-3 text-sm text-primary outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-functional"
               />
 
               <div className="flex gap-2 sm:flex-col">
                 <button
                   type="submit"
                   disabled={!!error || !comment.trim()}
-                  className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-charcoal disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Submit comment"
                 >
                   <Check size={18} />
@@ -304,7 +309,7 @@ export const CommentsFetcher = ({
                     setError("");
                     setSuccessMessage("");
                   }}
-                  className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-white px-4 text-secondary transition hover:bg-subtle"
                   aria-label="Clear comment"
                 >
                   <X size={18} />
@@ -313,13 +318,13 @@ export const CommentsFetcher = ({
             </div>
 
             <div className="mt-2 flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-slate-500">
+              <span className="text-muted">
                 {wordCount}/{wordLimit} words
               </span>
 
               <span>
                 {isValidating ? (
-                  <span className="text-slate-400">
+                  <span className="text-muted">
                     Refreshing comments...
                   </span>
                 ) : null}
@@ -328,7 +333,7 @@ export const CommentsFetcher = ({
               {(error || successMessage) && (
                 <span
                   className={
-                    error ? "text-red-600" : "text-green-600"
+                    error ? "text-danger" : "text-success"
                   }
                 >
                   {error || successMessage}
@@ -340,21 +345,25 @@ export const CommentsFetcher = ({
           <div className="space-y-3">
             {(postComments ?? []).length > 0 ? (
               (postComments ?? []).map((item) => {
-                const canEdit =
-                  userEmail && item.userInfo === userEmail;
+                const canEdit = !!userEmail && !!item.isMine;
 
                 return (
                   <div
                     key={
-                      item.id ?? `${item.userInfo}-${item.sourceId}`
+                      item.id ?? `${item.sourceId}-${item.message.slice(0, 20)}`
                     }
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="rounded-2xl border border-border bg-white p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-slate-900">
-                          {item.userInfo}
+                        <p className="truncate text-sm font-bold text-primary">
+                          {authorLabel(item.authorName, canEdit)}
                         </p>
+                        {item.authorEmail ? (
+                          <a href={`mailto:${item.authorEmail}`} className="block break-all text-xs text-accent hover:underline">
+                            {item.authorEmail}
+                          </a>
+                        ) : null}
                       </div>
 
                       {canEdit ? (
@@ -362,7 +371,7 @@ export const CommentsFetcher = ({
                           <button
                             type="button"
                             onClick={() => handleEditComment(item)}
-                            className="rounded-lg p-2 text-blue-600 transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="rounded-lg p-2 text-primary transition hover:bg-subtle focus:outline-none focus:ring-2 focus:ring-functional"
                             aria-label="Edit comment"
                           >
                             <Edit size={16} />
@@ -373,7 +382,7 @@ export const CommentsFetcher = ({
                             onClick={() =>
                               handleDeleteComment(item.id || "")
                             }
-                            className="rounded-lg p-2 text-red-600 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="rounded-lg p-2 text-danger transition hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-functional"
                             aria-label="Delete comment"
                           >
                             <Trash2 size={16} />
@@ -383,7 +392,7 @@ export const CommentsFetcher = ({
                     </div>
 
                     <div
-                      className="prose prose-sm mt-2 max-w-none break-words text-slate-800"
+                      className="prose prose-sm mt-2 max-w-none break-words text-primary"
                       dangerouslySetInnerHTML={{
                         __html: DOMPurify.sanitize(item.message),
                       }}
@@ -392,8 +401,8 @@ export const CommentsFetcher = ({
                 );
               })
             ) : (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center">
-                <p className="text-sm font-medium text-slate-500">
+              <div className="rounded-2xl border border-dashed border-border bg-white p-5 text-center">
+                <p className="text-sm font-medium text-muted">
                   No comments yet. Be the first one to comment.
                 </p>
               </div>

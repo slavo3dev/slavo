@@ -1,0 +1,138 @@
+# Release 02B to production: runbook
+
+For the owner, 2026-12-22. You approved migrating production so that there is one database for the site and for development. Run every SQL step yourself in the Supabase dashboard's SQL editor, which runs each pasted file as one transaction: all of it applies, or none of it does.
+
+The whole sequence has been rehearsed on the local copy of production's schema: `scripts/db/rehearse-release-local.sh` passes. That is a local result, not a production one.
+
+## Release from here: coordinated deploy (Part A review, 22 Dec)
+
+**Where production stands.** Read-only probes on 22 Dec ([19d §2](../19d-phase-02b2-part-a-readiness-report.md#2-production-as-found)) showed:
+- **Database:** 0200–0400, the backfill and **0500** are applied (`porch_public` exists; emails and `profile` are closed to the public).
+- **Live code:** still the old `main`, deployed in May 2026. It doesn't work with that database:
+  - the **Stripe webhook** writes `profile` with the public key, which is now refused, so subscription changes are not recorded;
+  - the **Porch** reads `select *` as the public role, which is now refused.
+
+**Deploying `develop` is the fix, and it's urgent.** Stripe retries a failed live webhook for about 3 days.
+
+**Approval needed.** Claude commits, pushes or merges only when you ask. Every SQL step below is yours.
+
+### R1. Before the deploy (about 15 minutes, no downtime)
+
+1. **Backup:** Database → Backups. Confirm a backup from today exists. Don't continue without one.
+2. **Post-check, read-only:** run `release-02b-postcheck.sql`. Every check except `webhook_table_closed` describes the database, so they should all be `true` now. If `webhook_table_closed` is `false`, run `emergency-lockdown-1.sql`, then the post-check again. Keep the result for report 19d. If any other check is `false`, stop and send it to Claude.
+3. **Optional, read-only:** `release-02b-0500-preflight.sql`. Expect `not_yet_applied: false` (0500 is in). Its `info` counts are useful:
+   - accounts without a profile (they can't set a username);
+   - posts that will show "Community learner";
+   - accounts that share an email name.
+4. **Vercel → Project → Settings** (Production and Preview unless noted):
+
+   | Setting | Value |
+   |---|---|
+   | Node.js Version | 24.x (`engines` in `package.json` also pins it) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | set (Production). Stripe, the webhook, cancellation and the expiry job need it. |
+   | `ASSESSMENT_HANDOFF_SECRET` | set, 32+ random characters |
+   | `CRON_SECRET` | set (the expiry job stays **off** until renewal handling is verified) |
+   | `OPENAI_API_KEY` | the **new, valid** key. The old local one was rejected, so the Vercel one may be too. |
+   | `OPENAI_MODEL` | `gpt-6-luna` (optional; blank means the same) |
+   | `NEXT_PUBLIC_SUPPABASE_URL`, `NEXT_PUBLIC_SUPPABASE_KEY` | production project (unchanged) |
+   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | unchanged |
+   | `RATE_LIMIT_REDIS_REST_URL`, `RATE_LIMIT_REDIS_REST_TOKEN` | optional |
+
+   No secret may have a `NEXT_PUBLIC_` name.
+5. **Supabase → Authentication:**
+   - **URL configuration:** Site URL `https://www.slavo.io`. Redirect allow-list: `https://www.slavo.io/auth/callback`, `https://www.slavo.io/**`, and `http://localhost:3001/**` for your dev server.
+   - **Email templates** (confirm sign-up, reset password, magic link, change email, invite): link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=<type>`, where `<type>` is `signup`, `recovery`, `magiclink`, `email_change` or `invite`.
+   - **GitHub provider:** its callback stays Supabase's own (`https://<project>.supabase.co/auth/v1/callback`).
+6. **Rotate `API_ROUTE_SECRET`** wherever it is still configured.
+
+### R2. Deploy (about 5 minutes)
+
+7. Tell Claude "commit and deploy". Claude then:
+   - commits `develop`;
+   - merges it into `main`;
+   - pushes `main`.
+
+   Vercel builds and deploys. The build reads the production database, which is ready. If the build fails, the old deployment stays live; send Claude the build log.
+
+### R3. Straight after (about 30 minutes)
+
+8. **Stripe → Developers → Webhooks → your endpoint:** resend each **failed** event since the 22 Dec migrations, oldest first. Confirm each now answers 200. Then, in the SQL editor, check that the subscribers you expect are still subscribed (counts only):
+   ```sql
+   select count(*) filter (where is_subscribed) as subscribed, count(*) as profiles from public.profile;
+   ```
+9. **Live checks on www.slavo.io** (gate item 4), with two accounts, A and B:
+
+   | # | Check | Pass when |
+   |---|---|---|
+   | 1 | Email sign-up, then the confirmation link | lands on `/dashboard`, signed in |
+   | 2 | GitHub sign-in | lands signed in, same account on a second visit |
+   | 3 | Password recovery link | lets you set a new password once; a second use fails |
+   | 4 | Sign-out | signed out in every tab; back button shows nothing private |
+   | 5 | An existing learner who signed in before the deploy | still signed in, no new sign-in (the session moves to the cookie) |
+   | 6 | Porch: post, like, unlike, edit, delete, comment | all work; B's comment notifies A |
+   | 7 | Username on the dashboard, then on a post; "Show my email" on and off | name shows; email only when on |
+   | 8 | B tries to edit A's post (open A's post while signed in as B) | no edit control; a direct API call gets 403 or 404 |
+   | 9 | Resources: like and comment | work |
+   | 10 | Contact form | message accepted |
+   | 11 | Stripe test purchase (test card, or a real purchase refunded after) | `/subscription` shows the plan; the webhook answers 200 |
+   | 12 | Cancel subscription | `/subscription` shows the end date |
+   | 13 | AI Mentor, signed in | an answer, not "Sorry — the mentor service had an error" |
+   | 14 | `/mentor` signed out | renders (it crashed before this release) |
+
+10. **Report:** send Claude the post-check JSON and the results of 8 and 9 (pass/fail and anything odd, no personal data). They go into report 19d §8. Part A then passes.
+
+### If something goes wrong
+
+- **The deploy misbehaves:** in Vercel → Deployments, promote the previous deployment. This doesn't help the Stripe webhook or the Porch, because the old code is the broken one. So fix forward with Claude rather than rolling the database back.
+- **The database must go back:** `supabase/rollback/` 0500, 0400, 0300, 0200 in that order, then promote the previous deployment. This reopens every exposure in report 19b §2, so treat it as a last resort.
+
+---
+
+## Original sequence (22 Dec, kept for the record)
+
+Steps 5–8 and 10 below have been done on production. The section above replaces the rest.
+
+## Before the window
+
+1. **Rotate `API_ROUTE_SECRET`** wherever it is still configured. The old trigger exposed it.
+2. **Supabase Auth settings** (Authentication → URL configuration and Email templates):
+   - redirect allow-list: `https://www.slavo.io/auth/callback` and `https://www.slavo.io/**`, plus `http://localhost:3001/**` for your dev server;
+   - email templates link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=<type>`, where `<type>` is `signup`, `recovery`, `magiclink`, `email_change` or `invite`.
+3. **Vercel production environment variables:** `SUPABASE_SERVICE_ROLE_KEY`, `ASSESSMENT_HANDOFF_SECRET` and `CRON_SECRET` must be set. `RATE_LIMIT_REDIS_REST_URL` and `RATE_LIMIT_REDIS_REST_TOKEN` are optional; without them each server instance limits on its own.
+4. **Code ready to deploy:** `develop` merged into `main` but not yet pushed. Ask Claude to commit and push only when you reach step 9.
+
+## In the window (about 15 minutes)
+
+Between step 7 and step 9 the live site still runs the old code against the new database. Liking, editing posts and Stripe subscription updates fail during that gap. Stripe retries failed webhooks automatically, so a payment made in the gap is recorded once the new code is live. Keep the gap short.
+
+5. **Backup:** Database → Backups. Confirm a backup from today exists, or take a full dump. Don't continue without one.
+6. **Lockdown part A:** run `emergency-lockdown-1.sql`. It also closes the internal webhook table, which the migrations don't touch.
+7. **Pre-flight:** run `release-02b-preflight.sql`. Continue only if `"ready"` is `true`. Note the `info` counts. `porch_posts_without_matching_account` is how many posts won't be linked to an account (for example, deleted accounts). They stay visible.
+8. **Migrations:** run these four, in order, one at a time, and stop at the first error:
+   1. `supabase/migrations/20261221000200_legacy_security_hardening.sql`
+   2. `supabase/migrations/20261221000300_learning_foundation.sql`
+   3. `supabase/migrations/20261221000400_auth_integration.sql`
+   4. `select * from private.backfill_legacy_owners();` Keep this result.
+9. **Deploy:** push `main`, which now holds `develop`, and wait for Vercel to finish the production build. The build reads the database, so it only succeeds after step 8.
+10. **Author names (added 2026-12-22):** run `supabase/migrations/20261222000500_public_identity.sql`, then deploy the code that uses it (same rule: migration first, then deploy). Rollback: `supabase/rollback/20261222000500_public_identity.down.sql`.
+11. **Post-check:** run `release-02b-postcheck.sql`. `"passed"` must be `true`.
+
+## Straight after
+
+12. **Check on www.slavo.io** (gate item 4):
+    - email sign-up and the confirmation link;
+    - GitHub sign-in;
+    - password recovery;
+    - sign-out;
+    - posting, liking, commenting, and the notification it sends;
+    - editing your activity;
+    - the contact form;
+    - a Stripe test purchase and its webhook;
+    - a second account can't edit the first account's post.
+13. **Local development:** `yarn dev` with your `.env` now works against production, Porch included.
+
+## If something fails
+
+- **A migration errors in step 8:** that file changed nothing. Stop, keep the old site running, and send Claude the error.
+- **The site misbehaves after step 9:** run the rollbacks in `supabase/rollback/`, in this order: 0500, 0400, 0300, 0200. Then redeploy the previous `main` commit. Data is kept; the added columns stay, unused.
+- **Lockdown:** undo it with `emergency-lockdown-1.down.sql`. You shouldn't need to.

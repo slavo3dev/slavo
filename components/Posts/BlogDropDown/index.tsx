@@ -1,5 +1,5 @@
 import { FC, useMemo } from "react";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
 import { DropDownMenu } from "@/components/DropDown";
 import { useCategoryHook } from "@/lib/hooks/useCategoryHook";
 import { CatProps } from "../BlogMenuCat";

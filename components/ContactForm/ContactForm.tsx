@@ -41,14 +41,16 @@ const resetForm = () => {
 
 		setReqStatus("pending");
 
-		const res: any = await saveContactData(data);
-
-		if (res.data.message === "Succesfuly Stored") {
-			setReqStatus("success");
-      resetForm();
-		} else {
+		try {
+			const res: any = await saveContactData(data);
+			if (res.data.message === "Succesfuly Stored") {
+				setReqStatus("success");
+				resetForm();
+			} else {
+				setReqStatus("error");
+			}
+		} catch {
 			setReqStatus("error");
-			// setReqError(null);
 		}
 	};
 
@@ -62,8 +64,7 @@ const resetForm = () => {
 	return (
 		<>
 			<div
-				className="mb-4 text-sm wow animate__animated animate__fadeIn animated xs-max:flex flex-col items-start gap-2"
-				data-wow-delay=".1s"
+				className="mb-4 text-sm xs-max:flex flex-col items-start gap-2"
 			>
 				<span className="mr-4 font-semibold">Department:</span>
 				<label className="mr-4">
@@ -98,13 +99,12 @@ const resetForm = () => {
 				</label>
 			</div>
 			<div
-				className="flex flex-wrap mb-4 -mx-3 wow animate__animated animate__fadeIn animated"
-				data-wow-delay=".3s"
+				className="flex flex-wrap mb-4 -mx-3"
 			>
 				<div className="w-full lg:w-1/2 px-3 mb-4 lg:mb-0">
 					<div className="mb-4">
 						<input
-							className="w-full p-4 text-xs font-semibold leading-none bg-blueGray-50 rounded outline-none"
+							className="w-full p-4 text-xs font-semibold leading-none bg-subtle rounded outline-none"
 							type="text"
 							placeholder="Subject"
               value={payload.subject}
@@ -118,7 +118,7 @@ const resetForm = () => {
 					</div>
 					<div className="mb-4">
 						<input
-							className="w-full p-4 text-xs font-semibold leading-none bg-blueGray-50 rounded outline-none"
+							className="w-full p-4 text-xs font-semibold leading-none bg-subtle rounded outline-none"
 							type="text"
 							placeholder="Name"
               value={payload.name}
@@ -132,7 +132,7 @@ const resetForm = () => {
 					</div>
 					<div className="mb-4">
 						<input
-							className="w-full p-4 text-xs font-semibold leading-none bg-blueGray-50 rounded outline-none"
+							className="w-full p-4 text-xs font-semibold leading-none bg-subtle rounded outline-none"
 							type="email"
 							placeholder="name@example.com"
 							style={{
@@ -152,13 +152,13 @@ const resetForm = () => {
 						/>
 					</div>
 					{/* <div>
-            <label className="flex px-2 bg-blueGray-50 rounded">
+            <label className="flex px-2 bg-subtle rounded">
               <input
                 className="hidden"
                 type="file"
                 name="Choose file"
               />
-              <span className="my-1 ml-auto px-4 py-3 text-xs text-white font-semibold leading-none bg-blueGray-500 hover:bg-blueGray-600 rounded cursor-pointer">
+              <span className="my-1 ml-auto px-4 py-3 text-xs text-white font-semibold leading-none bg-charcoal hover:bg-charcoal rounded cursor-pointer">
                 {" "}
                 Browse
               </span>
@@ -167,7 +167,7 @@ const resetForm = () => {
 				</div>
 				<div className="w-full lg:w-1/2 px-3">
 					<textarea
-						className="w-full h-full p-4 text-xs font-semibold leading-none resize-none bg-blueGray-50 rounded outline-none"
+						className="w-full h-full p-4 text-xs font-semibold leading-none resize-none bg-subtle rounded outline-none"
 						placeholder="Message..."
             value={payload.message}
 						onChange={(e) =>
@@ -182,7 +182,7 @@ const resetForm = () => {
 			<div className="flex justify-between items-center sm-max:flex-col gap-3">
 				<label className="flex items-center gap-1">
 					<input
-						className="w-5 h-5 shrink-0 accent-blue-500"
+						className="w-5 h-5 shrink-0 accent-primary"
 						type="checkbox"
 						name="terms"
 						value="accept"
@@ -199,7 +199,7 @@ const resetForm = () => {
 					</span>
 				</label>
 				<button
-					className="py-4 px-8 text-sm text-white font-semibold leading-none bg-blue-400 hover:bg-blue-500 rounded"
+					className="py-4 px-8 text-sm text-white font-semibold leading-none bg-primary hover:bg-charcoal rounded"
 					// type="submit"
 					onClick={(e) => {
 						payload?.terms === "accept" && validateEmail( payload.email ) && payload?.department

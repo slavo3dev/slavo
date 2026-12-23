@@ -1,10 +1,10 @@
-import React, { useState, useContext } from "react";
-import UserInfoContext from "@/context/UserInfoContext";
+import React, { useState } from "react";
 import { isValidHttpUrl } from "lib/constants";
 import { Loader } from "@/components/ui/Loader";
 import { PorchType } from "@/Types/PorchTypes";
 import { trackEvent } from "lib/ga";
 import { HiX } from "react-icons/hi";
+import { authFetch } from "lib/auth/client";
 
 interface PorchFormProps {
   setPorchs: React.Dispatch<React.SetStateAction<PorchType[]>>;
@@ -17,17 +17,17 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [responseUpdate, setResponseUpdate] = useState<string>("");
 
-  const { userInfo } = useContext(UserInfoContext);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (text && isValidHttpUrl(source)) {
-      const payload = { text, source, email: userInfo?.email };
+      // The author comes from the verified session on the server.
+      const payload = { text, source };
       setIsUploading(true);
 
       try {
-        const response = await fetch("/api/createDailyUpdate", {
+        const response = await authFetch("/api/createDailyUpdate", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -57,6 +57,8 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
           }, 500);
         } else {
           console.error("Error: ", response.status, response.statusText);
+          setIsUploading(false);
+          alert(response.status === 401 ? "Please log in again to post your update." : "Your update was not saved. Please try again.");
         }
       } catch (error) {
         console.error("Request failed: ", error);
@@ -73,17 +75,17 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
       {responseUpdate ? (
         <Loader title={responseUpdate} />
       ) : (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4">
+        <div className="fixed inset-0 bg-primary bg-opacity-50 flex items-center justify-center z-50 px-4">
           <div className="relative bg-white rounded-xl shadow-lg w-full max-w-2xl p-6">
             <button
               onClick={() => setShowForm(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-blue-600 transition"
+              className="absolute top-4 right-4 text-muted hover:text-primary transition"
             >
               <HiX size={24} />
             </button>
 
             <form className="flex flex-col space-y-4" onSubmit={handleSubmit}>
-              <h3 className="text-xl font-semibold text-gray-800">Post your progress</h3>
+              <h3 className="text-xl font-semibold text-primary">Post your progress</h3>
 
               <textarea
                 placeholder="Share your update with the world..."
@@ -91,7 +93,7 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
                 onChange={(e) => setText(e.target.value)}
                 disabled={isUploading}
                 rows={4}
-                className="w-full resize-none border border-gray-300 rounded-md p-4 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 placeholder:text-gray-400"
+                className="w-full resize-none border border-border rounded-md p-4 text-sm text-primary focus:outline-none focus:ring-2 focus:ring-functional focus:border-transparent bg-subtle placeholder:text-muted"
               />
 
               <input
@@ -102,16 +104,16 @@ export const PorchForm: React.FC<PorchFormProps> = ({ setPorchs, setShowForm }) 
                 disabled={isUploading}
                 className={`w-full border ${
                   source.length > 0 && !isValidHttpUrl(source)
-                    ? "border-red-500 bg-red-50"
-                    : "border-gray-300 bg-gray-50"
-                } rounded-md p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400`}
+                    ? "border-danger bg-danger/10"
+                    : "border-border bg-subtle"
+                } rounded-md p-3 text-sm text-primary focus:outline-none focus:ring-2 focus:ring-functional focus:border-transparent placeholder:text-muted`}
               />
 
               <div className="flex justify-center pt-2">
                 <button
                   type="submit"
                   disabled={isUploading}
-                  className="px-6 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 transition disabled:opacity-50"
+                  className="px-6 py-2 bg-primary text-white font-medium rounded-md hover:bg-charcoal transition disabled:opacity-50"
                 >
                   {isUploading ? "Posting..." : "Submit Update"}
                 </button>

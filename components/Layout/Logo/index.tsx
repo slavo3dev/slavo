@@ -1,13 +1,9 @@
 import { FC } from "react";
-import classes from "./logo.module.css";
 import Link from "next/link";
+import classes from "./logo.module.css";
 
-export const Logo: FC = () => {
-	return (
-		
-			<Link href="/">
-				<span className={classes.logo}>Slavo</span>
-			</Link>
-		
-	);
-};
+export const Logo: FC = () => (
+  <Link href="/" className={classes.logo} aria-label="Slavo.io home">
+    Slavo<span className={classes.dot}>.</span>io
+  </Link>
+);

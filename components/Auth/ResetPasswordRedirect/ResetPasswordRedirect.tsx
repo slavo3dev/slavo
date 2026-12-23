@@ -7,16 +7,16 @@ export const ResetPasswordRedirect = () => {
   return (
     <div className="flex items-center justify-center h-screen">
       <div className="p-6 bg-white shadow-lg rounded-lg max-w-md text-center">
-        <h2 className="text-2xl font-bold text-green-600">
+        <h2 className="text-2xl font-bold text-success">
           Password Reset Email Sent!
         </h2>
-        <p className="mt-2 text-gray-700">
+        <p className="mt-2 text-secondary">
           Please check your email <strong>{email}</strong> for further
           instructions.
         </p>
         <button
           onClick={() => router.push("/")}
-          className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-charcoal"
         >
           Back to Home
         </button>

@@ -5,10 +5,12 @@ import { FreeSourcesList } from "../FreeSourcesList";
 import { CategoryFilter } from "../CategoryFilter";
 import { Title } from "../Title";
 import UserInfoContext from "@/context/UserInfoContext";
+import { authFetch } from "lib/auth/client";
 
 interface Source {
   id: number;
-  likes: string[];
+  likesCount: number;
+  likedByMe: boolean;
   text: string;
   source: string;
   category?: string; 
@@ -26,9 +28,31 @@ export const LearningSources: FC<LearningSourcesProps> = ({
   const [currentCategory, setCurrentCategory] =
     useState<string>("all");
 
+  // Which entries the signed-in viewer liked comes from the server; the page never receives like lists.
+  const userId = userInfo?.id ?? null;
+  const idsKey = facts.map((fact) => fact.id).join(",");
   useEffect(() => {
-    console.log("Your New Source is added to the list");
-  }, [facts]);
+    let cancelled = false;
+    if (!userId) {
+      setFacts((current) => (current.some((fact) => fact.likedByMe) ? current.map((fact) => ({ ...fact, likedByMe: false })) : current));
+      return;
+    }
+    const ids = idsKey ? idsKey.split(",").map(Number) : [];
+    if (!ids.length) return;
+    authFetch("/api/sources/viewer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { items?: Record<string, { likedByMe: boolean }> } | null) => {
+        if (cancelled || !body?.items) return;
+        const items = body.items;
+        setFacts((current) => current.map((fact) => ({ ...fact, likedByMe: items[String(fact.id)]?.likedByMe ?? false })));
+      })
+      .catch(() => {
+        // Keep counts only; liked state just isn't highlighted.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, idsKey]);
 
   const filteredFacts = useMemo(() => {
     if (currentCategory === "all") {
@@ -45,7 +69,7 @@ export const LearningSources: FC<LearningSourcesProps> = ({
   };
 
   return (
-    <div className="py-12 bg-gray-50 sm:py-16 lg:py-20">
+    <div className="py-12 bg-subtle sm:py-16 lg:py-20">
       {showForm && (
         <NewResourceFrom
           setSources={setFacts}
@@ -65,7 +89,7 @@ export const LearningSources: FC<LearningSourcesProps> = ({
       {userInfo && (
         <div className="w-full flex items-center justify-center pb-5">
           <button
-            className="hover:bg-blue-100 bg-blue-500 text-white hover:text-red-500 font-bold py-2 px-4 rounded w-1/2"
+            className="hover:bg-subtle bg-primary text-white hover:text-danger font-bold py-2 px-4 rounded w-1/2"
             onClick={handleOnClose}
           >
             Add Source

@@ -6,14 +6,15 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import supabase from "lib/supabase";
+import { authFetch } from "lib/auth/client";
 import UserInfoContext from "@/context/UserInfoContext";
 import { CardLayout } from "@/components/Layout/CardsLayout";
 import { CommentsFetcher } from "@/components/CommentsFetcher";
 
 interface Fact {
   id: number;
-  likes: string[];
+  likesCount: number;
+  likedByMe: boolean;
   text: string | null; // ✅ reflect real data (Supabase can return null)
   source: string;
   category?: string;
@@ -56,68 +57,35 @@ export const FreeSource: FC<FreeSourceProps> = ({
   }, [fact.id, commentText]);
 
   useEffect(() => {
-    const email = userInfo?.email;
-    if (!email) {
-      setHasVoted(false);
-      return;
-    }
-    setHasVoted(
-      Array.isArray(fact.likes) ? fact.likes.includes(email) : false,
-    );
-  }, [userInfo?.email, fact.likes]);
+    setHasVoted(Boolean(userInfo?.email) && fact.likedByMe);
+  }, [userInfo?.email, fact.likedByMe]);
 
   const handleMore = useCallback(() => setShowMore(true), []);
 
+  // The server toggles only the signed-in user's own like and returns the new count.
   const handleVote = useCallback(async () => {
-    const email = userInfo?.email;
-    if (!email || isUpdating) return;
-
+    if (!userInfo?.email || isUpdating) return;
     setIsUpdating(true);
-
+    const previous = { likesCount: fact.likesCount, likedByMe: fact.likedByMe };
+    const optimistic = { likesCount: Math.max(0, fact.likesCount + (fact.likedByMe ? -1 : 1)), likedByMe: !fact.likedByMe };
+    const apply = (next: { likesCount: number; likedByMe: boolean }) => {
+      setFacts((prev) => prev.map((f) => (f.id === fact.id ? { ...f, ...next } : f)));
+      setHasVoted(next.likedByMe);
+    };
+    apply(optimistic);
     try {
-      const currentLikes = Array.isArray(fact.likes)
-        ? fact.likes
-        : [];
-      let updatedLikes = [...currentLikes];
-
-      if (updatedLikes.includes(email)) {
-        updatedLikes = updatedLikes.filter((e) => e !== email);
-      } else {
-        updatedLikes.push(email);
-      }
-
-      // ✅ Optimistic UI update (feels faster)
-      setFacts((prev) =>
-        prev.map((f) =>
-          f.id === fact.id ? { ...f, likes: updatedLikes } : f,
-        ),
-      );
-      setHasVoted(updatedLikes.includes(email));
-
-      const { error } = await supabase
-        .from("sources")
-        .update({ likes: updatedLikes })
-        .eq("id", fact.id);
-
-      if (error) {
-        // rollback on failure
-        setFacts((prev) =>
-          prev.map((f) =>
-            f.id === fact.id ? { ...f, likes: currentLikes } : f,
-          ),
-        );
-        setHasVoted(currentLikes.includes(email));
-
-        console.error("Error updating likes:", error);
-        alert("Failed to update likes. Please try again.");
-      }
+      const response = await authFetch(`/api/sources/${fact.id}/like`, { method: "POST" });
+      if (!response.ok) throw new Error(`Like failed with ${response.status}`);
+      const body = (await response.json()) as { likesCount: number; likedByMe: boolean };
+      apply({ likesCount: body.likesCount, likedByMe: body.likedByMe });
     } catch (err) {
-      console.error("Unexpected error:", err);
-      alert("An unexpected error occurred. Please try again.");
+      apply(previous);
+      console.error("Error updating likes:", err);
+      alert("Failed to update likes. Please try again.");
     } finally {
       setIsUpdating(false);
     }
-  }, [userInfo?.email, isUpdating, fact.id, fact.likes, setFacts]);
+  }, [userInfo?.email, isUpdating, fact.id, fact.likesCount, fact.likedByMe, setFacts]);
 
   const title = useMemo(
     () =>
@@ -137,7 +105,7 @@ export const FreeSource: FC<FreeSourceProps> = ({
           title={title}
           porch={{
             source: fact.source,
-            likes: Array.isArray(fact.likes) ? fact.likes : [],
+            likesCount: fact.likesCount,
           }}
           displayComment={displayComment}
           commentText={commentText}
@@ -152,7 +120,7 @@ export const FreeSource: FC<FreeSourceProps> = ({
           extraContent={
             <div className="px-4 pb-6 pt-2 sm:px-6">
               {/* small layout polish; still same colors */}
-              <div className="rounded-xl bg-gray-50/60 p-3 sm:p-4">
+              <div className="rounded-xl bg-subtle/60 p-3 sm:p-4">
                 <CommentsFetcher
                   sourceId={fact.id}
                   getRoute="getComments"
@@ -162,14 +130,14 @@ export const FreeSource: FC<FreeSourceProps> = ({
 
               {/* Optional helper text when content is empty */}
               {!commentText && (
-                <p className="mt-3 text-sm text-gray-500">
+                <p className="mt-3 text-sm text-muted">
                   No description provided for this resource yet.
                 </p>
               )}
 
               {/* Optional “show more” hint when truncation applies (CardLayout might already render a button) */}
               {!showMore && shouldTruncate && (
-                <p className="mt-2 text-xs text-gray-400">
+                <p className="mt-2 text-xs text-muted">
                   Tip: click “More” to read the full text.
                 </p>
               )}

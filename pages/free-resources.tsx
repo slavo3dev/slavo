@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { NextPage, GetServerSideProps, GetStaticProps } from "next";
+import type { NextPage, GetStaticProps } from "next";
 import { HeadBasePage, LearningSources } from "../components";
 import { Source } from "@/Types/FreeReSources";
-import supabase from "lib/supabase";
+import { supabasePublic } from "lib/supabase/public";
+import { SOURCE_PUBLIC_COLUMNS, toPublicSource } from "lib/sources/public";
+import { failPublicRead } from "lib/supabase/publicRead";
 
 
 type FreeSourceProps = {
@@ -25,24 +27,19 @@ const FreeSource: NextPage<FreeSourceProps> = ( { sources }: any ) => {
 
 export const getStaticProps: GetStaticProps = async () => {
 
-	const { data: sources, error } = await supabase
+	const { data: sources, error } = await supabasePublic
 		.from("sources")
-		.select("*")
+		.select(SOURCE_PUBLIC_COLUMNS)
 		.order("like", { ascending: false });
 
-	if (error) {
-		return {
-			props: {
-				sources: [],
-				error: "There was a problem getting data",
-			},
-			revalidate: 60,
-		};
-	}
+	// Never publish an empty resources page because a read failed (see lib/supabase/publicRead).
+	if (error) failPublicRead("Free resources", error);
 
+	// Display columns and the like count only: submitters and likers stay in the
+	// database (signed-in viewers fetch their own "liked" state from /api/sources/viewer).
 	return {
 		props: {
-			sources,
+			sources: (sources ?? []).map((row) => toPublicSource(row)),
 		},
 		revalidate: 60,
 	};

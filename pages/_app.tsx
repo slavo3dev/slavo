@@ -6,39 +6,35 @@ import Head from "next/head";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
+
 import "../styles/globals.css";
-import "animate.css";
 
 import {
   Layout,
   MainNavigation,
   Footer,
-  Preloader,
 } from "../components";
 import { SmallRouteLoader } from "../components/SmallRouteLoader";
 
 import VideoContext from "context/VideoContext";
 import UserInfoContext from "context/UserInfoContext";
+import { LearningPreviewProvider } from "context/LearningPreviewContext";
 
-import supabase from "lib/supabase";
-import type { User } from "@supabase/supabase-js";
+import { useSupabaseUser } from "lib/auth/useSupabaseUser";
+import { dmSerif, geistMono, geistSans } from "lib/fonts";
+import { site } from "lib/site";
 
-const SITE_URL = "https://www.slavo.io";
-const DEFAULT_TITLE = "Slavo | Mentorship & Coding Habits";
-const DEFAULT_DESCRIPTION =
-  "Build coding habits and transition into tech with structured mentorship and accountability.";
+// Shared with the App Router (app/layout.tsx) through lib/site.ts.
+const SITE_URL = site.url;
+const DEFAULT_TITLE = site.defaultTitle;
+const DEFAULT_DESCRIPTION = site.description;
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
 
-  const [userInfo, setUserInfo] = useState<User | null>(null);
+  const { userInfo, setUserInfo } = useSupabaseUser();
   const [categories, setCategories] = useState<string[]>([]);
   const [videoLine, setVideoLine] = useState("channelOne");
-
-  // ✅ IMPORTANT: do NOT block SSR with a preloader return.
-  // Render the site immediately, and only show a client-side overlay loader.
-  const [showFirstLoadOverlay, setShowFirstLoadOverlay] =
-    useState(false);
 
   const [routeLoading, setRouteLoading] = useState(false);
   const routeTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -47,48 +43,11 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS || "";
 
   // ----------------------------------------------------
-  // 1) First-load overlay (client only)
+  // 1) Supabase session: see lib/auth/useSupabaseUser.ts
   // ----------------------------------------------------
-  useEffect(() => {
-    // Ensure this never affects SSR HTML (useEffect runs only on client)
-    setShowFirstLoadOverlay(true);
-    const timeout = setTimeout(
-      () => setShowFirstLoadOverlay(false),
-      700,
-    );
-    return () => clearTimeout(timeout);
-  }, []);
 
   // ----------------------------------------------------
-  // 2) Supabase initial session + auth listener
-  // ----------------------------------------------------
-  useEffect(() => {
-    let isMounted = true;
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!isMounted) return;
-        setUserInfo(data.session?.user ?? null);
-      })
-      .catch(() => {
-        // ignore; keep userInfo null
-      });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUserInfo(session?.user || null);
-      },
-    );
-
-    return () => {
-      isMounted = false;
-      authListener?.subscription?.unsubscribe();
-    };
-  }, []);
-
-  // ----------------------------------------------------
-  // 3) Route Loading Indicator
+  // 2) Route Loading Indicator
   // ----------------------------------------------------
   useEffect(() => {
     const start = () => {
@@ -115,7 +74,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
   }, [router.events]);
 
   // ----------------------------------------------------
-  // 4) Fetch Categories Once
+  // 3) Fetch Categories Once
   // ----------------------------------------------------
   useEffect(() => {
     async function fetchCategories() {
@@ -133,7 +92,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
   }, []);
 
   // ----------------------------------------------------
-  // 5) Memoized Context Values
+  // 4) Memoized Context Values
   // ----------------------------------------------------
   const userInfoValue = useMemo(
     () => ({ userInfo, setUserInfo }),
@@ -160,7 +119,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <link rel="canonical" href={canonical} />
 
         {/* Open Graph */}
-        <meta property="og:site_name" content="Slavo" />
+        <meta property="og:site_name" content={site.name} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonical} />
         <meta property="og:title" content={DEFAULT_TITLE} />
@@ -188,9 +147,19 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         />
       </Head>
 
+      {/* Font variables live on :root so portals and modals inherit them too. */}
+      <style jsx global>{`
+        :root {
+          --font-geist-sans: ${geistSans.style.fontFamily};
+          --font-geist-mono: ${geistMono.style.fontFamily};
+          --font-dm-serif: ${dmSerif.style.fontFamily};
+        }
+      `}</style>
+
       {routeLoading && <SmallRouteLoader />}
 
       <UserInfoContext.Provider value={userInfoValue}>
+        <LearningPreviewProvider key={userInfo?.id ?? "guest"}>
         <VideoContext.Provider value={videoValue}>
           <Layout>
             <MainNavigation categories={categories} />
@@ -199,14 +168,13 @@ export default function MyApp({ Component, pageProps }: AppProps) {
             <Footer />
           </Layout>
 
-          {/* ✅ Overlay preloader so SSR HTML still contains real page content */}
-          {showFirstLoadOverlay ? <Preloader overlay /> : null}
 
           {/* GA */}
           {GA_TRACKING_ID ? (
             <GoogleAnalytics gaId={GA_TRACKING_ID} />
           ) : null}
         </VideoContext.Provider>
+        </LearningPreviewProvider>
       </UserInfoContext.Provider>
     </>
   );

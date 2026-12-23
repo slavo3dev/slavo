@@ -5,6 +5,7 @@ import supabase from "@/lib/supabase";
 import { NextPage } from "next";
 import { format } from "date-fns";
 import { HeadBasePage, LoginModal } from "@components";
+import { authFetch } from "lib/auth/client";
 
 const SubscriptionPage: NextPage = () => {
   const router = useRouter();
@@ -50,7 +51,7 @@ const SubscriptionPage: NextPage = () => {
 
   //if (loading) {
   //return (
-  //<div className="min-h-[40vh] flex items-center justify-center text-blue-500">
+  //<div className="min-h-[40vh] flex items-center justify-center text-primary">
   //<Loader title="Loading..." />
   //</div>
   //);
@@ -64,9 +65,9 @@ const SubscriptionPage: NextPage = () => {
 
   if (!subscriptionData) {
     return (
-      <div className="max-w-2xl py-10 mx-auto text-center text-blue-500">
+      <div className="max-w-2xl py-10 mx-auto text-center text-primary">
         <h1 className="mb-2 text-2xl font-bold">Subscription</h1>
-        <p className="text-gray-600">
+        <p className="text-secondary">
           We couldn’t find your subscription info.
         </p>
       </div>
@@ -87,13 +88,8 @@ const SubscriptionPage: NextPage = () => {
   const handleCancelSubscription = async () => {
     //setLoading(true);
 
-    const response = await fetch("/api/cancel-subscription", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ userId: userInfo?.id }),
-    });
+    // The server cancels the subscription of the verified session's user.
+    const response = await authFetch("/api/cancel-subscription", { method: "POST" });
 
     if (response.ok) {
       let estimatedCancelDate: string | null = null;
@@ -124,23 +120,23 @@ const SubscriptionPage: NextPage = () => {
         title="My Subscription | Slavo"
         description="View and manage your Slavo subscription details."
       />
-      <div className="max-w-2xl px-4 py-10 mx-auto text-blue-500">
-        <div className="p-6 bg-white border border-gray-200 rounded-lg shadow">
+      <div className="max-w-2xl px-4 py-10 mx-auto text-primary">
+        <div className="p-6 bg-white border border-border rounded-lg shadow">
           <h1 className="mb-4 text-3xl font-bold text-center">
             My Subscription
           </h1>
           <div className="mt-6 space-y-6 text-center">
-            <div className="p-4 rounded-lg shadow-sm bg-blue-50">
-              <p className="text-lg font-semibold text-blue-700">
+            <div className="p-4 rounded-lg shadow-sm bg-subtle">
+              <p className="text-lg font-semibold text-primary">
                 Status:{" "}
                 {is_subscribed ? (
-                  <span className="font-bold text-green-600">
+                  <span className="font-bold text-success">
                     Active
                     {subscriptionData.cancel_at_period_end &&
                       " (Cancels Soon)"}
                   </span>
                 ) : (
-                  <span className="font-bold text-red-500">
+                  <span className="font-bold text-danger">
                     Inactive
                   </span>
                 )}
@@ -156,8 +152,8 @@ const SubscriptionPage: NextPage = () => {
                     className={`px-5 py-2 text-sm font-medium text-white rounded-lg transition
                     ${
                       subscriptionData?.cancel_at_period_end
-                        ? "bg-gray-400 cursor-not-allowed"
-                        : "bg-red-500 hover:bg-red-600"
+                        ? "bg-muted cursor-not-allowed"
+                        : "bg-danger hover:bg-danger"
                     }`}
                   >
                     {subscriptionData?.cancel_at_period_end
@@ -168,10 +164,10 @@ const SubscriptionPage: NextPage = () => {
               )}
             </div>
 
-            <div className="p-4 bg-white border border-gray-100 rounded-lg shadow">
-              <p className="text-lg font-semibold text-blue-700">
+            <div className="p-4 bg-white border border-border rounded-lg shadow">
+              <p className="text-lg font-semibold text-primary">
                 Valid Until:{" "}
-                <span className="font-medium text-gray-700">
+                <span className="font-medium text-secondary">
                   {formattedDate}
                 </span>
               </p>
@@ -179,8 +175,8 @@ const SubscriptionPage: NextPage = () => {
 
             {subscriptionData.cancel_at_period_end &&
               subscriptionData.cancel_at && (
-                <div className="p-3 mt-4 bg-yellow-100 border border-yellow-300 rounded-lg">
-                  <p className="font-medium text-yellow-800">
+                <div className="p-3 mt-4 bg-subtle border border-border rounded-lg">
+                  <p className="font-medium text-primary">
                     ⚠️ Your subscription will end on{" "}
                     <span className="font-semibold">
                       {format(
@@ -195,7 +191,7 @@ const SubscriptionPage: NextPage = () => {
             <div className="pt-4">
               <a
                 href="/programs"
-                className="inline-block px-6 py-2 text-sm font-medium text-blue-600 transition border border-blue-300 rounded-lg hover:bg-blue-50"
+                className="inline-block px-6 py-2 text-sm font-medium text-primary transition border border-border rounded-lg hover:bg-subtle"
               >
                 Explore Programs
               </a>

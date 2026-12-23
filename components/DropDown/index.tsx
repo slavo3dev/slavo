@@ -39,11 +39,11 @@ export const DropDownMenu: FC<DropDownMenuProps> = ({ label, items, onSelect, cl
                 {label}
             </button>
             {isOpen && (
-              <ul className="absolute left-0 mt-2 bg-white shadow-xl w-48 z-50 flex flex-col rounded-lg border border-gray-300">
+              <ul className="absolute left-0 mt-2 bg-white shadow-xl w-48 z-50 flex flex-col rounded-lg border border-border">
                     {items.map((item) => (
                         <li
                             key={item}
-                            className="block px-4 py-2 cursor-pointer border-b border-gray-200 hover:bg-gray-100 last:border-none"
+                            className="block px-4 py-2 cursor-pointer border-b border-border hover:bg-subtle last:border-none"
                             onClick={() => {
                                 handleItemClick(item); 
                             }}

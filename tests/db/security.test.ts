@@ -1,0 +1,482 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { dbEnv } from "./env";
+
+/**
+ * Database security tests (Phase 02A, extended in 02B.1). They run against the local disposable stack or an
+ * explicitly named staging project (see env.ts), through the real Supabase API (PostgREST
+ * and Auth), as anon, as two signed-in learners and as the server's service role.
+ * Synthetic accounts only (example.test).
+ */
+const env = dbEnv();
+const options = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = createClient(env.apiUrl, env.serviceKey, options);
+const anon = createClient(env.apiUrl, env.anonKey, options);
+
+interface Learner {
+  id: string;
+  email: string;
+  client: SupabaseClient;
+}
+
+const run = randomUUID().slice(0, 8);
+const created: string[] = [];
+
+async function learner(email: string): Promise<Learner> {
+  const password = `${randomUUID()}Aa1!`;
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) throw new Error(`createUser ${email}: ${error?.message}`);
+  created.push(data.user.id);
+  const client = createClient(env.apiUrl, env.anonKey, options);
+  const signIn = await client.auth.signInWithPassword({ email, password });
+  if (signIn.error) throw new Error(`signIn ${email}: ${signIn.error.message}`);
+  return { id: data.user.id, email, client };
+}
+
+let ana: Learner;
+let ben: Learner;
+let cara: Learner;
+
+/** A seeded Porch post (supabase/seed.sql); production Porch ids are uuids. */
+const SEEDED_POST = "00000000-0000-4000-8000-000000000001";
+
+beforeAll(async () => {
+  // The suite needs the freshly seeded database: deleting test accounts afterwards correctly
+  // cascades their private legacy rows (notifications, activity), so state isn't reusable.
+  if (env.sql("select count(*) from public.user_activity where user_email = 'ana.legacy@example.test'") !== "1" || env.sql("select count(*) from public.porch where user_id is not null") !== "0") {
+    throw new Error("Reset the database first (local: supabase db reset), then run yarn test:db.");
+  }
+  // Remove synthetic accounts left by an interrupted run.
+  const existing = await admin.auth.admin.listUsers({ perPage: 1000 });
+  for (const user of existing.data?.users ?? []) if (user.email?.endsWith("@example.test")) await deleteAccount(user.id);
+  // ana.legacy and ben.legacy match the seeded legacy rows; cara is new.
+  ana = await learner("ana.legacy@example.test");
+  ben = await learner("ben.legacy@example.test");
+  cara = await learner(`cara.${run}@example.test`);
+  // Production's create_profile_for_user trigger already created each profile; the server
+  // (service role) records the subscription.
+  await admin.from("profile").update({ is_subscribed: true, interval: "unlimited", stripe_customer: "cus_synthetic_ana", subscription_id: "sub_synthetic_ana" }).eq("id", ana.id);
+  await admin.from("profile").update({ is_subscribed: false }).eq("id", ben.id);
+});
+
+afterAll(async () => {
+  // Account deletion must work with learning history present (cascades and set-null links).
+  for (const id of created) await deleteAccount(id);
+});
+
+/**
+ * Production's profile.id references auth.users without ON DELETE CASCADE (inventory B4), so an
+ * account can only be deleted after its profile row. Learning history then cascades.
+ */
+async function deleteAccount(id: string) {
+  env.sql(`delete from public.profile where id = '${id}'`);
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) throw new Error(`deleteUser: ${error.message}`);
+}
+
+describe(`environment (${env.target})`, () => {
+  it("is the local stack or a named staging project", () => {
+    expect(["local", "staging"]).toContain(env.target);
+  });
+});
+
+describe("anonymous access", () => {
+  it("reads only public display fields of community tables", async () => {
+    expect((await anon.from("porch").select("new_id, created_at, text, source, like_count").limit(5)).error).toBeNull();
+    expect((await anon.from("sources").select("id, text, source, category, like").limit(5)).error).toBeNull();
+    expect((await anon.from("comments").select("id, message, sourceId").limit(5)).error).toBeNull();
+    for (const [table, column] of [
+      ["porch", "email"],
+      ["porch", "likes"],
+      ["porch", "user_id"],
+      ["porch-comments", "userInfo"],
+      ["comments", "userInfo"],
+      ["sources", "email"],
+      ["sources", "likes"],
+    ] as const) {
+      const { error } = await anon.from(table).select(column).limit(1);
+      expect(error?.code, `${table}.${column}`).toBe("42501");
+    }
+    expect((await anon.from("porch").select("*").limit(1)).error?.code).toBe("42501");
+  });
+
+  it("can't read private tables or write anything except a bounded contact message", async () => {
+    for (const table of ["profile", "notifications", "user_activity", "contact_messages", "porch_likes", "learner_profiles", "learning_plans", "plan_revisions", "scheduled_sessions", "knowledge_check_results", "reflections", "sync_events"]) {
+      const { error } = await anon.from(table).select("*").limit(1);
+      expect(error?.code, table).toBe("42501");
+    }
+    expect((await anon.from("porch").insert({ text: "anon post" })).error?.code).toBe("42501");
+    expect((await anon.from("porch").update({ text: "defaced" }).eq("new_id", SEEDED_POST)).error?.code).toBe("42501");
+    expect((await anon.from("porch").delete().eq("new_id", SEEDED_POST)).error?.code).toBe("42501");
+    expect((await anon.from("contact_messages").insert({ email: "visitor@example.test", name: "Visitor", message: "Hello from the test suite." })).error).toBeNull();
+    expect((await anon.from("contact_messages").insert({ email: "visitor@example.test", message: "x".repeat(5001) })).error?.code).toBe("42501");
+  });
+
+  it("can't call learning functions or the private backfill", async () => {
+    expect((await anon.rpc("complete_session", { p_session_id: randomUUID(), p_client_event_id: randomUUID() })).error).not.toBeNull();
+    expect((await anon.rpc("submit_knowledge_check", { p_session_id: randomUUID(), p_lesson_id: "x", p_lesson_version: "x", p_check_id: "x", p_option_id: "x" })).error).not.toBeNull();
+    expect((await ben.client.rpc("backfill_legacy_owners")).error).not.toBeNull();
+  });
+
+  it("has no column grant on any email, like-list or Stripe column, and executes no public function", () => {
+    const columns = env.sql(`select table_name || '.' || column_name from information_schema.column_privileges
+      where table_schema = 'public' and grantee in ('anon', 'authenticated') and privilege_type = 'SELECT'
+      and column_name in ('email', 'likes', 'userInfo', 'user_email', 'recipient_email', 'actor_email', 'stripe_customer', 'subscription_id') order by 1`);
+    expect(columns).toBe("");
+    const functions = env.sql(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE') order by 1`);
+    expect(functions).toBe("");
+  });
+});
+
+describe("ownership backfill", () => {
+  it("links legacy rows by exact email to one account, never guesses, and is idempotent", () => {
+    const report = () => env.sql("select table_name || ':' || linked || ':' || unmatched from private.backfill_legacy_owners() order by 1");
+    const first = report();
+    expect(report()).toBe(first);
+    const unmatched = (name: string) => Number(must(first.split("\n").find((line) => line.startsWith(`${name}:`))).split(":")[2]);
+    // Unmatched = rows whose email belongs to no account (or to several): counted, never guessed.
+    expect(unmatched("porch")).toBe(Number(env.sql("select count(*) from public.porch p where p.email is not null and (select count(*) from auth.users u where lower(u.email) = lower(p.email)) <> 1")));
+    expect(env.sql("select count(*) from public.porch where email = 'gone@example.test' and user_id is not null")).toBe("0");
+    expect(env.sql("select count(*) from public.\"porch-comments\" where \"userInfo\" #>> '{}' = 'stranger@example.test' and user_id is not null")).toBe("0");
+    expect(env.sql(`select count(*) from public.porch where text = 'Finished the verification lesson today.' and user_id = '${ana.id}'`)).toBe("1");
+    expect(env.sql(`select count(*) from public.notifications where recipient_email = '${ana.email}' and recipient_id = '${ana.id}' and actor_id = '${ben.id}'`)).toBe("1");
+    // Like arrays become rows for real accounts only, and the count follows.
+    expect(env.sql(`select count(*) from public.porch_likes l join public.porch p on p.new_id = l.porch_id where p.text like 'Week two%'`)).toBe("1");
+    expect(env.sql(`select like_count from public.porch where text like 'Week two%'`)).toBe("1");
+  });
+});
+
+describe("cross-account access to legacy tables", () => {
+  it("stamps the owner from the verified token; a client can't choose or forge it", async () => {
+    const forged = await ana.client.from("porch").insert({ text: "forged", user_id: ben.id });
+    expect(forged.error?.code).toBe("42501");
+    const withEmail = await ana.client.from("porch").insert({ text: "with email", email: ben.email });
+    expect(withEmail.error?.code).toBe("42501");
+    const ok = await ana.client.from("porch").insert({ text: `Ana's post ${run}` });
+    expect(ok.error).toBeNull();
+    const stored = await admin.from("porch").select("user_id, email").eq("text", `Ana's post ${run}`).single();
+    expect(stored.data).toEqual({ user_id: ana.id, email: ana.email });
+  });
+
+  it("lets only the owner edit or delete a post or comment", async () => {
+    const post = must((await admin.from("porch").select("new_id").eq("text", `Ana's post ${run}`).single()).data);
+    const benEdit = await ben.client.from("porch").update({ text: "hijacked" }).eq("new_id", post.new_id).select("new_id");
+    expect(benEdit.data ?? []).toHaveLength(0);
+    const benDelete = await ben.client.from("porch").delete().eq("new_id", post.new_id).select("new_id");
+    expect(benDelete.data ?? []).toHaveLength(0);
+    expect((await ana.client.from("porch").update({ source: "https://example.test/x" }).eq("new_id", post.new_id)).error?.code).toBe("42501");
+    expect((await ana.client.from("porch").update({ text: "edited by Ana" }).eq("new_id", post.new_id).select("new_id")).data).toHaveLength(1);
+    const comment = await ben.client.from("porch-comments").insert({ message: `Ben's comment ${run}`, sourceId: post.new_id }).select("id").single();
+    expect(comment.error).toBeNull();
+    const anaEdit = await ana.client.from("porch-comments").update({ message: "changed" }).eq("id", must(comment.data).id).select("id");
+    expect(anaEdit.data ?? []).toHaveLength(0);
+  });
+
+  it("keeps likes per account: one like each, counted, and nobody likes on another's behalf", async () => {
+    const post = must((await admin.from("porch").select("new_id").eq("text", "edited by Ana").single()).data);
+    expect((await ben.client.from("porch_likes").insert({ porch_id: post.new_id })).error).toBeNull();
+    expect((await ben.client.from("porch_likes").insert({ porch_id: post.new_id })).error?.code).toBe("23505");
+    expect((await cara.client.from("porch_likes").insert({ porch_id: post.new_id, user_id: ana.id })).error?.code).toBe("42501");
+    expect((await anon.from("porch").select("like_count").eq("new_id", post.new_id).single()).data?.like_count).toBe(1);
+    expect((await ana.client.from("porch_likes").select("porch_id").eq("porch_id", post.new_id)).data).toHaveLength(0);
+    const unliked = await ben.client.from("porch_likes").delete().eq("porch_id", post.new_id).select("porch_id");
+    expect(unliked.error).toBeNull();
+    expect(unliked.data).toHaveLength(1);
+    expect((await anon.from("porch").select("like_count").eq("new_id", post.new_id).single()).data?.like_count).toBe(0);
+  });
+
+  it("keeps profiles, notifications and activity owner-only, and Stripe fields server-only", async () => {
+    const own = await ana.client.from("profile").select("id, is_subscribed, interval, cancel_at, cancel_at_period_end");
+    expect(own.data).toEqual([{ id: ana.id, is_subscribed: true, interval: "unlimited", cancel_at: null, cancel_at_period_end: null }]);
+    expect((await ana.client.from("profile").select("stripe_customer")).error?.code).toBe("42501");
+    expect((await ana.client.from("profile").update({ is_subscribed: false }).eq("id", ana.id)).error?.code).toBe("42501");
+    expect((await ben.client.from("profile").select("id").eq("id", ana.id)).data).toHaveLength(0);
+    // The seeded legacy notification, plus any the comment trigger (migration 0400) created for ana's posts.
+    expect((await ana.client.from("notifications").select("id, message")).data?.length).toBeGreaterThanOrEqual(1);
+    expect((await ben.client.from("notifications").select("id")).data).toHaveLength(0);
+    const note = must((await ana.client.from("notifications").select("id").limit(1).single()).data);
+    expect((await ben.client.from("notifications").update({ is_read: true }).eq("id", note.id).select("id")).data ?? []).toHaveLength(0);
+    expect((await ana.client.from("user_activity").select("weekly_goal, longest_streak")).data).toEqual([{ weekly_goal: 5, longest_streak: 3 }]);
+    expect((await ben.client.from("user_activity").select("weekly_goal")).data).toHaveLength(0);
+    expect((await cara.client.from("user_activity").insert({ weekly_goal: 4 })).error).toBeNull();
+    expect((await admin.from("user_activity").select("user_id, user_email").eq("user_id", cara.id).single()).data).toEqual({ user_id: cara.id, user_email: cara.email });
+  });
+});
+
+describe("learning records", () => {
+  let sessionId = "";
+  let planId = "";
+  let revisionId = "";
+  const lesson = { id: "afz-verify-ai-claims", version: "2026-12-21.1" };
+  const versions = { engine: "engine.2026-12-21.1", template: "t", skillGraph: "s", lessons: "lessons.2026-12-21.1", catalog: "c", assessment: {} };
+  const keys = [
+    { lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a", option_ids: ["a1", "a2", "a3"], answer_option_id: "a2" },
+    { lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-other", option_ids: ["o1", "o2", "o3"], answer_option_id: "o1" },
+  ];
+  const requirements = [
+    { kind: "check", block_id: "b-check-a", lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a" },
+    { kind: "exercise", block_id: "ex-1", count: 2 },
+    { kind: "reflection", block_id: "reflect", min_length: 20 },
+  ];
+  const issueArgs = (date: string, extra: Record<string, unknown> = {}) => ({
+    p_user_id: ana.id, p_revision_id: revisionId, p_local_date: date, p_session_minutes: 24, p_planned_minutes: 22, p_script_id: `session:test:${date}`,
+    p_requirements: requirements, p_reviews: [{ skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, offsets: [2, 7, 21, 60] }],
+    p_tasks: [{ task_key: `${date}-1`, kind: "lesson", skill_id: "ai.verify-claims", lesson_id: lesson.id, lesson_version: lesson.version, minutes: 12 }],
+    p_check_keys: keys, ...extra,
+  });
+
+  beforeAll(async () => {
+    // The server issuer (lib/learning/persistence/issuer.server.ts) through the service-role-only functions.
+    const plan = await admin.rpc("issue_plan", {
+      p_user_id: ana.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
+      p_placement: { blueprint_version: "bp.test", bank_version: "bank.test", starting_level: "foundations", skills: {}, item_ids: [] },
+      p_reason: "initial", p_inputs: { sessionMinutes: 24 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04",
+    });
+    expect(plan.error).toBeNull();
+    ({ planId, revisionId } = plan.data as { planId: string; revisionId: string });
+    const session = await admin.rpc("issue_session", issueArgs("2027-01-04"));
+    expect(session.error).toBeNull();
+    sessionId = (session.data as { sessionId: string }).sessionId;
+  });
+
+  it("hides one learner's plan and sessions from another, and from anon", async () => {
+    expect((await ana.client.from("scheduled_sessions").select("id").eq("id", sessionId)).data).toHaveLength(1);
+    expect((await ben.client.from("scheduled_sessions").select("id").eq("id", sessionId)).data).toHaveLength(0);
+    expect((await ben.client.from("learning_plans").select("id")).data).toHaveLength(0);
+    expect((await ben.client.from("plan_revisions").select("id")).data).toHaveLength(0);
+  });
+
+  it("refuses client writes to issued and verified records", async () => {
+    expect((await ana.client.from("scheduled_sessions").insert({ user_id: ana.id, plan_id: randomUUID(), revision_id: randomUUID(), local_date: "2027-01-05", planned_minutes: 1, script_id: "x", requirements: [] })).error?.code).toBe("42501");
+    expect((await ana.client.from("scheduled_sessions").update({ requirements: [] }).eq("id", sessionId)).error?.code).toBe("42501");
+    expect((await ana.client.from("knowledge_check_results").insert({ user_id: ana.id, session_id: sessionId, lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a", option_id: "a1", attempt: 1, correct: true, revealed: true })).error?.code).toBe("42501");
+    expect((await ana.client.from("completion_events").insert({ user_id: ana.id, session_id: sessionId, client_event_id: randomUUID(), requirements_digest: "x" })).error?.code).toBe("42501");
+    expect((await ana.client.from("review_schedules").insert({ user_id: ana.id, skill_id: "x", lesson_id: "x", lesson_version: "x", source_session_id: sessionId, offset_days: 1, due_date: "2027-01-05" })).error?.code).toBe("42501");
+  });
+
+  it("won't complete a session before its activities are done", async () => {
+    const result = await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: randomUUID() });
+    expect(result.error).toBeNull();
+    expect(result.data).toEqual({ status: "incomplete", missing: ["check-a", "ex-1", "reflect"] });
+  });
+
+  it("marks knowledge checks from the private keys, never from the client", async () => {
+    const call = (client: SupabaseClient, option: string, check = "check-a") =>
+      client.rpc("submit_knowledge_check", { p_session_id: sessionId, p_lesson_id: lesson.id, p_lesson_version: lesson.version, p_check_id: check, p_option_id: option });
+    expect((await call(ben.client, "a2")).error?.message).toMatch(/session not found/);
+    expect((await call(ana.client, "a2", "check-other")).error?.message).toMatch(/not part of this session/);
+    expect((await call(ana.client, "zz")).error?.message).toMatch(/unknown option/);
+    expect((await call(ana.client, "a1")).data).toEqual({ correct: false, attempt: 1, revealed: false });
+    expect((await call(ana.client, "a3")).data).toEqual({ correct: false, attempt: 2, revealed: true, correctOptionId: "a2" });
+    const stale = await ana.client.rpc("submit_knowledge_check", { p_session_id: sessionId, p_lesson_id: lesson.id, p_lesson_version: "2020-01-01.1", p_check_id: "check-a", p_option_id: "a2" });
+    expect(stale.error).not.toBeNull();
+    expect(env.sql("select count(*) from private.lesson_check_keys")).not.toBe("");
+    expect((await ana.client.from("knowledge_check_results").select("correct, revealed").eq("session_id", sessionId)).data).toHaveLength(2);
+  });
+
+  it("binds evidence to the learner's own session", async () => {
+    expect((await ben.client.from("exercise_evidence").insert({ session_id: sessionId, block_id: "ex-1", kind: "exercise", items_done: 2 })).error).not.toBeNull();
+    expect((await ana.client.from("exercise_evidence").insert({ session_id: sessionId, block_id: "ex-1", kind: "exercise", items_done: 1 })).error).toBeNull();
+    const partial = await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: randomUUID() });
+    expect(partial.data).toEqual({ status: "incomplete", missing: ["ex-1", "reflect"] });
+    expect((await ana.client.from("exercise_evidence").update({ items_done: 2 }).eq("session_id", sessionId).eq("block_id", "ex-1")).error).toBeNull();
+    expect((await ana.client.from("reflections").insert({ session_id: sessionId, local_date: "2027-01-04", text: "too short" })).error).toBeNull();
+    expect((await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: randomUUID() })).data).toEqual({ status: "incomplete", missing: ["reflect"] });
+    // Study time is recorded but never counts toward completion.
+    expect((await ana.client.from("study_time").insert({ session_id: sessionId, local_date: "2027-01-04", active_seconds: 3600, source: "web" })).error).toBeNull();
+    expect((await ana.client.from("reflections").update({ text: "I'll check every statistic against its source." }).eq("session_id", sessionId)).error).toBeNull();
+  });
+
+  it("completes once with verified evidence, idempotently, and schedules the spaced reviews", async () => {
+    const eventId = randomUUID();
+    const done = await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: eventId });
+    expect(done.data).toEqual({ status: "completed", replayed: false });
+    const replay = await ana.client.rpc("complete_session", { p_session_id: sessionId, p_client_event_id: eventId });
+    expect(replay.data).toMatchObject({ status: "completed", replayed: true });
+    const reviews = await ana.client.from("review_schedules").select("offset_days, due_date").order("offset_days");
+    expect(reviews.data).toEqual([
+      { offset_days: 2, due_date: "2027-01-06" },
+      { offset_days: 7, due_date: "2027-01-11" },
+      { offset_days: 21, due_date: "2027-01-25" },
+      { offset_days: 60, due_date: "2027-03-05" },
+    ]);
+    expect((await ben.client.from("review_schedules").select("id")).data).toHaveLength(0);
+    // Completed history can't be rewritten, even by the server: the service role has no write
+    // grant (migration 0400), and the table is append-only for its owner too.
+    expect((await admin.from("completion_events").update({ requirements_digest: "changed" }).eq("session_id", sessionId)).error?.code).toBe("42501");
+    expect(() => env.sql(`update public.completion_events set requirements_digest = 'changed' where session_id = '${sessionId}'`)).toThrow(/append-only/);
+    expect((await ana.client.rpc("submit_knowledge_check", { p_session_id: sessionId, p_lesson_id: lesson.id, p_lesson_version: lesson.version, p_check_id: "check-a", p_option_id: "a2" })).error?.message).toMatch(/not open/);
+  });
+
+  it("deduplicates sync events per learner by client event id", async () => {
+    const clientEventId = randomUUID();
+    const event = { client_event_id: clientEventId, kind: "reflection", payload: { text: "offline reflection" }, device_id: "test-device" };
+    expect((await ana.client.from("sync_events").insert(event)).error).toBeNull();
+    expect((await ana.client.from("sync_events").insert(event)).error?.code).toBe("23505");
+    expect((await ben.client.from("sync_events").insert(event)).error).toBeNull();
+    expect((await ana.client.from("sync_events").select("client_event_id")).data).toHaveLength(1);
+  });
+
+  it("lets only the service role issue, and only through the issuing functions", async () => {
+    for (const client of [anon, ana.client]) {
+      expect((await client.rpc("issue_session", issueArgs("2027-01-05"))).error?.code, "issue_session").toBe("42501");
+      expect((await client.rpc("issue_plan", { p_user_id: ana.id, p_track_id: "x", p_start_date: "2027-01-04", p_end_date: "2027-02-04", p_time_zone: "UTC", p_placement: null, p_reason: "initial", p_inputs: {}, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-04" })).error?.code, "issue_plan").toBe("42501");
+    }
+    // Direct writes by the service role are refused: it can't forge a session, a result or a completion.
+    expect((await admin.from("scheduled_sessions").insert({ user_id: ana.id, plan_id: planId, revision_id: revisionId, local_date: "2027-01-06", planned_minutes: 1, script_id: "x", requirements: [] })).error?.code).toBe("42501");
+    expect((await admin.from("knowledge_check_results").insert({ user_id: ana.id, session_id: sessionId, lesson_id: lesson.id, lesson_version: lesson.version, check_id: "check-a", option_id: "a2", attempt: 9, correct: true, revealed: true })).error?.code).toBe("42501");
+    expect((await admin.from("completion_events").insert({ user_id: ana.id, session_id: sessionId, client_event_id: randomUUID(), requirements_digest: "x" })).error?.code).toBe("42501");
+    // It still reads, for support.
+    expect((await admin.from("scheduled_sessions").select("id").eq("id", sessionId)).data).toHaveLength(1);
+  });
+
+  it("issues idempotently, guards answer keys, and keeps sessions inside the current plan", async () => {
+    const again = await admin.rpc("issue_session", issueArgs("2027-01-04"));
+    expect(again.data).toEqual({ sessionId, replayed: true });
+    const changedKey = await admin.rpc("issue_session", issueArgs("2027-01-06", { p_check_keys: [{ ...keys[0], answer_option_id: "a1" }] }));
+    expect(changedKey.error?.message).toMatch(/changed without a version bump/);
+    const missingKey = await admin.rpc("issue_session", issueArgs("2027-01-06", { p_check_keys: [], p_requirements: [{ kind: "check", block_id: "b", lesson_id: "unknown-lesson", lesson_version: "1", check_id: "c" }] }));
+    expect(missingKey.error?.message).toMatch(/missing answer key/);
+    expect((await admin.rpc("issue_session", issueArgs("2026-12-01"))).error?.message).toMatch(/outside the plan/);
+    expect((await admin.rpc("issue_session", { ...issueArgs("2027-01-06"), p_user_id: ben.id })).error?.message).toMatch(/revision not found/);
+  });
+
+  it("a new revision supersedes open sessions from its date and never touches completed history", async () => {
+    const open = await admin.rpc("issue_session", issueArgs("2027-01-08"));
+    const openId = (open.data as { sessionId: string }).sessionId;
+    const revised = await admin.rpc("issue_plan", {
+      p_user_id: ana.id, p_track_id: "ai-from-zero", p_start_date: "2027-01-04", p_end_date: "2027-04-04", p_time_zone: "Europe/Belgrade",
+      p_placement: null, p_reason: "schedule_change", p_inputs: { sessionMinutes: 45 }, p_versions: versions, p_plan: {}, p_effective_from: "2027-01-05",
+    });
+    expect(revised.data).toMatchObject({ planId, revision: 2 });
+    const sessions = await ana.client.from("scheduled_sessions").select("id, status").in("id", [sessionId, openId]);
+    expect(Object.fromEntries((sessions.data ?? []).map((row) => [row.id, row.status]))).toEqual({ [sessionId]: "completed", [openId]: "superseded" });
+    expect((await ana.client.from("task_occurrences").select("status").eq("session_id", openId)).data).toEqual([{ status: "superseded" }]);
+    expect((await ana.client.from("completion_events").select("id").eq("session_id", sessionId)).data).toHaveLength(1);
+    // The old revision can no longer issue sessions.
+    expect((await admin.rpc("issue_session", issueArgs("2027-01-11"))).error?.message).toMatch(/not current/);
+    expect((await ana.client.from("plan_revisions").select("revision").order("revision")).data).toEqual([{ revision: 1 }, { revision: 2 }]);
+  });
+});
+
+describe("authentication at the API", () => {
+  it("rejects an invalid or expired token instead of treating the request as anonymous", async () => {
+    const forged = createClient(env.apiUrl, env.anonKey, { ...options, global: { headers: { Authorization: "Bearer not-a-real-token" } } });
+    const result = await forged.from("porch").select("new_id").limit(1);
+    expect(result.error).not.toBeNull();
+    const expired = createClient(env.apiUrl, env.anonKey, {
+      ...options,
+      global: { headers: { Authorization: `Bearer ${expiredToken()}` } },
+    });
+    expect((await expired.from("porch").select("new_id").limit(1)).error).not.toBeNull();
+  });
+});
+
+describe("Phase 02B.1: what the app does under the hardened schema", () => {
+  it("still refuses the old column lists and anon-key writes (the pre-02B.1 routes)", async () => {
+    expect((await anon.from("porch").select("new_id, created_at, text, source, email, likes")).error?.code).toBe("42501");
+    expect((await anon.from("porch-comments").select("id, message, sourceId, created_at, userInfo")).error?.code).toBe("42501");
+    expect((await anon.from("porch").insert({ text: "x", source: null, email: "a@example.test" })).error?.code).toBe("42501");
+  });
+
+  it("serves the app's public column lists to anyone", async () => {
+    expect((await anon.from("porch").select("new_id, created_at, text, source, like_count").limit(1)).error).toBeNull();
+    expect((await anon.from("porch-comments").select("id, message, sourceId, created_at").limit(1)).error).toBeNull();
+    expect((await anon.from("comments").select("id, message, sourceId").limit(1)).error).toBeNull();
+    expect((await anon.from("sources").select("id, created_at, text, source, category, like").limit(1)).error).toBeNull();
+  });
+
+  it("answers 'is this mine' for the caller only, without exposing authors", async () => {
+    const post = await cara.client.from("porch").insert({ text: "cara's update", source: "https://example.test/c" }).select("new_id").single();
+    const postId = must(post.data).new_id as string;
+    const own = await cara.client.rpc("my_porch_posts");
+    expect((own.data as { new_id: string }[]).map((row) => row.new_id)).toContain(postId);
+    expect(((await ben.client.rpc("my_porch_posts")).data as { new_id: string }[]).map((row) => row.new_id)).not.toContain(postId);
+    expect((await anon.rpc("my_porch_posts")).error?.code).toBe("42501");
+
+    const caraComment = await cara.client.from("porch-comments").insert({ message: "my own note", sourceId: postId }).select("id").single();
+    const benComment = await ben.client.from("porch-comments").insert({ message: "nice one", sourceId: postId }).select("id").single();
+    const mine = (await cara.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data as string[];
+    expect(mine).toEqual([must(caraComment.data).id]);
+    expect((await ben.client.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).data).toEqual([must(benComment.data).id]);
+    expect((await ben.client.rpc("my_comment_ids", { p_table: "profile", p_source_id: "1" })).error).not.toBeNull();
+    expect((await anon.rpc("my_comment_ids", { p_table: "porch-comments", p_source_id: String(postId) })).error?.code).toBe("42501");
+  });
+
+  it("notifies a post's author of someone else's comment, through the database only", async () => {
+    const post = await cara.client.from("porch").insert({ text: "notify me", source: "https://example.test/n" }).select("new_id").single();
+    const postId = must(post.data).new_id as string;
+    const before = (await cara.client.from("notifications").select("id")).data?.length ?? 0;
+    await cara.client.from("porch-comments").insert({ message: "my own comment", sourceId: postId });
+    expect((await cara.client.from("notifications").select("id")).data).toHaveLength(before);
+    await ben.client.from("porch-comments").insert({ message: "a comment from ben", sourceId: postId });
+    const notes = await cara.client.from("notifications").select("type, source_id, message, is_read").order("created_at", { ascending: false }).limit(1);
+    expect(notes.data).toEqual([{ type: "porch_comment", source_id: String(postId), message: "A community member commented on your Porch update.", is_read: false }]);
+    // Clients can't create notifications themselves.
+    expect((await ben.client.from("notifications").insert({ type: "porch_comment", message: "spam" })).error?.code).toBe("42501");
+    expect((await ben.client.from("notifications").select("id").eq("source_id", String(postId))).data).toHaveLength(0);
+  });
+
+  it("creates and updates the learner's own activity row with their token", async () => {
+    // One activity row per account (production: unique user_email). Start cara from none.
+    env.sql(`delete from public.user_activity where user_id = '${cara.id}'`);
+    const created = await cara.client.from("user_activity").insert({ weekly_goal: 3 }).select("id, weekly_goal").single();
+    expect(created.error).toBeNull();
+    expect((await cara.client.from("user_activity").insert({ weekly_goal: 4 })).error?.code).toBe("23505");
+    expect(env.sql(`select user_id from public.user_activity where id = '${must(created.data).id}'`)).toBe(cara.id);
+    expect((await ben.client.from("user_activity").update({ weekly_goal: 7 }).eq("id", must(created.data).id).select("id")).data).toHaveLength(0);
+  });
+});
+
+describe("Phase 02B.2: public author names (migration 0500)", () => {
+  it("shows a username, else the email name, and the email only when the author shares it", async () => {
+    const post = await cara.client.from("porch").insert({ text: "named post", source: "https://example.test/named" }).select("new_id").single();
+    const postId = must(post.data).new_id as string;
+    await ben.client.from("porch-comments").insert({ message: "named comment", sourceId: postId });
+    const author = async () => must((await anon.from("porch_public").select("author_name, author_email").eq("new_id", postId).single()).data);
+
+    expect(await author()).toEqual({ author_name: `cara.${run}`, author_email: null });
+    expect((await cara.client.from("profile").update({ username: `cara-${run}` }).eq("id", cara.id).select("username")).data).toEqual([{ username: `cara-${run}` }]);
+    expect(await author()).toEqual({ author_name: `cara-${run}`, author_email: null });
+    await cara.client.from("profile").update({ share_email: true }).eq("id", cara.id);
+    expect(await author()).toEqual({ author_name: `cara-${run}`, author_email: cara.email });
+    await cara.client.from("profile").update({ username: null, share_email: false }).eq("id", cara.id);
+    expect(await author()).toEqual({ author_name: `cara.${run}`, author_email: null });
+
+    const comment = await anon.from("porch_comments_public").select("message, author_name, author_email").eq("sourceId", postId);
+    expect(comment.data).toEqual([{ message: "named comment", author_name: "ben.legacy", author_email: null }]);
+    expect((await anon.from("comments_public").select("id, message, sourceId, author_name, author_email").limit(1)).error).toBeNull();
+  });
+
+  it("publishes no ids or emails through the views, and they are read-only", async () => {
+    expect((await anon.from("porch_public").select("user_id").limit(1)).error).not.toBeNull();
+    expect((await anon.from("porch_public").select("email").limit(1)).error).not.toBeNull();
+    expect((await anon.from("porch_comments_public").select("userInfo").limit(1)).error).not.toBeNull();
+    // Refused either for lack of a grant (42501) or because a joined view isn't updatable (55000).
+    expect(["42501", "55000"]).toContain((await cara.client.from("porch_public").update({ text: "x" }).eq("new_id", SEEDED_POST)).error?.code);
+    expect(["42501", "55000"]).toContain((await anon.from("porch_public").insert({ text: "x" })).error?.code);
+  });
+
+  it("lets a learner change only their own username and email choice, with unique, valid names", async () => {
+    expect((await ben.client.from("profile").update({ username: "not-ben" }).eq("id", cara.id).select("id")).data).toHaveLength(0);
+    expect((await cara.client.from("profile").update({ is_subscribed: true }).eq("id", cara.id)).error?.code).toBe("42501");
+    expect((await cara.client.from("profile").update({ username: "Bad Name!" }).eq("id", cara.id)).error?.code).toBe("23514");
+    expect((await ben.client.from("profile").update({ username: `taken-${run}` }).eq("id", ben.id)).error).toBeNull();
+    expect((await cara.client.from("profile").update({ username: `taken-${run}` }).eq("id", cara.id)).error?.code).toBe("23505");
+    expect((await anon.from("profile").update({ username: "anon-name" }).eq("id", cara.id)).error?.code).toBe("42501");
+    await ben.client.from("profile").update({ username: null }).eq("id", ben.id);
+  });
+});
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error("missing value");
+  return value;
+}
+
+/** A well-formed JWT whose signature and expiry are both wrong. */
+function expiredToken(): string {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: randomUUID(), role: "authenticated", exp: 1_600_000_000 })}.c2lnbmF0dXJl`;
+}

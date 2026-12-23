@@ -1,37 +1,32 @@
-import { NextApiRequest, NextApiResponse } from "next";
-import supabaseAdmin from "@/lib/supabase/supabaseAdmin";
+import type { NextApiRequest, NextApiResponse } from "next";
+import { requireLearner } from "lib/auth/server";
 
-const handler = async (req: NextApiRequest, res: NextApiResponse) => {
-  const { email } = req.query;
+const NOTIFICATION_COLUMNS = "id, type, source_id, message, is_read, created_at";
 
-  if (!email || typeof email !== "string") {
-    return res.status(400).json({
-      message: "Email is required.",
-    });
+/** Older rows embed the actor's email in `message`; show a neutral text instead. */
+function publicMessage(type: string | null, message: string | null) {
+  if (type === "porch_comment") return "A community member commented on your Porch update.";
+  return message ?? "";
+}
+
+/**
+ * The signed-in learner's latest notifications, read with their own database client: RLS
+ * returns only rows addressed to them. Actor details are never returned.
+ */
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return res.status(405).json({ message: "Method not allowed." });
   }
 
-  if (req.method === "GET") {
-    const { data, error } = await supabaseAdmin
-      .from("notifications")
-      .select("*")
-      .eq("recipient_email", email)
-      .order("created_at", { ascending: false })
-      .limit(20);
+  const learner = await requireLearner(req, res);
+  if (!learner) return;
 
-    if (error) {
-      console.error("Failed to fetch notifications:", error);
-
-      return res.status(500).json({
-        message: "Failed to fetch notifications.",
-      });
-    }
-
-    return res.status(200).json(data ?? []);
+  const { data, error } = await learner.db.from("notifications").select(NOTIFICATION_COLUMNS).order("created_at", { ascending: false }).limit(20);
+  if (error) {
+    console.error("Failed to fetch notifications:", error.code);
+    return res.status(500).json({ message: "Failed to fetch notifications." });
   }
 
-  return res.status(405).json({
-    message: "Method not allowed.",
-  });
-};
-
-export default handler;
+  return res.status(200).json((data ?? []).map((row) => ({ ...row, message: publicMessage(row.type, row.message) })));
+}

@@ -21,7 +21,6 @@ export const Preloader: FC<PreloaderProps> = ({
     >
       <Image
         id="preloader-active"
-        className="animate-bounce"
         src="/images/logo/slavoio-logo.png"
         width={300}
         height={300}

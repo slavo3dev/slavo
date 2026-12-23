@@ -3,24 +3,28 @@ import type { NextPage } from "next";
 import Head from "next/head";
 import {
   FeaturedPosts,
-  Growth,
   Solution,
   Hero,
   PorchShowcase,
-  SeoTextBlock,
-  WhoItsFor,
-  ProgramsOverview,
-  FreeResourcesTeaser,
   HeadBasePage,
 } from "@components";
 import { getFeaturedPosts } from "lib/posts-lib";
+import styles from "styles/Homepage.module.css";
+import {
+  LearningPaths,
+  DeliberatePractice,
+  DailySession,
+  BuildAndShare,
+  FounderIntroduction,
+  FinalLearningCallToAction,
+} from "components/Marketing/LearningExperience";
 
 const Home: NextPage = ({ posts }: any) => {
   return (
     <>
       <HeadBasePage
-        title="Web Development Mentorship &  Habit System | Slavo"
-        description="Learn web development with a structured roadmap, daily accountability, and mentorship. Build coding habits, ship projects, and transition into tech."
+        title="Never Stop Learning | Slavo.io"
+        description="Learn something new, practice with purpose, and build something real. Slavo.io is a learning and builder community for AI and technology."
         canonicalPath="/"
       />
       <Head>
@@ -30,24 +34,28 @@ const Home: NextPage = ({ posts }: any) => {
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "WebSite",
-              name: "Slavo",
+              name: "Slavo.io",
               url: "https://www.slavo.io",
               description:
-                "Web development mentorship and coding habit system with accountability and curated resources.",
+                "A learning and builder community for AI, technology, deliberate practice, and real-world projects.",
             }),
           }}
         />
       </Head>
-      <Hero />
-      <SeoTextBlock />
-      <WhoItsFor />
-      <ProgramsOverview />
-      <PorchShowcase limit={9} className="bg-white" />
-      <FreeResourcesTeaser />
-      <FeaturedPosts posts={posts} />
-      {/* <LearningSources /> */}
-      <Solution />
-      <Growth />
+      <main className={styles.homePage}>
+        <Hero />
+        <Solution />
+        <LearningPaths />
+        <DeliberatePractice />
+        <DailySession />
+        <BuildAndShare />
+        <div id="community" className="bg-subtle">
+          <PorchShowcase limit={6} />
+        </div>
+        <FeaturedPosts posts={posts} />
+        <FounderIntroduction />
+        <FinalLearningCallToAction />
+      </main>
     </>
   );
 };

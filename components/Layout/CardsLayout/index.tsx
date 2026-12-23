@@ -6,6 +6,8 @@ import { Edit, Check, Link as LinkIcon, Mail } from "lucide-react";
 type Porch = {
   source?: string | null;
   likes?: string[] | null;
+  /** Preferred over `likes`: the server sends counts, not lists of emails. */
+  likesCount?: number;
   email?: string | null;
   new_id?: string | number | null;
 };
@@ -75,7 +77,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
     () => (Array.isArray(porch?.likes) ? porch.likes : []),
     [porch?.likes],
   );
-  const likesCount = safeLikes.length;
+  const likesCount = typeof porch?.likesCount === "number" ? porch.likesCount : safeLikes.length;
 
   const safePorchId = useMemo(() => {
     const raw = porch?.new_id;
@@ -109,27 +111,27 @@ export const CardLayout: FC<CardLayoutProps> = ({
   };
 
   return (
-    <div className="flex flex-col overflow-hidden transition-all duration-200 transform bg-white shadow group rounded-xl hover:shadow-lg hover:-translate-y-1 hover:bg-sky-100">
+    <div className="flex flex-col overflow-hidden transition-all duration-200 transform bg-white shadow group rounded-xl hover:shadow-lg hover:-translate-y-1 hover:bg-subtle">
       <div className="flex-1 px-4 py-3">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
-          <b className="text-xl text-transparent bg-clip-text bg-gradient-to-r from-blue-700 via-blue-500 to-blue-800">
+          <b className="text-xl text-primary">
             {title}
           </b>
 
           {formattedDate ? (
-            <p className="text-sm text-gray-500">{formattedDate}</p>
+            <p className="text-sm text-muted">{formattedDate}</p>
           ) : null}
         </div>
 
         {/* Meta box */}
-        <div className="flex flex-col gap-1 mt-3 break-all bg-gray-200 border-4 border-gray-200 rounded-xl p-2">
+        <div className="flex flex-col gap-1 mt-3 break-all bg-border border-4 border-border rounded-xl p-2">
           {/* email */}
           {porch?.email ? (
             <a
               href={`mailto:${porch.email}`}
               title={String(porch.email)}
-              className="flex items-center gap-2 text-sm font-medium text-gray-900 hover:underline"
+              className="flex items-center gap-2 text-sm font-medium text-primary hover:underline"
             >
               <Mail size={14} />
               <span className="whitespace-normal">
@@ -144,7 +146,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
               href={sourceHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 text-sm font-medium text-gray-900 hover:underline"
+              className="flex items-center gap-2 text-sm font-medium text-primary hover:underline"
               title={safeSource}
             >
               <LinkIcon size={14} />
@@ -153,7 +155,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
               </span>
             </a>
           ) : (
-            <p className="text-sm font-medium text-gray-500">
+            <p className="text-sm font-medium text-muted">
               <b>Source:</b>{" "}
               <span className="italic">Not provided</span>
             </p>
@@ -161,7 +163,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
 
           {/* date row (don’t show “undefined”) */}
           {formattedDate ? (
-            <p className="text-sm font-medium text-gray-900">
+            <p className="text-sm font-medium text-primary">
               <b>Date:</b>{" "}
               <span className="whitespace-normal">
                 {formattedDate}
@@ -171,23 +173,23 @@ export const CardLayout: FC<CardLayoutProps> = ({
         </div>
 
         {/* Comment + edit */}
-        <div className="px-2 py-4 mt-auto border-gray-100 sm:px-1">
+        <div className="px-2 py-4 mt-auto border-border sm:px-1">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center w-full">
               {isEditing ? (
                 <textarea
                   value={tempComment}
                   onChange={(e) => setTempComment(e.target.value)}
-                  className="w-full min-h-[96px] p-2 border border-gray-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[96px] p-2 border border-border rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-functional/30"
                   placeholder="Write an update…"
                 />
               ) : (
-                <p className="pl-1 text-base font-medium text-gray-900 whitespace-pre-wrap">
+                <p className="pl-1 text-base font-medium text-primary whitespace-pre-wrap">
                   {displayComment || "—"}
                   {shouldShowReadMore && (
                     <button
                       onClick={handleMore}
-                      className="ml-2 text-sm font-semibold text-blue-700 hover:text-blue-800 hover:underline"
+                      className="ml-2 text-sm font-semibold text-primary hover:text-primary hover:underline"
                       type="button"
                     >
                       read more
@@ -202,7 +204,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
                 {isEditing ? (
                   <button
                     onClick={handleUpdateClick}
-                    className="inline-flex items-center justify-center rounded-lg px-2 py-1 text-green-600 hover:bg-green-50"
+                    className="inline-flex items-center justify-center rounded-lg px-2 py-1 text-success hover:bg-success/10"
                     type="button"
                     title="Save"
                     disabled={!submitChange || !safePorchId}
@@ -212,7 +214,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
                 ) : (
                   <button
                     onClick={handleEditClick}
-                    className="inline-flex items-center justify-center rounded-lg px-2 py-1 text-blue-600 hover:bg-blue-50"
+                    className="inline-flex items-center justify-center rounded-lg px-2 py-1 text-primary hover:bg-subtle"
                     type="button"
                     title="Edit"
                   >
@@ -226,7 +228,7 @@ export const CardLayout: FC<CardLayoutProps> = ({
 
         {/* Likes */}
         <div className="p-2">
-          <p className="text-sm text-black">
+          <p className="text-sm text-primary">
             <b>Likes:</b> {likesCount}
           </p>
 
@@ -245,9 +247,9 @@ export const CardLayout: FC<CardLayoutProps> = ({
               >
                 <div className="flex items-center justify-center w-10 h-10">
                   {hasVoted ? (
-                    <AiFillHeart className="w-5 h-5 text-red-400 transition-transform duration-300 transform scale-125 hover:scale-150 hover:rotate-12" />
+                    <AiFillHeart className="w-5 h-5 text-danger transition-transform duration-300 transform scale-125 hover:scale-150 hover:rotate-12" />
                   ) : (
-                    <GiCheckMark className="w-5 h-5 text-blue-500 transition-transform duration-300 transform scale-125 hover:scale-150 hover:rotate-12" />
+                    <GiCheckMark className="w-5 h-5 text-primary transition-transform duration-300 transform scale-125 hover:scale-150 hover:rotate-12" />
                   )}
                 </div>
               </button>

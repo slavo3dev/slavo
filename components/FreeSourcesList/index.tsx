@@ -4,12 +4,11 @@ import { FreeSource } from "./FreeSource";
 
 interface Fact {
   id: number;
-  likes: string[];
+  likesCount: number;
+  likedByMe: boolean;
   text: string; // normalize to string
   source: string; // normalize to string
   category?: string; // ✅ IMPORTANT: NOT null (to match FreeSource)
-  email?: string | null;
-  new_id?: string | number | null;
 }
 
 interface FreeSourcesListProps {
@@ -26,12 +25,11 @@ export const FreeSourcesList: FC<FreeSourcesListProps> = ({
     if (!Array.isArray(facts)) return [];
     return facts.map((f: any) => ({
       id: Number(f?.id ?? 0),
-      likes: Array.isArray(f?.likes) ? f.likes : [],
+      likesCount: Number.isInteger(f?.likesCount) ? f.likesCount : 0,
+      likedByMe: f?.likedByMe === true,
       text: (f?.text ?? "").toString(),
       source: (f?.source ?? "").toString(),
       category: f?.category == null ? undefined : String(f.category), // ✅ convert null -> undefined
-      email: f?.email ?? null,
-      new_id: f?.new_id ?? null,
     }));
   }, [facts]);
 
@@ -45,7 +43,7 @@ export const FreeSourcesList: FC<FreeSourcesListProps> = ({
   return (
     <section className="py-1 sm:py-1 lg:py-1 border-y-4">
       <div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8 ">
-        <div className="mx-auto overflow-hidden bg-gray-100 rounded-xl">
+        <div className="mx-auto overflow-hidden bg-subtle rounded-xl">
           <div className="py-5 sm:p-6">
             <div className="mt-6 space-y-3">
               {safeFacts.map((fact) => (
@@ -62,7 +60,7 @@ export const FreeSourcesList: FC<FreeSourcesListProps> = ({
       </div>
 
       <div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
-        <p className="mt-5 text-lg font-medium text-gray-800 text-center">
+        <p className="mt-5 text-lg font-medium text-primary text-center">
           There are {safeFacts.length} sources. Add your own source!
         </p>
       </div>

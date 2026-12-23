@@ -1,12 +1,16 @@
 import supabase from "lib/supabase";
 import { useState, FC } from "react";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
+import { authCallbackUrl, safeReturnPath } from "@/lib/auth/returnPath";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 interface CreateAccountProps {
   signIn: () => void; 
+  /** Same-site path to return to after confirming the account (validated). */
+  returnTo?: string;
 }
 
-export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
+export const CreateAccount: FC<CreateAccountProps> = ( { signIn, returnTo }  ) =>
 {
 	const router = useRouter();
 	const [newUserEmail, setNewUserEmail] = useState<string>("");
@@ -19,12 +23,12 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 
 	const signUpWithEmail = async () => {
 		try {
-			const { data, error } = await supabase.auth.signUp({
+			const { error } = await supabase.auth.signUp({
 				email: newUserEmail,
 				password: newUserPassword,
+				// The confirmation link returns through /auth/callback (PKCE), which signs the learner in.
+				options: { emailRedirectTo: authCallbackUrl(window.location.origin, returnTo) },
 			});
-			console.log(newUserEmail);
-			console.log(newUserPassword);
 			if (error) {
 				let customMessage;
 				if (error.message === "User already registered") {
@@ -36,12 +40,9 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 
 				setSignUpError(customMessage);
 			} else {
-				console.log(`"Sign up successful"`);
-				const user = JSON.stringify(data);
-				console.log(user)
 				setEmailConfirmationSent(true);
 				setTimeout(() => {
-					router.push('/')
+					router.push(returnTo ? safeReturnPath(returnTo) : '/')
 				}, 3000);
 			}
 		} catch (error) {
@@ -52,7 +53,7 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 
 	const CongratsMessage = (   
 		<div className="flex min-h-screen flex-col">
-			<div className="bg-[#365CCE] min-h-screen text-white flex py-20 justify-center gap-5">
+			<div className="bg-primary min-h-screen text-white flex py-20 justify-center gap-5">
 				<div className="flex flex-col gap-3">
 					<div className="text-center text-sm sm:text-xl tracking-widest font-normal">
 						THANKS FOR SIGNING UP!
@@ -60,7 +61,7 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 					<div className="text-xl sm:text-3xl text-center tracking-wider font-bold capitalize">
 						Check your email to verify account. 
 					</div>
-					<div className="text-sm sm:text-md text-center font-bold capitalize text-slate-300">
+					<div className="text-sm sm:text-md text-center font-bold capitalize text-white/70">
 					You will be redirected to  the home page soon. 	
 					</div>
 				</div>
@@ -75,9 +76,9 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 									<form action="#" method="POST">
 										<div className="space-y-5">
 											<div>
-												<label className="text-base font-medium text-gray-900"> Email address </label>
-												<div className="mt-2.5 relative text-gray-400 focus-within:text-gray-600">
-													<div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+												<label className="text-base font-medium text-primary"> Email address </label>
+												<div className="mt-2.5 relative text-muted focus-within:text-secondary">
+													<div className="absolute inset-y-0 left-0 z-10 flex items-center pl-3 pointer-events-none">
 														<svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 															<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
 														</svg>
@@ -91,15 +92,15 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 														name="email"
 														id="email"
 														placeholder="Enter email to get started"
-														className="block w-full py-4 pl-10 pr-4 text-black placeholder-gray-500 transition-all duration-200 bg-white border border-gray-200 rounded-md focus:outline-none focus:border-blue-600 caret-blue-600"
+														className="block w-full py-4 pl-10 pr-4 text-primary placeholder-muted transition-all duration-200 bg-white border border-border rounded-md focus:outline-none focus:border-primary caret-primary"
 													/>
 												</div>
 											</div>
 
 											<div>
-												<label className="text-base font-medium text-gray-900"> Password </label>
-												<div className="mt-2.5 relative text-gray-400 focus-within:text-gray-600">
-													<div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+												<label className="text-base font-medium text-primary"> Password </label>
+												<div className="mt-2.5 relative text-muted focus-within:text-secondary">
+													<div className="absolute inset-y-0 left-0 z-10 flex items-center pl-3 pointer-events-none">
 														<svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 															<path
 																stroke-linecap="round"
@@ -110,23 +111,23 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 														</svg>
 													</div>
 
-													<input
+													<PasswordInput
 														onChange={(e) => {
 															setNewUserPassword(e.target.value);
 														}}
-														type="password"
+														autoComplete="new-password"
 														name="password"
 														id="password"
 														placeholder="Enter your password"
-														className="block w-full py-4 pl-10 pr-4 text-black placeholder-gray-500 transition-all duration-200 bg-white border border-gray-200 rounded-md focus:outline-none focus:border-blue-600 caret-blue-600"
+														className="block w-full py-4 pl-10 pr-4 text-primary placeholder-muted transition-all duration-200 bg-white border border-border rounded-md focus:outline-none focus:border-primary caret-primary"
 													/>
 												</div>
 											</div>
 											
 											<div>
-												<label className="text-base font-medium text-gray-900"> Confirm Password </label>
-												<div className="mt-2.5 relative text-gray-400 focus-within:text-gray-600">
-													<div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+												<label className="text-base font-medium text-primary"> Confirm Password </label>
+												<div className="mt-2.5 relative text-muted focus-within:text-secondary">
+													<div className="absolute inset-y-0 left-0 z-10 flex items-center pl-3 pointer-events-none">
 														<svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 															<path
 																stroke-linecap="round"
@@ -137,31 +138,31 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 														</svg>
 													</div>
 
-													<input
+													<PasswordInput
 														onChange={(e) => {
 															setMatchingPassword(e.target.value);
 														}}
-														type="password"
+														autoComplete="new-password"
 														name="match"
 														id="match"
 														placeholder="Confirm Password"
-														className="block w-full py-4 pl-10 pr-4 text-black placeholder-gray-500 transition-all duration-200 bg-white border border-gray-200 rounded-md focus:outline-none focus:border-blue-600 caret-blue-600"
+														className="block w-full py-4 pl-10 pr-4 text-primary placeholder-muted transition-all duration-200 bg-white border border-border rounded-md focus:outline-none focus:border-primary caret-primary"
 													/>
 												</div>
 											</div>
 
 											<div className="flex items-center">
-												<input type="checkbox" name="agree" id="agree" className="w-5 h-5 text-green-500 bg-white border-gray-200 rounded" checked />
+												<input type="checkbox" name="agree" id="agree" className="w-5 h-5 text-primary bg-white border-border rounded" checked />
 
-												<label className="ml-3 text-sm font-medium text-gray-500">
-											I agree to Postcraft’s <a href="#" title="" className="text-blue-600 hover:text-blue-700 hover:underline">Terms of Service</a> and <a href="#" title="" className="text-blue-600 hover:text-blue-700 hover:underline">Privacy Policy</a>
+												<label className="ml-3 text-sm font-medium text-muted">
+											I agree to Postcraft’s <a href="#" title="" className="text-primary hover:text-primary hover:underline">Terms of Service</a> and <a href="#" title="" className="text-primary hover:text-primary hover:underline">Privacy Policy</a>
 												</label>
 											</div>
-											<div className="text-red-500 italic flex justify-center text-md">
+											<div className="text-danger italic flex justify-center text-md">
 												{signUpError}						
 											</div>
 											<div>
-												<button type="submit" className="inline-flex items-center justify-center w-full px-4 py-4 text-base font-semibold text-white transition-all duration-200 bg-blue-600 border border-transparent rounded-md focus:outline-none hover:bg-blue-700 focus:bg-blue-700"
+												<button type="submit" className="inline-flex items-center justify-center w-full px-4 py-4 text-base font-semibold text-white transition-all duration-200 bg-primary border border-transparent rounded-md focus:outline-none hover:bg-charcoal focus:bg-charcoal"
 													onClick={(e) => {
 														e.preventDefault();
 														if (matchingPassword == newUserPassword) {
@@ -172,7 +173,7 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 													}}>
 											Create account
 												</button>
-												<svg className="w-auto h-4 mx-auto mt-8 text-gray-300" viewBox="0 0 172 16" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+												<svg className="w-auto h-4 mx-auto mt-8 text-border" viewBox="0 0 172 16" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
 													<line y1="-0.5" x2="18.0278" y2="-0.5" transform="matrix(-0.5547 0.83205 0.83205 0.5547 11 1)" />
 													<line y1="-0.5" x2="18.0278" y2="-0.5" transform="matrix(-0.5547 0.83205 0.83205 0.5547 46 1)" />
 													<line y1="-0.5" x2="18.0278" y2="-0.5" transform="matrix(-0.5547 0.83205 0.83205 0.5547 81 1)" />
@@ -212,22 +213,22 @@ export const CreateAccount: FC<CreateAccountProps> = ( { signIn }  ) =>
 									mt-8
 									text-base
 									font-bold
-									text-gray-900
+									text-primary
 									transition-all
 									duration-200
-									bg-gray-100
+									bg-subtle
 									border border-transparent
 									rounded-xl
-									hover:bg-gray-200
-									focus:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-200
+									hover:bg-border
+									focus:bg-border focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-functional
 									font-pj"
-													role="button" onClick={() => router.push("/auth/login")}>
+													role="button" onClick={signIn}>
 													Login in with Github
 												</a>
 											</div>
 										
 											<div className="text-center">
-												<p className="text-base text-gray-600">Already have an account? <a onClick={() => signIn()} className="font-medium text-orange-500 transition-all duration-200 hover:text-orange-600 hover:underline">Login here</a></p>
+												<p className="text-base text-secondary">Already have an account? <a onClick={() => signIn()} className="font-medium text-functional transition-all duration-200 hover:text-functional hover:underline">Login here</a></p>
 											</div>
 										</div>
 									</form>

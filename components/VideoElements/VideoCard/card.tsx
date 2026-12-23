@@ -21,16 +21,16 @@ export const VideoCard: FC<videoCardTypes> = ({ imgUrl, title, name, videoURL })
 							alt={"Video Image"}
 						/>
 						{isAuth ? null : (
-							<div className="bg-black w-full h-full invisible group-hover:visible absolute top-0 left-0 opacity-75 flex items-center justify-center">
+							<div className="bg-primary w-full h-full invisible group-hover:visible absolute top-0 left-0 opacity-75 flex items-center justify-center">
 								<span className="text-white underline"><Link href="/login">Login to watch video</Link></span>
 							</div>
 						)}
 					</div>
-					<div className="bottom-1 bg-white opacity-75 border rounded-b-xl pl-4 text-black font-semibold">
+					<div className="bottom-1 bg-white opacity-75 border rounded-b-xl pl-4 text-primary font-semibold">
 						<span className="bottom-4 title-font w-5/6 sm:w-96">
 							<p>{title}</p>
 						</span>
-						<p className="text-slate-400">{name}</p>
+						<p className="text-muted">{name}</p>
 					</div>
 				</div>
 			</Link>

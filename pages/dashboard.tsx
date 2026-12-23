@@ -6,9 +6,11 @@ import {
   ChangeEvent,
 } from "react";
 import UserInfoContext from "@/context/UserInfoContext";
-import supabase from "@/lib/supabase";
 import { NextPage } from "next";
 import { HeadBasePage, Calendar } from "@components";
+import { LearnerOverview } from "components/Learning/LearnerOverview";
+import { authFetch } from "lib/auth/client";
+import { PublicIdentityCard } from "components/Profile/PublicIdentityCard";
 
 const Dashboard: NextPage = () => {
   const [weeklyGoal, setWeeklyGoal] = useState<number>(1);
@@ -29,9 +31,7 @@ const Dashboard: NextPage = () => {
   const fetchUserAndLearningData = async () => {
     if (!userInfo?.email) return;
     try {
-      const response = await fetch(
-        `/api/getUserActivity?email=${encodeURIComponent(userInfo.email)}`,
-      );
+      const response = await authFetch("/api/getUserActivity");
       const { userActivityData, learningData } =
         await response.json();
 
@@ -144,27 +144,13 @@ const Dashboard: NextPage = () => {
     if (!userInfo?.email) return;
 
     try {
-      const response = await fetch(
-        `/api/getUserActivity?email=${encodeURIComponent(userInfo.email)}`,
-      );
-      const { userActivityData } = await response.json();
-
-      if (userActivityData) {
-        await fetch("/api/updateUserActivity", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: userInfo.email,
-            weekly_goal: selectedGoal,
-          }),
-        });
-      } else {
-        await supabase
-          .from("user_activity")
-          .insert([
-            { user_email: userInfo.email, weekly_goal: selectedGoal },
-          ]);
-      }
+      // Creates the learner's activity row on first use; the server stamps the owner.
+      const response = await authFetch("/api/updateUserActivity", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ weekly_goal: selectedGoal }),
+      });
+      if (!response.ok) throw new Error(`Saving the goal failed (${response.status})`);
 
       setWeeklyGoal(selectedGoal);
       setNotification("✅ Weekly goal updated!");
@@ -191,6 +177,7 @@ const Dashboard: NextPage = () => {
         noIndex
       />
       <main className="max-w-5xl mx-auto px-4 py-8">
+        <LearnerOverview />
         <h2 className="text-2xl font-semibold mb-6">
           Your Weekly Learning Summary
         </h2>
@@ -238,7 +225,7 @@ const Dashboard: NextPage = () => {
               </h3>
               <p className="text-2xl font-bold">
                 {currentStreak}{" "}
-                <span className="text-sm font-normal text-gray-600">
+                <span className="text-sm font-normal text-secondary">
                   days
                 </span>
               </p>
@@ -291,16 +278,17 @@ const Dashboard: NextPage = () => {
           <button
             type="button"
             onClick={saveNewGoal}
-            className="border bg-blue-200 text-sm rounded-full px-3 py-1 hover:bg-opacity-80"
+            className="border bg-subtle text-sm rounded-full px-3 py-1 hover:bg-opacity-80"
           >
             Save Weekly Goal
           </button>
         </div>
         {notification && (
-          <div className="mb-4 px-4 py-2 text-sm text-white bg-green-500 rounded shadow-md">
+          <div className="mb-4 px-4 py-2 text-sm text-white bg-success rounded shadow-md">
             {notification}
           </div>
         )}
+        {userInfo?.email ? <PublicIdentityCard /> : null}
       </main>
     </>
   );

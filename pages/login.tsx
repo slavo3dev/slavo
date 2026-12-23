@@ -1,7 +1,8 @@
 import type { NextPage } from "next";
 import { useRouter } from "next/router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import UserInfoContext from "@/context/UserInfoContext";
+import { safeReturnPath } from "@/lib/auth/returnPath";
 import {
   HeadBasePage,
   LoginForm,
@@ -17,12 +18,15 @@ const Test: NextPage = () => {
   const router = useRouter();
   const { userInfo } = useContext(UserInfoContext);
   const isAuth = userInfo?.email;
+  // `?next=` is validated: only same-site paths, otherwise the homepage.
+  const nextPath = safeReturnPath(router.query.next);
+  const returnTo = nextPath === "/" ? undefined : nextPath;
+  // Set by /auth/callback and /auth/confirm when a sign-in or email link can't be used.
+  const linkFailed = router.query.error === "link";
 
-  if (isAuth) {
-    router.push("/");
-  } else {
-    console.log(false);
-  }
+  useEffect(() => {
+    if (isAuth) router.replace(nextPath);
+  }, [isAuth, nextPath, router]);
 
   const toggleState = (
     setStateFunction: (arg0: (prevState: boolean) => boolean) => void,
@@ -37,15 +41,22 @@ const Test: NextPage = () => {
         description="Login to your Slavo account to access mentorship and coding resources."
         noIndex
       />
+      {linkFailed && (
+        <p role="alert" className="mx-auto mt-6 max-w-md rounded-md border border-danger bg-white px-4 py-3 text-sm text-danger">
+          That sign-in link has expired or was already used. Sign in, or request a new link.
+        </p>
+      )}
       {!isResetPassword ? (
         isAccountCreated ? (
           <LoginForm
             signIn={() => toggleState(setIsAccountCreated)}
             resetPassword={() => toggleState(setIsResetPassword)}
+            returnTo={returnTo}
           />
         ) : (
           <CreateAccount
             signIn={() => toggleState(setIsAccountCreated)}
+            returnTo={returnTo}
           />
         )
       ) : (

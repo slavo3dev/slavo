@@ -1,0 +1,52 @@
+{
+  "afz-3m-30x3": {
+    "input": {
+      "trackId": "ai-from-zero",
+      "durationMonths": 3,
+      "studyDays": [
+        "mon",
+        "wed",
+        "fri"
+      ]
+    },
+    "fingerprint": "ec213cf6fecbc4ac11e3a75706c50bba54319d157f841f159d6155a3141e3362"
+  },
+  "mkt-6m-30x5-intermediate": {
+    "input": {
+      "durationMonths": 6,
+      "placement": {
+        "blueprintVersion": "x",
+        "bankVersion": "x",
+        "startingLevel": "intermediate",
+        "skills": {
+          "ai.prompt-structure": "skip",
+          "ai.limits": "review"
+        }
+      }
+    },
+    "fingerprint": "d0d9b73358eb5dd6a189296f65d2d37d8c1aa0902601e95c1532f43c72c4c3aa"
+  },
+  "mkt-12m-60x3": {
+    "input": {
+      "durationMonths": 12,
+      "dailyMinutes": 60,
+      "studyDays": [
+        "tue",
+        "thu",
+        "sat"
+      ]
+    },
+    "fingerprint": "ce71643649e1df0245776ec3e82066062d2897c31356a3a3512ecf09f826dbf9"
+  },
+  "mkt-3m-30x3-nofit": {
+    "input": {
+      "durationMonths": 3,
+      "studyDays": [
+        "mon",
+        "wed",
+        "fri"
+      ]
+    },
+    "fingerprint": "eae04d77587fc6e4ae76114f18ae8573205ee666c618c4c6a0121110a7150e1d"
+  }
+}
