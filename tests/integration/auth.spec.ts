@@ -265,13 +265,13 @@ test("the OAuth and email callback refuses bad or missing codes without leaking 
 
 test("a learner sets their public name on the dashboard; posts show it, and the email only when shared", async ({ request }) => {
   const benApi = benContext.request;
-  const emailName = ben.email.split("@")[0];
   const author = async () => {
     const feed = (await (await request.get("/api/porch/feed?limit=100")).json()) as { new_id: string; authorName: string | null; authorEmail: string | null }[];
     const item = feed.find((entry) => entry.new_id === benPost);
     return { authorName: item?.authorName, authorEmail: item?.authorEmail };
   };
-  expect(await author()).toEqual({ authorName: emailName, authorEmail: null });
+  // No username yet: no name at all (the page shows "Community learner"), never part of the email.
+  expect(await author()).toEqual({ authorName: null, authorEmail: null });
 
   // The API: own profile only, validated, CSRF-checked.
   expect((await benApi.patch("/api/profile/public", { data: { username: "Bad Name!" }, headers: SAME_ORIGIN })).status()).toBe(422);
@@ -297,9 +297,9 @@ test("a learner sets their public name on the dashboard; posts show it, and the 
   // Taken by someone else: refused.
   expect((await anaContext.request.patch("/api/profile/public", { data: { username }, headers: SAME_ORIGIN })).status()).toBe(409);
 
-  // Clearing both returns to the email name, with the email hidden.
+  // Clearing both returns to "Community learner", with the email hidden.
   const cleared = await benApi.patch("/api/profile/public", { data: { username: "", shareEmail: false }, headers: SAME_ORIGIN });
-  expect(await cleared.json()).toEqual({ username: null, shareEmail: false, displayName: emailName });
-  expect(await author()).toEqual({ authorName: emailName, authorEmail: null });
+  expect(await cleared.json()).toEqual({ username: null, shareEmail: false, displayName: "Community learner" });
+  expect(await author()).toEqual({ authorName: null, authorEmail: null });
   await page.close();
 });

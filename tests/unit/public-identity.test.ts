@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { emailName, parseUsername } from "../../lib/profile/publicIdentity";
+import { displayNameFor, parseUsername } from "../../lib/profile/publicIdentity";
 import { authorLabel, toPublicComment, toPublicPorch } from "../../lib/porch/public";
 
-describe("public identity (migration 0500)", () => {
+describe("public identity (migrations 0500 and 0600)", () => {
   it("accepts and lower-cases valid usernames, clears on empty, rejects the rest", () => {
     expect(parseUsername("  Slavo.Popovic ")).toBe("slavo.popovic");
     expect(parseUsername("ab_c-1")).toBe("ab_c-1");
@@ -13,10 +13,10 @@ describe("public identity (migration 0500)", () => {
     }
   });
 
-  it("names a learner without a username by the part of their email before the @", () => {
-    expect(emailName("slavo.popovic@example.test")).toBe("slavo.popovic");
-    expect(emailName("@example.test")).toBeNull();
-    expect(emailName(null)).toBeNull();
+  it("names a learner by their username, else Community learner (never part of their email)", () => {
+    expect(displayNameFor("ana")).toBe("ana");
+    expect(displayNameFor(null)).toBe("Community learner");
+    expect(displayNameFor("")).toBe("Community learner");
   });
 
   it("labels authors, the viewer's own posts, and rows without an account", () => {

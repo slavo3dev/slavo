@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Resend } from "resend";
 import supabaseAdmin from "@/lib/supabase/supabaseAdmin";
-import { isAuthorizedCron } from "@/lib/stripe/subscriptionPeriod";
+import { isAuthorizedCron, isExpiryJobEnabled } from "@/lib/stripe/subscriptionPeriod";
 
 const FROM_EMAIL = "Slavo.io <no-reply@slavo.io>";
 
@@ -9,11 +9,18 @@ const FROM_EMAIL = "Slavo.io <no-reply@slavo.io>";
  * Turns off access whose paid period has ended, and emails the member.
  * Requires `Authorization: Bearer $CRON_SECRET` (the header Vercel Cron sends
  * when CRON_SECRET is set). Without a configured secret it refuses to run.
+ *
+ * DISABLED until renewal handling is verified on production (AGENTS.md §4): it does nothing
+ * unless SUBSCRIPTION_EXPIRY_ENABLED is exactly "true", and no Vercel cron schedules it
+ * (there is no vercel.json). A paid subscriber must never be switched off by a missed renewal.
  */
 const expireSubscriptions = async (req: NextApiRequest, res: NextApiResponse) => {
   if (req.method !== "GET") return res.status(405).end("Method not allowed");
   if (!isAuthorizedCron(req.headers.authorization, process.env.CRON_SECRET)) {
     return res.status(401).json({ error: "Unauthorized" });
+  }
+  if (!isExpiryJobEnabled(process.env.SUBSCRIPTION_EXPIRY_ENABLED)) {
+    return res.status(503).json({ error: "The subscription expiry job is disabled." });
   }
 
   const now = new Date().toISOString();

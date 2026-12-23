@@ -3,9 +3,9 @@
  *
  * The database itself hides authors' emails and ids: anyone may read only the display
  * columns below, through the public views of migration 0500 (`porch_public`,
- * `porch_comments_public`, `comments_public`). An author shows as their username, else the
- * part of their email before the @, and with their full email only if they chose to share
- * it. Likes are rows (`porch_likes`) whose count the database keeps on the post. Whether a
+ * `porch_comments_public`, `comments_public`). An author shows as their username, else
+ * "Community learner" (migration 0600), and with their full email only if they chose to
+ * share it. Likes are rows (`porch_likes`) whose count the database keeps on the post. Whether a
  * post or comment is the viewer's own, and whether they liked it, is answered by the
  * learner's own database client (`my_porch_posts`, `my_comment_ids`, their own like rows),
  * never by reading other people's emails or ids.
@@ -21,7 +21,7 @@ export interface PublicPorch {
   likedByMe: boolean;
   /** True only when the verified viewer wrote it. */
   isMine: boolean;
-  /** Username, or the part of the email before the @; null when the post has no account. */
+  /** The author's username; null without one (shown as "Community learner"). */
   authorName: string | null;
   /** Only when the author chose to share their email. */
   authorEmail: string | null;
@@ -43,7 +43,7 @@ export interface PorchRow {
   author_email?: string | null;
 }
 
-/** Fallback label for rows whose author has no account. */
+/** Fallback label for authors without a username, and rows without an account. */
 export const UNKNOWN_AUTHOR = "Community learner";
 
 export function toPublicPorch(row: PorchRow, viewer: { mine?: boolean; liked?: boolean } = {}): PublicPorch {

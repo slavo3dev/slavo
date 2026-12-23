@@ -66,11 +66,12 @@ afterAll(async () => {
 });
 
 /**
- * Production's profile.id references auth.users without ON DELETE CASCADE (inventory B4), so an
- * account can only be deleted after its profile row. Learning history then cascades.
+ * Since migration 0600 the profile goes with its account (ON DELETE CASCADE), but a live
+ * Stripe subscription blocks deletion: the synthetic one ends first, as Stripe's webhook would
+ * record it. Learning history cascades.
  */
 async function deleteAccount(id: string) {
-  env.sql(`delete from public.profile where id = '${id}'`);
+  env.sql(`update public.profile set is_subscribed = false, subscription_id = null where id = '${id}'`);
   const { error } = await admin.auth.admin.deleteUser(id);
   if (error) throw new Error(`deleteUser: ${error.message}`);
 }
@@ -430,24 +431,26 @@ describe("Phase 02B.1: what the app does under the hardened schema", () => {
   });
 });
 
-describe("Phase 02B.2: public author names (migration 0500)", () => {
-  it("shows a username, else the email name, and the email only when the author shares it", async () => {
+describe("Phase 02B.2: public author names (migrations 0500 and 0600)", () => {
+  it("shows a username or nothing (never part of the email), and the email only when the author shares it", async () => {
     const post = await cara.client.from("porch").insert({ text: "named post", source: "https://example.test/named" }).select("new_id").single();
     const postId = must(post.data).new_id as string;
     await ben.client.from("porch-comments").insert({ message: "named comment", sourceId: postId });
     const author = async () => must((await anon.from("porch_public").select("author_name, author_email").eq("new_id", postId).single()).data);
 
-    expect(await author()).toEqual({ author_name: `cara.${run}`, author_email: null });
+    expect(await author()).toEqual({ author_name: null, author_email: null });
     expect((await cara.client.from("profile").update({ username: `cara-${run}` }).eq("id", cara.id).select("username")).data).toEqual([{ username: `cara-${run}` }]);
     expect(await author()).toEqual({ author_name: `cara-${run}`, author_email: null });
     await cara.client.from("profile").update({ share_email: true }).eq("id", cara.id);
     expect(await author()).toEqual({ author_name: `cara-${run}`, author_email: cara.email });
     await cara.client.from("profile").update({ username: null, share_email: false }).eq("id", cara.id);
-    expect(await author()).toEqual({ author_name: `cara.${run}`, author_email: null });
+    expect(await author()).toEqual({ author_name: null, author_email: null });
 
     const comment = await anon.from("porch_comments_public").select("message, author_name, author_email").eq("sourceId", postId);
-    expect(comment.data).toEqual([{ message: "named comment", author_name: "ben.legacy", author_email: null }]);
+    expect(comment.data).toEqual([{ message: "named comment", author_name: null, author_email: null }]);
     expect((await anon.from("comments_public").select("id, message, sourceId, author_name, author_email").limit(1)).error).toBeNull();
+    // No view publishes any part of an email unless its author chose to share it.
+    expect(env.sql("select count(*) from pg_views where schemaname = 'public' and viewname like '%_public' and definition ilike '%split_part%'")).toBe("0");
   });
 
   it("publishes no ids or emails through the views, and they are read-only", async () => {
@@ -467,6 +470,62 @@ describe("Phase 02B.2: public author names (migration 0500)", () => {
     expect((await cara.client.from("profile").update({ username: `taken-${run}` }).eq("id", cara.id)).error?.code).toBe("23505");
     expect((await anon.from("profile").update({ username: "anon-name" }).eq("id", cara.id)).error?.code).toBe("42501");
     await ben.client.from("profile").update({ username: null }).eq("id", ben.id);
+  });
+});
+
+describe("Phase 02B.2 Part A: account deletion (migration 0600)", () => {
+  it("refuses while a subscription is live, then deletes the account, archives billing and unlinks community content", async () => {
+    const email = `dora.${run}@example.test`;
+    // Legacy rows matched only by this email, as production has them.
+    env.sql(`insert into public.user_activity (user_email, weekly_goal) values ('${email}', 2);
+      insert into public.notifications (recipient_email, actor_email, type, source_id, message) values ('${email}', 'ben.legacy@example.test', 'comment', '${SEEDED_POST}', 'Synthetic.');
+      insert into public.votes (user_email, porch_id) values ('${email}', '00000000-0000-4000-8000-000000000002');
+      update public.porch set likes = likes || array['${email}'] where new_id = '${SEEDED_POST}';`);
+    const dora = await learner(email);
+    created.splice(created.indexOf(dora.id), 1); // this test deletes the account itself
+    const post = await dora.client.from("porch").insert({ text: "post before leaving", source: "https://example.test/leaving" }).select("new_id").single();
+    const postId = must(post.data).new_id as string;
+    expect((await dora.client.from("porch-comments").insert({ message: "comment before leaving", sourceId: SEEDED_POST })).error).toBeNull();
+    expect((await dora.client.from("porch_likes").insert({ porch_id: SEEDED_POST })).error).toBeNull();
+    await dora.client.from("profile").update({ username: `dora-${run}` }).eq("id", dora.id);
+    await admin.from("profile").update({ is_subscribed: true, stripe_customer: `cus_synthetic_${run}`, subscription_id: `sub_synthetic_${run}`, interval: "2027-01-01T00:00:00.000Z" }).eq("id", dora.id);
+    const count = (sql: string) => env.sql(`select count(*) ${sql}`);
+    const anaRows = count(`from public.porch where email = 'ana.legacy@example.test'`);
+
+    // A live subscription: refused, and nothing changed.
+    expect((await admin.auth.admin.deleteUser(dora.id)).error).not.toBeNull();
+    expect(count(`from auth.users where id = '${dora.id}'`)).toBe("1");
+    expect(count(`from public.porch where email = '${email}'`)).toBe("1");
+    expect(count(`from private.deleted_account_billing where account_id = '${dora.id}'`)).toBe("0");
+
+    // Stripe's webhook records the cancellation; deletion then works.
+    await admin.from("profile").update({ is_subscribed: false, subscription_id: null, interval: null }).eq("id", dora.id);
+    expect((await admin.auth.admin.deleteUser(dora.id)).error).toBeNull();
+    expect(count(`from public.profile where id = '${dora.id}'`)).toBe("0");
+    expect(env.sql(`select stripe_customer || ',' || coalesce(subscription_id, 'null') from private.deleted_account_billing where account_id = '${dora.id}'`)).toBe(`cus_synthetic_${run},null`);
+
+    // Community content stays, unlinked, without the email; it shows as Community learner.
+    expect(env.sql(`select coalesce(user_id::text, 'null') || ',' || coalesce(email, 'null') from public.porch where new_id = '${postId}'`)).toBe("null,null");
+    expect(must((await anon.from("porch_public").select("text, author_name, author_email").eq("new_id", postId).single()).data)).toEqual({ text: "post before leaving", author_name: null, author_email: null });
+    expect(count(`from public."porch-comments" where message = 'comment before leaving' and user_id is null and "userInfo" = 'null'::jsonb`)).toBe("1");
+    // No copy of the email is left anywhere the learner's data lived.
+    for (const where of [
+      `from public.porch where lower(email) = '${email}' or '${email}' = any(likes)`,
+      `from public."porch-comments" where "userInfo" #>> '{}' = '${email}'`,
+      `from public.notifications where recipient_email = '${email}' or actor_email = '${email}'`,
+      `from public.user_activity where user_email = '${email}'`,
+      `from public.votes where user_email = '${email}'`,
+      `from public.porch_likes where user_id = '${dora.id}'`,
+      `from public.profile where email = '${email}'`,
+    ]) expect(count(where), where).toBe("0");
+    expect(env.sql(`select like_count = (select count(*) from public.porch_likes where porch_id = '${SEEDED_POST}') from public.porch where new_id = '${SEEDED_POST}'`)).toBe("t");
+    // Other learners' rows are untouched.
+    expect(count(`from public.porch where email = 'ana.legacy@example.test'`)).toBe(anaRows);
+  });
+
+  it("keeps the billing archive server-only", () => {
+    expect(env.sql("select has_table_privilege('anon', 'private.deleted_account_billing', 'SELECT') or has_table_privilege('authenticated', 'private.deleted_account_billing', 'SELECT') or has_schema_privilege('anon', 'private', 'USAGE') or has_schema_privilege('authenticated', 'private', 'USAGE')")).toBe("f");
+    expect(env.sql("select has_function_privilege('authenticated', 'private.scrub_deleted_account()', 'EXECUTE') or has_function_privilege('anon', 'private.archive_profile_billing()', 'EXECUTE')")).toBe("f");
   });
 });
 

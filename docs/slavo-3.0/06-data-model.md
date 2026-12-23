@@ -136,7 +136,7 @@ Rules the schema enforces:
 
 **Hardening status (Phase 02A).** [`20261221000200_legacy_security_hardening.sql`](../../supabase/migrations/20261221000200_legacy_security_hardening.sql) adds `user_id` alongside email on `porch`, comments, `sources`, `notifications` and `user_activity`; replaces `likes text[]` (emails) with `porch_likes` and `source_likes`; enables RLS on every legacy table, with per-column grants that publish display fields only; and adds `private.backfill_legacy_owners()`, which links a row only when its email matches exactly one account. It is tested against an **inferred** baseline on the local stack; production is not changed until the inventory is reconciled ([17 §2–3](./17-phase-02a-database-readiness-report.md)).
 
-**Public author names (Phase 02B.2, migration 0500, on production since 22 Dec).** [`20261222000500_public_identity.sql`](../../supabase/migrations/20261222000500_public_identity.sql) adds three read-only views, `porch_public`, `porch_comments_public` and `comments_public`. They publish each row's display fields plus `author_name` (the username, else the email before the @) and `author_email` (only when `share_email`). They run with owner rights to read `auth.users`; anon and authenticated may only `select`. The app reads the Porch and both comment lists only through them. Pre-flight: `docs/slavo-3.0/sql/release-02b-0500-preflight.sql`.
+**Public author names (Phase 02B.2, migration 0500, on production since 22 Dec).** [`20261222000500_public_identity.sql`](../../supabase/migrations/20261222000500_public_identity.sql) adds three read-only views, `porch_public`, `porch_comments_public` and `comments_public`. They publish each row's display fields plus `author_name` (the username; since migration 0600 nothing else, shown as "Community learner") and `author_email` (only when `share_email`). They run with owner rights to read `auth.users`; anon and authenticated may only `select`. The app reads the Porch and both comment lists only through them. Pre-flight: `docs/slavo-3.0/sql/release-02b-0500-preflight.sql`.
 
 ## 6. Row-level security
 
@@ -152,7 +152,12 @@ Composite owner foreign keys (as in the Challenge Engine) prevent child rows fro
 
 ## 7. Retention and deletion
 
-- Account deletion cascades every learner table. Porch posts follow the existing Porch policy.
+- Account deletion cascades every learner table. Since migration 0600 ([`20261223000600_stabilization.sql`](../../supabase/migrations/20261223000600_stabilization.sql), not yet on production):
+  - `profile` goes with the account (`ON DELETE CASCADE`). An account with a live Stripe subscription is refused until it is cancelled in Stripe.
+  - Billing references (Stripe customer and subscription ids, paid-until) are kept in `private.deleted_account_billing`, which is server-only.
+  - Porch posts, comments and resources stay, unlinked, shown as "Community learner". The copies of the email in legacy columns (`porch.email`, like arrays, `userInfo`, `sources.email`, notification actor emails, `questions`, `snippet`) are cleared.
+  - Private legacy rows matched only by email (activity, notifications, votes, tasks, learning times) are deleted.
+  - Contact messages and the mailing list are separate records and are not touched ([19e §9](./19e-phase-02b2-final-stabilization-report.md#9-account-deletion)).
 - Abandoned assessments older than 30 days are deleted.
 - Plan versions are kept while the plan exists. Exports are deleted after 30 days and regenerated on demand.
 - Free-text onboarding background can be cleared by the learner at any time without affecting the plan.

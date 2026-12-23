@@ -5,8 +5,7 @@ import { parseUsername, USERNAME_HINT, type PublicIdentity } from "lib/profile/p
 
 /**
  * Lets a signed-in learner choose how they appear on the Porch and in comments: a username
- * (else the part of their email before the @) and, if they want, their email so other
- * learners can reach them.
+ * (else "Community learner") and, if they want, their email so other learners can reach them.
  */
 export function PublicIdentityCard() {
   const [identity, setIdentity] = useState<PublicIdentity | null>(null);
@@ -76,14 +75,14 @@ export function PublicIdentityCard() {
       ) : (
         <form className="mt-4 space-y-5" onSubmit={save} aria-labelledby="public-identity-heading" noValidate>
           <p className="text-sm text-secondary">
-            Posts and comments show your username. Without one, they show{" "}
-            <span className="font-semibold text-primary">{identity?.username ? "your username" : identity?.displayName ?? "the start of your email"}</span>
-            {identity?.username ? "" : ", the part of your email before the @"}.
+            Your posts and comments show as{" "}
+            <span className="font-semibold text-primary">{identity?.displayName ?? "Community learner"}</span>
+            {identity?.username ? "" : ". Choose a username to show a name"}.
           </p>
           <Input
             id="public-username"
             label="Username"
-            hint={`Optional. ${USERNAME_HINT} Leave empty to use the start of your email.`}
+            hint={`Optional. ${USERNAME_HINT} Leave empty to appear as Community learner.`}
             error={error ?? undefined}
             value={username}
             maxLength={30}

@@ -179,7 +179,7 @@ The Porch is a public feed where learners post what they learned each day. It is
 
 **Privacy and ownership (Phase 02B.1):** public pages read only the post text, date, link and like count; authors' emails and like lists are never sent to browsers. Editing, deleting, liking and commenting go through the learner's own verified session, so the database enforces that learners change only their own posts and comments. Likes are one row per learner. Comment notifications are created by the database.
 
-**Author names (Phase 02B.2, migration 0500):** posts and comments show the author's username; a learner without one shows as the part of their email before the @, with "(you)" on their own. A learner can show their full email on their posts and comments so others can contact them; it is off by default. Both are set in "How you appear on the Porch" on the dashboard. Public reads go through the views `porch_public`, `porch_comments_public` and `comments_public`, which publish only these display fields. These need the hardened database migrations, which ship together with this code. If the database can't serve the feed, the Porch never shows an empty page: a build stops, a refresh keeps the last good page, and loading more shows "More updates are unavailable right now."
+**Author names (Phase 02B.2, migrations 0500 and 0600):** posts and comments show the author's username; a learner without one shows as **Community learner** (since 0600 no part of an email is shown), with "(you)" on their own. A learner can show their full email on their posts and comments so others can contact them; it is off by default. Both are set in "How you appear on the Porch" on the dashboard. Public reads go through the views `porch_public`, `porch_comments_public` and `comments_public`, which publish only these display fields. These need the hardened database migrations, which ship together with this code. If the database can't serve the feed, the Porch never shows an empty page: a build stops, a refresh keeps the last good page, and loading more shows "More updates are unavailable right now."
 
 ### Feed (`/porch`)
 
@@ -353,13 +353,12 @@ Product image, name, formatted price, "per month/year" or "One-time payment", an
 
 ### Stripe webhook (`POST /api/webhook`)
 
-Verified with the Stripe signature. Handles:
+Verified with the Stripe signature (400 on a bad or missing signature; 500 if `STRIPE_WEBHOOK_SECRET` isn't configured, so Stripe retries). The logic is in `lib/stripe/webhookSync.ts` (Phase 02B.2 Part A). Every subscription event **re-reads the subscription from Stripe** and writes its current state, so duplicate, late and out-of-order deliveries (and resent failures) are safe.
 
 | Event | Effect on `profile` |
 |---|---|
-| `checkout.session.completed` | `is_subscribed = true`, stores customer and subscription IDs, sets `interval` to the access end date (now + billing period), or `"unlimited"` for one-time purchases |
-| `customer.subscription.updated` | Stores `cancel_at` and `cancel_at_period_end` |
-| `customer.subscription.deleted`, `invoice.payment_failed` | `is_subscribed = false`, clears subscription and interval |
+| `checkout.session.completed` | Only when paid: stores the customer; a subscription's current state (access, ID, `interval` = paid-until), or `"unlimited"` for a one-time purchase |
+| `invoice.paid`, `invoice.payment_failed`, `customer.subscription.created/updated/deleted/paused/resumed` | Syncs the subscription: active or trialing → access on, paid until the period end; past due → access kept until `interval`, cancellation fields updated; cancelled, unpaid or expired → access off, **only if it is the profile's current subscription** |
 
 ### My Subscription (`/subscription`)
 
@@ -367,7 +366,7 @@ Status (**Active**, **Active (Cancels Soon)** or **Inactive**), **Valid Until** 
 
 ### Expiry job (`GET /api/cron/expire-subscriptions`)
 
-Finds subscribed users whose `interval` date has passed, marks them unsubscribed, and emails each one a "Your Subscription Has Expired" message with a **Renew now** link (via Resend). This route must be called by an external scheduler (see [caveats](#23-known-gaps-and-caveats)).
+Finds subscribed users whose `interval` date has passed, marks them unsubscribed, and emails each one a "Your Subscription Has Expired" message with a **Renew now** link (via Resend). **Disabled:** it answers 503 and changes nothing unless `SUBSCRIPTION_EXPIRY_ENABLED=true`, and nothing schedules it (see [caveats](#23-known-gaps-and-caveats)).
 
 ---
 
@@ -534,7 +533,7 @@ Things noticed while documenting. Worth reviewing, but none of them were changed
 - **Several API routes trust client input without auth checks**, e.g. `cancel-subscription` (any `userId`), `notifications?email=` (anyone's notifications), `getUserActivity?email=`, comment PUT/DELETE by `id`, and `updateSources` (writes any column name).
 - **`check-user-email` lists users with the public anon key**, which normally lacks admin rights, so it would likely fail if called.
 - **The `subscribe` error message references a third party's email address** (`ogbonnakell@gmail`), likely copied from a template.
-- **Renewals in code, not yet verified live.** The webhook handles `invoice.paid` and moves `interval` to the new period end. That hasn't been verified against Stripe test mode, and existing subscribers' dates haven't been checked, so the expiry job stays off (see [`slavo-3.0/17`](./slavo-3.0/17-phase-02a-database-readiness-report.md)).
+- **Renewals verified in Stripe test mode, not yet live.** The webhook handles `invoice.paid` and moves `interval` to the new period end; a test-clock renewal passed on 23 Dec (`tests/integration/stripe-test-mode.spec.ts`). Existing subscribers' dates on production haven't been reconciled yet, so the expiry job stays off (see [`slavo-3.0/17`](./slavo-3.0/17-phase-02a-database-readiness-report.md)).
 - **`/category/[...category]` passes the post list as the page description** (`description={props.posts}`).
 - **`/api/getSources` always throws** after responding, because of a missing `else` before the error block.
 - **The video player embed uses `origin=http://example.com`.**

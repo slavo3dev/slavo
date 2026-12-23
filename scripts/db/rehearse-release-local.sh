@@ -2,7 +2,8 @@
 # Rehearse the production release 02B on the LOCAL disposable stack, in the exact order of the
 # runbook (docs/slavo-3.0/sql/release-02b-runbook.md): production's current state → lockdown
 # part A → pre-flight → 0200, 0300, 0400 (each as one SQL-editor run) → backfill (production's
-# state since 22 Dec) → 0500 pre-flight → 0500 → post-check → rollback → re-apply. Never points at production.
+# state since 22 Dec) → 0500 pre-flight → 0500 → post-check → 0600 pre-flight → 0600 →
+# 0600 post-check and an account deletion → rollback → re-apply. Never points at production.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DB=supabase_db_slavo-local
@@ -18,6 +19,7 @@ docker ps --format '{{.Names}}' | grep -qx "$DB" || { echo "Start the local stac
 
 step "1. Production's current state"
 supabase db reset > /dev/null 2>&1
+psql_f $R/20261223000600_stabilization.down.sql
 psql_f $R/20261222000500_public_identity.down.sql
 psql_c "alter table public.profile drop constraint profile_username_format; drop index public.profile_username_key; alter table public.profile drop column username, drop column share_email" > /dev/null
 psql_f $R/20261221000400_auth_integration.down.sql
@@ -73,7 +75,28 @@ expect "legacy likes became porch_likes (unknown emails skipped)" "$(psql_c "sel
 expect "legacy posts linked to their accounts" "$(psql_c "select count(*) from public.porch where user_id is not null")" "2"
 expect "posts show the email name of their author" "$(psql_c "select string_agg(coalesce(author_name, '-'), ',' order by new_id) from public.porch_public")" "ana.legacy,ben.legacy,-"
 
+step "5b. Migration 0600 pre-flight, then 0600 (author names, account deletion)"
+pre6=$(psql_q $S/release-02b-0600-preflight.sql)
+if ! grep -q '"ready": true' <<<"$pre6"; then echo "$pre6"; echo "FAIL: 0600 pre-flight"; exit 1; fi
+echo "ok: 0600 pre-flight ready"
+psql_f $M/20261223000600_stabilization.sql
+echo "ok: 0600 applied"
+expect "0600 pre-flight now refuses (already applied)" "$(psql_q $S/release-02b-0600-preflight.sql | grep -o '"ready": [a-z]*')" '"ready": false'
+post6=$(psql_q $S/release-02b-0600-postcheck.sql)
+if ! grep -q '"passed": true' <<<"$post6"; then echo "$post6"; echo "FAIL: 0600 post-check"; exit 1; fi
+echo "ok: 0600 post-check passed"
+expect "release post-check still passes" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+expect "posts without a username show no name (Community learner)" "$(psql_c "select string_agg(coalesce(author_name, '-'), ',' order by new_id) from public.porch_public")" "-,-,-"
+# Deleting an account on production's schema: profile goes, post stays, email copies go.
+psql_c "delete from auth.users where email = 'ana.legacy@example.test'" > /dev/null
+expect "deleted account's profile removed" "$(psql_c "select count(*) from public.profile p left join auth.users u on u.id = p.id where u.id is null")" "0"
+expect "deleted account's post kept, unlinked, without the email" "$(psql_c "select coalesce(user_id::text, 'null') || ',' || coalesce(email, 'null') from public.porch where new_id = '00000000-0000-4000-8000-000000000001'")" "null,null"
+expect "deleted account's email gone from like lists, comments and activity" "$(psql_c "select (select count(*) from public.porch where 'ana.legacy@example.test' = any(likes)) + (select count(*) from public.comments where \"userInfo\" = 'ana.legacy@example.test') + (select count(*) from public.user_activity where user_email = 'ana.legacy@example.test')")" "0"
+expect "release post-check passes after a deletion" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+
 step "6. Rollback, then re-apply"
+psql_f $R/20261223000600_stabilization.down.sql
+expect "0600 rollback keeps author views username-only" "$(psql_c "select count(*) from pg_views where viewname like '%_public' and definition ilike '%split_part%'")" "0"
 psql_f $R/20261222000500_public_identity.down.sql
 psql_f $R/20261221000400_auth_integration.down.sql
 psql_f $R/20261221000300_learning_foundation.down.sql
@@ -84,7 +107,9 @@ psql_f $M/20261221000300_learning_foundation.sql
 psql_f $M/20261221000400_auth_integration.sql
 psql_c "select * from private.backfill_legacy_owners()" > /dev/null
 psql_f $M/20261222000500_public_identity.sql
+psql_f $M/20261223000600_stabilization.sql
 expect "post-check passes after re-apply" "$(psql_q $S/release-02b-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
+expect "0600 post-check passes after re-apply" "$(psql_q $S/release-02b-0600-postcheck.sql | grep -o '"passed": [a-z]*')" '"passed": true'
 
 step "7. Clean up"
 supabase db reset > /dev/null 2>&1

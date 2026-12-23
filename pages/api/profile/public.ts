@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireLearner } from "lib/auth/server";
-import { emailName, parseUsername, USERNAME_HINT, type PublicIdentity } from "lib/profile/publicIdentity";
+import { displayNameFor, parseUsername, USERNAME_HINT, type PublicIdentity } from "lib/profile/publicIdentity";
 
 /**
  * The signed-in learner's public identity: their username and whether their email is shown
@@ -19,7 +19,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const reply = (row: { username: string | null; share_email: boolean } | null) => {
     const username = row?.username ?? null;
-    const identity: PublicIdentity = { username, shareEmail: Boolean(row?.share_email), displayName: username ?? emailName(learner.user.email) };
+    const identity: PublicIdentity = { username, shareEmail: Boolean(row?.share_email), displayName: displayNameFor(username) };
     return res.status(200).json(identity);
   };
 
