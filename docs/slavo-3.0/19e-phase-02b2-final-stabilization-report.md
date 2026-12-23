@@ -1,16 +1,16 @@
 # 19e. Phase 02B.2 Part A: final production stabilization
 
-23 Dec 2026 · branch `develop` · for the owner. Nothing in this report is committed, pushed, deployed or applied to production. Follows [19d](./19d-phase-02b2-part-a-readiness-report.md). The steps left for you are in the [runbook, S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production), and the live checks are in [19f](./19f-production-acceptance-checklist.md).
+23 Dec 2026 · branch `develop` · for the owner. Migration 0600 was applied on production by the owner on 23 Dec (results in §3). The code deployment is recorded in §11. Follows [19d](./19d-phase-02b2-part-a-readiness-report.md). The steps left for you are in the [runbook, S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production), and the live checks are in [19f](./19f-production-acceptance-checklist.md).
 
 ## Summary
 
 - **The release is live and the database is closed.**
   - `RC/3.0.0` (PR #186) is in production.
   - Read-only checks on 23 Dec: the new routes answer; the anon key is refused on every email, profile and private table; placement → plan → session → PDF works; `/mentor` no longer crashes.
+- **Update, 23 Dec (later):** migration 0600 is on production. Its post-check passes 9 of 9, the original post-check 15 of 15 (`webhook_table_closed: true`), backfill counts are unchanged, and the database-side Stripe reconciliation is clean (§3).
 - **Part A has not passed yet.** It waits on you:
-  - your post-check results (not supplied with this request);
-  - migration 0600;
   - the auth setting below;
+  - removing `API_ROUTE_SECRET` and confirming the backup;
   - the Stripe recovery;
   - the live checks in 19f.
 - **New blocker: email confirmation is off on production.** Supabase reports `mailer_autoconfirm: true`. Anyone can sign up with someone else's address, and no confirmation email is sent. Turning it on takes one setting (runbook S5).
@@ -28,7 +28,7 @@
 | # | Item | Status | Where |
 |---|---|---|---|
 | 1 | Production release and Node.js 24 | Release **verified** live. Node 24: pinned (`engines` and `.nvmrc`) but not visible from outside; the Vercel build log must confirm it. | §2, 19f row 1 |
-| 2 | Owner's post-check results | **Not received.** Nothing to review yet. | §3 |
+| 2 | Owner's post-check results | **Received and passing:** 15/15 and 0600 9/9 after 0600 | §3 |
 | 3 | Reconcile 0500 with production | **Done, not reapplied.** 0500 is in. 0600 changes only its views, and its pre-flight checks every dependency first. | §4 |
 | 4 | Policies, ownership, public columns | **Verified:** production by anon probes; locally by the database suite and both post-checks | §5 |
 | 5 | `API_ROUTE_SECRET` | **Audited.** No code uses it; remove it. Read-only audit SQL is ready. | §6 |
@@ -78,6 +78,18 @@ Read-only checks: GET requests, anon-key reads with `limit=0` (no rows returned)
 | `release-02b-0600-preflight.sql` | `ready: true`, every check true | 0600 can run; 0200–0500 stay as they are (never reapplied) |
 | `release-02b-postcheck.sql` | 14 of 15 pass; only `webhook_table_closed: false` | Expected: lockdown A4 never ran on production. 0600 closes it (S4). The backfill counts (`linked_after_backfill`) are confirmed. |
 | `api-route-secret-audit.sql` | No trigger, function or Vault entry uses the secret; pg_net and webhook-table permissions flagged | The table permission is the same finding as above. pg_net: see below. |
+
+**After migration 0600 (owner, 23 Dec):**
+
+| Script | Result |
+|---|---|
+| `release-02b-0600-postcheck.sql` | `passed: true`, 9 of 9 |
+| `release-02b-postcheck.sql` | `passed: true`, 15 of 15; `webhook_table_closed: true`; `linked_after_backfill` unchanged |
+| `stripe-reconciliation-counts.sql` | No inconsistencies (database side). The comparison with Stripe's own subscription count is part of S6. |
+
+0600 was applied once; 0200–0500 were not reapplied.
+
+**Exposed schemas (Claude, read-only, after 0600):** the Data API serves only `public`, `storage` and `graphql_public`. Requests for `net`, `supabase_functions`, `private` and `auth` are refused (PGRST106), so pg_net's default grants are unreachable from the API. The pg_net finding is accepted with no change. `storage` is Supabase's default; the anon key sees 0 rows in its tables.
 
 **pg_net and the webhook table.** On Supabase, `anon` and `authenticated` get `USAGE` on the `net` schema and `EXECUTE` on `net.http_get` and `net.http_post` by default (seen locally with pg_net installed). That's reachable from the outside only if `net` or `supabase_functions` is an exposed Data API schema, or if a public security-definer function calls pg_net. `sql/release-02b-hooks-pgnet-review.sql` (read-only) answers both, and also whether the SQL-editor role can revoke on the webhook table. Run it before S4.
 
@@ -264,9 +276,9 @@ There is no stored event-id table: state-sync makes one unnecessary, and it woul
 
 | Item | Result |
 |---|---|
-| Post-check `passed` | 23 Dec: `false`, 14 of 15; only `webhook_table_closed` (0600 closes it) |
-| `api-route-secret-audit` | 23 Dec: no consumer of the secret; pg_net and webhook-table permissions under review (§3) |
-| 0600 pre-flight / applied / post-check | `ready: true` (23 Dec) / — / — |
+| Post-check `passed` | `true`, 15 of 15 after 0600 (before: 14 of 15) |
+| `api-route-secret-audit` | No consumer of the secret; webhook table closed by 0600; pg_net defaults unreachable (accepted, §3) |
+| 0600 pre-flight / applied / post-check | `ready: true` / applied 23 Dec / `passed: true` (9/9) |
 | `API_ROUTE_SECRET` removed; 2023 deployments handled | — |
 | Email confirmation on | No: still `mailer_autoconfirm: true` (checked 23 Dec, after the results) |
 | Stripe failures resent; reconciliation counts | — |
@@ -371,10 +383,10 @@ Every item that stands between today and "Part A passes":
 
 | # | Blocker | Severity | Who | Step |
 |---|---|---|---|---|
-| 1 | ~~Post-check results not received~~ Received 23 Dec: 0600 ready; 14/15 (only `webhook_table_closed`, fixed by 0600); pg_net review pending | Required | You | S2, S2.4 |
+| 1 | ~~Post-check results~~ **Done 23 Dec:** 15/15 after 0600; pg_net not reachable (`net` not exposed) | Done | — | S2 |
 | 2 | **Email confirmation off** (`mailer_autoconfirm: true`): sign-up with anyone's address | **High** | You | S5 |
 | 3 | `API_ROUTE_SECRET` still configured; 2023 deployments may serve the old route | High | You | S3 |
-| 4 | Migration 0600 not on production (author email names still shown; account deletion fails; webhook table maybe open) | High | You approve, then run | S4 |
+| 4 | ~~Migration 0600~~ **Applied 23 Dec**, post-check 9/9 | Done | — | S4 |
 | 5 | Stabilization code not deployed (order-safe webhook, expiry flag, date fix) | High | You approve "commit and deploy" | S7 |
 | 6 | Failed Stripe events since 22 Dec not yet checked or resent; reconciliation not run | High | You | S6 (after S7) |
 | 7 | Incident assessment (§7) not done, including the notification decision | High | You | §7 |
@@ -382,14 +394,14 @@ Every item that stands between today and "Part A passes":
 | 9 | Supabase Auth URLs and templates unconfirmed | Required | You | S5 |
 | 10 | Live acceptance (19f) | Required | You | S8 |
 | 11 | Decisions: community content on deletion (kept, anonymised); contact messages and the mailing list on deletion | Decision | You | §9 |
-| 12 | Production backup before S4: not yet confirmed | Required | You | S1 |
+| 12 | Backup before S4: you ran 0600, but a backup from that day hasn't been confirmed in writing | Required | You | S1 |
 | — | Expiry job | Stays off (not a blocker) | — | §8.5 |
 | — | Staging | None, by your decision; every database result is local | — | — |
 
 ## 17. Security status
 
 - **Production database:** closed to the anon key everywhere it matters (verified). RLS is on everywhere (local post-check; production's own result pending).
-- **Open on production until you act:** email confirmation off; `API_ROUTE_SECRET` in Vercel and maybe in old deployments; partial email names on posts (until 0600); the webhook table, if lockdown A4 didn't run (0600 closes it).
+- **Open on production until you act:** email confirmation off; `API_ROUTE_SECRET` in Vercel and maybe in old deployments; old 2023 deployments unverified. (Email-name fallback and the webhook table: closed by 0600 on 23 Dec.)
 - **Email confirmation:** checked again on 23 Dec after the owner's results: still off (`mailer_autoconfirm: true`).
 - **Secrets:** no value was printed, logged or committed. The Stripe key was checked by its prefix only (test mode), and the `.env` anon key was used only for the read-only probes.
 - **Billing:** no live Stripe call, change or charge. Test mode only, cleaned up.
@@ -397,10 +409,10 @@ Every item that stands between today and "Part A passes":
 
 ## 18. Owner actions, in order
 
-1. ~~S2: the three results~~ (received). S1 backup; S2.4 pg_net review.
+1. ~~S2 and S2.4~~ (done). Confirm the S1 backup.
 2. S5: turn on email confirmation; check URLs and templates.
 3. S3: remove `API_ROUTE_SECRET`; handle 2023 deployments.
-4. Approve and run S4 (migration 0600), with its post-checks.
+4. ~~S4 (migration 0600)~~: done 23 Dec, all checks pass.
 5. Say "commit and deploy" (S7).
 6. S6: resend still-failing Stripe events; send the reconciliation counts.
 7. §7: complete the incident assessment and record the notification decision.

@@ -142,10 +142,13 @@ The release was deployed: PR #186 (`RC/3.0.0`, `5008cb6`) merged `develop` into 
 | Database, anon key | Refused on every email column, like list, `profile`, `contact_messages`, `notifications`, `user_activity`, the unused tables, likes and learning tables (42501). The author views expose no `user_id`. | Supabase REST, `limit=0` |
 | Placement → plan → session → PDF | All 200; the PDF downloads; a forged handoff gets 400; no answer keys or feedback in responses. This also shows `ASSESSMENT_HANDOFF_SECRET` is set on Vercel. | Live API |
 | Auth callbacks | Bad codes go to `/login?error=link`; a cross-site sign-out gets 403 | Live site |
-| Supabase Auth settings | GitHub and email enabled; **`mailer_autoconfirm: true`**, so email confirmation is **off** (blocker, 19e) | Public settings endpoint |
-| Post-check `passed` | **Not received yet.** The owner's post-check JSON wasn't supplied with the 23 Dec request. | — |
-| `webhook_table_closed` | Not received yet. Migration 0600 now closes it either way. | — |
-| Linked after backfill | Not received yet | — |
+| Supabase Auth settings | GitHub and email enabled; **`mailer_autoconfirm: true`**, so email confirmation is **off** (blocker, 19e). Still off when re-checked after 0600. | Public settings endpoint |
+| Post-check `passed` | Before 0600: 14 of 15 (only `webhook_table_closed`). **After 0600: `passed: true`, 15 of 15.** | Owner, SQL editor, 23 Dec |
+| `webhook_table_closed` | **`true`** after 0600 | Owner, SQL editor |
+| Linked after backfill | Confirmed; unchanged by 0600 | Owner, SQL editor |
+| Migration 0600 | Pre-flight `ready: true`; applied once; post-check **`passed: true`, 9 of 9**. 0200–0500 not reapplied. | Owner, SQL editor, 23 Dec |
+| Exposed API schemas | `public`, `storage`, `graphql_public` only: `net`, `supabase_functions`, `private` and `auth` are refused (PGRST106). Anon sees 0 rows in `storage`. | Supabase REST, read-only |
+| Database-side Stripe reconciliation | No inconsistencies | Owner, SQL editor |
 | Stripe webhooks resent / now 200 | Not done yet (runbook S6) | — |
 | Live checks 1–14 | Not done yet; replaced by the [19f checklist](./19f-production-acceptance-checklist.md) | — |
 | Node.js 24 on Vercel | Not verifiable from outside. `engines` pins `24.x`; the build log must confirm it (19f row 1). | — |

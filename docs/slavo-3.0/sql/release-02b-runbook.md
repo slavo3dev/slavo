@@ -25,7 +25,9 @@ Database → Backups: confirm one from today. Don't run S3 or S4 without one.
 3. `release-02b-0600-preflight.sql`: `ready` should be `true`. Keep its `info` counts.
 4. `release-02b-hooks-pgnet-review.sql` (added after the 23 Dec results): who can revoke on the webhook table, and whether pg_net is reachable from the API. How to read it: [19e §3](../19e-phase-02b2-final-stabilization-report.md#3-post-check-results).
 
-**Received 23 Dec:** 0600 pre-flight ready; post-check 14 of 15, with only `webhook_table_closed: false`; audit clear except the pg_net and webhook-table permissions. Step 4 is still to run.
+**Received 23 Dec:** 0600 pre-flight ready; post-check 14 of 15, with only `webhook_table_closed: false`; audit clear except the pg_net and webhook-table permissions. Exposed schemas checked by Claude: only `public`, `storage`, `graphql_public`, so pg_net is unreachable (accepted).
+
+**Done 23 Dec:** S4. Migration 0600 applied once; its post-check passes 9 of 9; `release-02b-postcheck.sql` passes 15 of 15 (`webhook_table_closed: true`); backfill counts unchanged; database-side reconciliation clean. **Don't run 0600 or 0200–0500 again.**
 
 ### S3. Remove `API_ROUTE_SECRET` (no rotation needed)
 
@@ -36,7 +38,7 @@ Nothing in `main` or `develop` reads it. Its only consumer, `pages/api/create-st
 3. **Anywhere else** the same value was used (a password manager entry, another project, an old ngrok service): change it there.
 4. **Don't paste the value anywhere**, including to Claude. Nothing here needs it.
 
-### S4. Migration 0600 (needs your approval: author names, account deletion)
+### S4. Migration 0600 (done 23 Dec: author names, account deletion)
 
 `supabase/migrations/20261223000600_stabilization.sql`. One SQL-editor run, all or nothing.
 
