@@ -71,7 +71,7 @@ The webhook in this stabilization re-reads every subscription from Stripe, so re
 3. Run `stripe-reconciliation-counts.sql`. Compare `subscribed_with_subscription` with Stripe → Billing → Subscriptions (Active + Trialing + Past due). They should match, and `subscribed_without_subscription`, `subscription_without_access` and `paid_until_in_the_past` should be 0. If not, send Claude the counts (not names or emails).
 4. **Keep the expiry job off.** It now does nothing unless `SUBSCRIPTION_EXPIRY_ENABLED=true`, and no Vercel cron schedules it. Enable it only after you've seen one live renewal extend `interval`, and `paid_until_in_the_past` is 0. That needs a separate approval.
 
-### S7. Deploy the stabilization code (needs your approval)
+### S7. Deploy the stabilization code (done 23 Dec: `224cf2c` in production)
 
 Say "commit and deploy". Claude commits on `develop`, merges into `main` and pushes. Vercel builds and deploys. This brings:
 

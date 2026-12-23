@@ -1,6 +1,6 @@
 # 19e. Phase 02B.2 Part A: final production stabilization
 
-23 Dec 2026 · branch `develop` · for the owner. Migration 0600 was applied on production by the owner on 23 Dec (results in §3). The code deployment is recorded in §11. Follows [19d](./19d-phase-02b2-part-a-readiness-report.md). The steps left for you are in the [runbook, S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production), and the live checks are in [19f](./19f-production-acceptance-checklist.md).
+23 Dec 2026 · branch `develop` · for the owner. Migration 0600 was applied on production by the owner on 23 Dec (results in §3). The stabilization code was deployed on 23 Dec (`224cf2c`, §11). Follows [19d](./19d-phase-02b2-part-a-readiness-report.md). The steps left for you are in the [runbook, S1–S8](./sql/release-02b-runbook.md#stabilization-23-dec-what-is-left-on-production), and the live checks are in [19f](./19f-production-acceptance-checklist.md).
 
 ## Summary
 
@@ -279,6 +279,8 @@ There is no stored event-id table: state-sync makes one unnecessary, and it woul
 | Post-check `passed` | `true`, 15 of 15 after 0600 (before: 14 of 15) |
 | `api-route-secret-audit` | No consumer of the secret; webhook table closed by 0600; pg_net defaults unreachable (accepted, §3) |
 | 0600 pre-flight / applied / post-check | `ready: true` / applied 23 Dec / `passed: true` (9/9) |
+| Stabilization deployed | **Yes, 23 Dec.** Merge `224cf2c` pushed to `main` with the owner's approval; Vercel Production deployment "completed" (GitHub status `success`). Live: webhook `405` with `Allow: POST` (new handler); `/`, `/porch`, `/mentor`, `/start`, `/api/porch/feed` 200; no React hydration error on `/`, `/porch`, `/blog` (Los Angeles and UTC+14, 390 and 1440 px), one `h1` and no overflow on `/` and `/porch`. |
+| `/blog` | Has no `h1` (found on the same check; existed before this release). Small accessibility fix, not a launch blocker. |
 | `API_ROUTE_SECRET` removed; 2023 deployments handled | — |
 | Email confirmation on | No: still `mailer_autoconfirm: true` (checked 23 Dec, after the results) |
 | Stripe failures resent; reconciliation counts | — |
@@ -387,7 +389,7 @@ Every item that stands between today and "Part A passes":
 | 2 | **Email confirmation off** (`mailer_autoconfirm: true`): sign-up with anyone's address | **High** | You | S5 |
 | 3 | `API_ROUTE_SECRET` still configured; 2023 deployments may serve the old route | High | You | S3 |
 | 4 | ~~Migration 0600~~ **Applied 23 Dec**, post-check 9/9 | Done | — | S4 |
-| 5 | Stabilization code not deployed (order-safe webhook, expiry flag, date fix) | High | You approve "commit and deploy" | S7 |
+| 5 | ~~Stabilization code not deployed~~ **Deployed 23 Dec** (`224cf2c`) | Done | — | S7 |
 | 6 | Failed Stripe events since 22 Dec not yet checked or resent; reconciliation not run | High | You | S6 (after S7) |
 | 7 | Incident assessment (§7) not done, including the notification decision | High | You | §7 |
 | 8 | Vercel settings unconfirmed: Node 24.x, env vars, no `SUBSCRIPTION_EXPIRY_ENABLED` | Required | You | 19f rows 1–2 |

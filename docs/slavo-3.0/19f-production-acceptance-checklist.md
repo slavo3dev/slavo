@@ -6,7 +6,7 @@ Part A passes when every **Required** row passes. Rows marked *Verified by Claud
 
 ## Status (23 Dec, after migration 0600)
 
-Passed: rows 3, 4, 5, 19, 22, 24, 32, and the database side of 27. Open: everything else. Row 6 (email confirmation) still fails: production reports `mailer_autoconfirm: true`.
+Passed: rows 3, 4, 5, 19, 22, 24, 32, 33 (date fix live: no React error 418 after the `224cf2c` deploy), and the database side of 27. Row 1: production is `224cf2c`; the Node 24.x build log is still yours to confirm. Open: everything else. Row 6 (email confirmation) still fails: production reports `mailer_autoconfirm: true`.
 
 ## Accounts
 
